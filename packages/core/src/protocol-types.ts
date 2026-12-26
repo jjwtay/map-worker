@@ -10,6 +10,7 @@ import type {
   InfoOptions,
   MapLayer,
   OnLayerError,
+  OutdatedArea,
   PluginContract,
 } from "./types.js";
 
@@ -114,6 +115,14 @@ export interface AddedLayers {
   readonly remove: () => Promise<void>;
 }
 
+/** The events of a {@link ProtocolLink}. */
+export interface LinkEvents {
+  /** What {@link ServerHost.send} was given. */
+  readonly message: unknown;
+  /** Images of this area are not right any more. Only for layers that the protocol has. */
+  readonly outdated: OutdatedArea;
+}
+
 /** What the half of a protocol on the page reaches its other half with. */
 export interface ProtocolLink {
   /**
@@ -128,8 +137,11 @@ export interface ProtocolLink {
     plugin: PluginHandle<C>,
     details?: unknown,
   ) => Promise<AddedLayers>;
-  /** Listens to {@link ServerHost.send}. Gives a function that stops it. */
-  readonly on: (listener: (message: unknown) => void) => () => void;
+  /** Listens to an event. Gives a function that stops it. */
+  readonly on: <K extends keyof LinkEvents>(
+    type: K,
+    listener: (event: LinkEvents[K]) => void,
+  ) => () => void;
 }
 
 /** A protocol for {@link MapWorker.addProtocol}: where its half in the worker is, and its client. */

@@ -48,10 +48,11 @@ const layers = await client.addLayers(squares, {
 await layers.remove(); // out of WMS: the plugin stays in the worker
 ```
 
-`getCapabilities()` gives the capabilities as the types of [`@wms-ts/wms130`](https://github.com/jjwtay/wms-ts/tree/main/packages/wms130), with the layers that there are now. An event says when they have changed:
+`getCapabilities()` gives the capabilities as the types of [`@wms-ts/wms130`](https://github.com/jjwtay/wms-ts/tree/main/packages/wms130), with the layers that there are now. Events say when they have changed, and when images of these layers are not right any more:
 
 ```ts
 client.on("capabilities", ({ updateSequence }) => {});
+client.on("outdated", ({ layer, crs, bbox }) => {}); // ask for these images again
 ```
 
 ## What is at a pixel

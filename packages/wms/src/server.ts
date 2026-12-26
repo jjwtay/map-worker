@@ -119,6 +119,6 @@ export default class WmsServer implements ServerPlugin<WmsRequest> {
 
   onLayersChanged(): void {
     this.#updateSequence += 1;
-    this.#host.send({ type: "capabilities", updateSequence: String(this.#updateSequence) });
+    this.#host.send({ updateSequence: String(this.#updateSequence) });
   }
 }

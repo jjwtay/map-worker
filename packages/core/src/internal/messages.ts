@@ -60,7 +60,12 @@ export type ToServer =
 export type ServerEvent =
   | { readonly kind: "message"; readonly plugin: number; readonly message: PluginMessage }
   | { readonly kind: "protocolMessage"; readonly protocol: number; readonly message: unknown }
-  | { readonly kind: "outdated"; readonly area: OutdatedArea }
+  /** `protocols` are those that have the layer. */
+  | {
+      readonly kind: "outdated";
+      readonly area: OutdatedArea;
+      readonly protocols: readonly number[];
+    }
   | { readonly kind: "failure"; readonly error: ErrorData };
 
 export type ToClient =

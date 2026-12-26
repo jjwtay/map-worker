@@ -2,7 +2,7 @@ import type { PluginFactory, RenderRequest } from "@map-worker/core/plugin";
 
 import type { PaintContract } from "./paint-contract.js";
 
-/** Paints the left half of each image red, and remembers what it was asked for. */
+/** Paints the left half of each image red, or for "blue" all of it blue, and remembers what it was asked for. */
 const paint: PluginFactory<PaintContract> = (host, options) => {
   let layers = options;
   const seen: RenderRequest[] = [];
@@ -16,8 +16,9 @@ const paint: PluginFactory<PaintContract> = (host, options) => {
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext("2d");
       if (context === null) throw new Error("no context");
-      context.fillStyle = "#f00";
-      context.fillRect(0, 0, width / 2, height);
+      const isBlue = request.layer === "blue";
+      context.fillStyle = isBlue ? "#00f" : "#f00";
+      context.fillRect(0, 0, isBlue ? width : width / 2, height);
       return canvas;
     },
     onRequest(message) {
