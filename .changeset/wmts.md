@@ -1,9 +1,0 @@
----
-"@map-worker/wmts": minor
-"@map-worker/xyz": minor
-"@map-worker/wms": patch
----
-
-- `@map-worker/wmts` is new: tiles in one or more grids, with capabilities and what is at a pixel.
-- `@map-worker/xyz` takes a tile as `{ level, column, row }` too. `z` is now always a number: the zoom in web mercator, wherever the grid starts, and the position of the level in other grids. Nothing changes for the grids that come with `@wmts-ts/grid` or that its `tileGrid` makes. For a grid whose levels have other names, use `{ level: "far", column: 0, row: 0 }` in place of `{ z: "far", x: 0, y: 0 }`.
-- `@map-worker/wms` uses the types of wms-ts 0.15.
