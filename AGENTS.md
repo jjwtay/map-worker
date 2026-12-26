@@ -6,8 +6,9 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 
 - **`@map-worker/core`** (`packages/core`): the worker, with its plugins, drawing, cache and messages. It has no dependencies. [The plan of the first worker](packages/core/PLAN.md) has the reasons for its design.
 - **`@map-worker/wms`** (`packages/wms`): WMS on the core. It uses the types of [wms-ts](https://github.com/jjwtay/wms-ts).
+- **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 
-Both are `private` until the first release.
+All are `private` until the first release.
 
 ## Tech Stack & Tooling
 
@@ -26,6 +27,7 @@ Both are `private` until the first release.
 ├── packages/wms/             # WMS: `index` for the page, `server` for the worker
 │   ├── tests/browser/        # Tests of WMS, and through it of the whole core
 │   └── examples/             # Not published
+├── packages/xyz/             # XYZ, with the same structure
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
 └── AGENTS.md

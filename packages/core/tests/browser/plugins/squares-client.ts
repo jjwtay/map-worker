@@ -1,7 +1,7 @@
 import type { DrawAnswer, InfoAnswer, Protocol, ProtocolLink } from "@map-worker/core/protocol";
 
 export interface SquaresOptions {
-  readonly fails?: "init" | "layers";
+  readonly fails?: "init" | "layers" | "check";
 }
 
 export type SquareRequest =

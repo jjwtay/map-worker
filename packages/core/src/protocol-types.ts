@@ -79,6 +79,12 @@ export interface ServerHost<Details = unknown, Message = unknown> {
 export interface ServerPlugin<Request = unknown> {
   /** What takes time before there can be requests. */
   readonly init?: () => void | Promise<void>;
+  /**
+   * Looks at the layers of a plugin before they are added, and gives the reason when this protocol
+   * cannot have them. `addLayers` is then rejected with it, and nothing changes. The plugin can
+   * have no layers yet. It is not asked again when they change.
+   */
+  readonly checkLayers?: (layers: OfferedLayers) => ErrorData | undefined;
   /** Answers a request of the half on the page. */
   readonly onRequest: (request: Request, context: RequestContext) => unknown;
   /** Is called after {@link ServerHost.layers} has changed. */

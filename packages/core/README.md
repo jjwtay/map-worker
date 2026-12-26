@@ -212,7 +212,7 @@ It has to answer at once, and not with a promise. Maps do not wait for it to loa
 `@map-worker/core/protocol` has the types for a protocol of your own. **They can change** until WMS, XYZ and WMTS work with them. A protocol has two halves:
 
 - A `Protocol` for the page, with the URL of the other half, and `connect`, which makes the typed client of a `ProtocolLink`.
-- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. It only reaches the layers that were added to it. Bundlers copy its module as it is, so it must not import anything but types.
+- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
 
 ## Errors
 
