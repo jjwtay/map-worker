@@ -63,5 +63,5 @@ Every feature, bug fix, or refactor **must** follow the **Red-Green-Refactor** c
 ## Definition of Done (Completion Gate)
 
 1. `npm run check` passes: `oxfmt --check`, `oxlint` without warnings, type-checking, tests and build.
-2. `npm run test:browser` passes.
+2. `npm run test:browser` passes in Chromium, Firefox and WebKit. `npm run test:browser:docker` does the same where they cannot be installed.
 3. The `README.md` files are updated to reflect any changes to packages, public APIs, behavior, or examples.
