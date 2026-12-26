@@ -60,6 +60,11 @@ export class Protocols {
     }
   }
 
+  /** The numbers of the protocols that have the layers of a plugin. */
+  having(plugin: number): readonly number[] {
+    return [...this.#entries].filter(([, { offered }]) => offered.has(plugin)).map(([id]) => id);
+  }
+
   /** Tells the protocols that have the layers of a plugin that it has others now, or is gone. */
   pluginChanged(plugin: number): void {
     const isGone = this.#registry.plugin(plugin) === undefined;

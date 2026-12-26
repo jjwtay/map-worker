@@ -1,9 +1,32 @@
-import { describe, expect, it, vi } from "vitest";
+import type { OutdatedArea } from "@map-worker/core";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { wms } from "../../src/index.js";
 import { add, addSquare, map, pluginUrl, start } from "./helpers.js";
 import type { InfoContract } from "./plugins/info-contract.js";
 import type { SquareContract } from "./plugins/square-contract.js";
+
+describe("the client", () => {
+  it("says which images of its own layers are outdated", async () => {
+    const client = await start();
+    const other = await client.worker.addProtocol(wms());
+    const red = await addSquare(client, { name: "red", color: "#f00" });
+    const [ofClient, ofOther] = [vi.fn(), vi.fn()];
+    const stop = client.wms.on("outdated", (area) => {
+      expectTypeOf(area).toEqualTypeOf<OutdatedArea>();
+      ofClient(area);
+    });
+    other.on("outdated", ofOther);
+    const area = { layer: "red", crs: "EPSG:3857", bbox: [0, 0, 9, 9] } as const;
+    red.send({ type: "square:invalidate", area });
+    await red.request({ type: "square:heard" });
+    stop();
+    red.send({ type: "square:invalidate", area });
+    await red.request({ type: "square:heard" });
+    expect(ofClient).toHaveBeenCalledExactlyOnceWith(area);
+    expect(ofOther).not.toHaveBeenCalled();
+  });
+});
 
 describe("addLayers", () => {
   it("puts what the plugin says into the capabilities, with the details for WMS", async () => {

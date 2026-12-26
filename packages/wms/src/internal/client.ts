@@ -5,6 +5,7 @@ import {
   type InfoAnswer,
   type InfoContent,
   type InfoFormat,
+  type OutdatedArea,
   type PluginContract,
   type PluginHandle,
   type ProtocolLink,
@@ -39,16 +40,27 @@ export interface WmsLayers<C extends PluginContract = AnyContract> {
 export interface WmsEvents {
   /** The layers or their styles have changed: `getCapabilities` gives something new. */
   readonly capabilities: { readonly updateSequence: string };
+  /** Images of this area of a layer in WMS are not right any more: ask for them again. */
+  readonly outdated: OutdatedArea;
 }
 
 /** The client of WMS in a worker: `addProtocol(wms())` gives one. */
 export class WmsClient {
   readonly #link: ProtocolLink;
   readonly #defaults: Omit<RequestLimits, "signal">;
+  /** How to listen to each event. */
+  readonly #listen: {
+    readonly [K in keyof WmsEvents]: (listener: (event: WmsEvents[K]) => void) => () => void;
+  };
 
   constructor(link: ProtocolLink, defaults: Omit<RequestLimits, "signal">) {
     this.#link = link;
     this.#defaults = defaults;
+    this.#listen = {
+      outdated: (listener) => link.on("outdated", listener),
+      // The server only sends these.
+      capabilities: (listener) => link.on("message", (event) => listener(event as WmsEvent)),
+    };
   }
 
   /**
@@ -123,13 +135,7 @@ export class WmsClient {
    * @returns A function that stops listening.
    */
   on<K extends keyof WmsEvents>(type: K, listener: (event: WmsEvents[K]) => void): () => void {
-    return this.#link.on((message) => {
-      // The server only sends these.
-      const event = message as WmsEvent;
-      if (event.type === type) {
-        listener({ updateSequence: event.updateSequence });
-      }
-    });
+    return this.#listen[type](listener);
   }
 
   async #featureInfo(

@@ -34,7 +34,7 @@ const wmtsClient = await worker.addProtocol(wmts());
 await wmtsClient.addLayers(districts, { grids: [webMercatorQuad, nasaArctic] });
 ```
 
-- `MapWorker` has the plugins, messages, events, errors and the settings of the cache. The client of a protocol has only its layers and requests.
+- `MapWorker` has the plugins, messages, events, errors and the settings of the cache. The client of a protocol has only its layers and requests, and the events that are about its layers.
 - `addProtocol` gives the typed client of the protocol, which takes its own options, such as the title in the capabilities of WMS. An application loads only the protocols that it adds.
 - The application chooses which layers each protocol has. When a plugin that was added gets more layers later, those follow.
 - **A missing detail never breaks the worker.** The protocol uses a default when there is a sensible one, such as the usual grid of web mercator for WMTS. Otherwise `addLayers` says why it cannot offer the layer, such as XYZ for a plugin that is only in `EPSG:3413`, when its grid is that of web mercator. The other protocols are not affected.
@@ -113,7 +113,7 @@ Before it is published:
 
 1. All tests of the worker as it is now pass, with new ones for XYZ.
 2. The browser tests pass in Firefox and WebKit too, not only in Chromium. **Done.**
-3. The pan test of the demo is no slower than before the move.
+3. The pan test of the demo is no slower than before the move. **Done:** with 307,700 polygons, a new area takes 0.55 seconds and one from the cache 0.02 to 0.05, both before and after, and XYZ is as fast as WMS.
 
 ## Order
 

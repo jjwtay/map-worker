@@ -203,10 +203,13 @@ export class MapWorker {
         break;
       }
       case "protocolMessage":
-        this.#links.get(event.protocol)?.receive(event.message);
+        this.#links.get(event.protocol)?.emit("message", event.message);
         break;
       case "outdated":
         this.#events.emit("outdated", event.area);
+        for (const protocol of event.protocols) {
+          this.#links.get(protocol)?.emit("outdated", event.area);
+        }
         break;
       case "failure":
         this.#events.emit("error", errorFromData(event.error));

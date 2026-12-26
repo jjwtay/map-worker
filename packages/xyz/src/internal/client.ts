@@ -1,5 +1,6 @@
 import type {
   DrawAnswer,
+  OutdatedArea,
   PluginContract,
   PluginHandle,
   ProtocolLink,
@@ -8,6 +9,12 @@ import type { TileGrid } from "@wmts-ts/grid";
 
 import type { GetTileOptions, XyzLayers } from "../types.js";
 import { tileRequest } from "./tile-request.js";
+
+/** The events of an {@link XyzClient}. */
+export interface XyzEvents {
+  /** Images of this area of a layer in XYZ are not right any more: ask for the tiles again. */
+  readonly outdated: OutdatedArea;
+}
 
 /** The client of XYZ tiles in a worker: `addProtocol(xyz())` gives one. */
 export class XyzClient {
@@ -53,5 +60,16 @@ export class XyzClient {
     });
     // The server always answers with an image.
     return (answer as DrawAnswer).image;
+  }
+
+  /**
+   * Listens to XYZ.
+   *
+   * @param type - What to listen to.
+   * @param listener - Is called with each event.
+   * @returns A function that stops listening.
+   */
+  on<K extends keyof XyzEvents>(type: K, listener: (event: XyzEvents[K]) => void): () => void {
+    return this.#link.on(type, listener);
   }
 }

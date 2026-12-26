@@ -25,6 +25,12 @@ const image = await client.getTile({
 
 The image is an `ImageBitmap`, or a `Blob` when there is a `format`. With a `pixelRatio` of 2, a tile of 256 pixels is an image of 512, like `@2x` in the URLs of others. A `signal` aborts the request, such as when the map has moved on.
 
+Several layers can be in one image, the first at the bottom. When one of them fails, so does the tile:
+
+```ts
+await client.getTile({ layers: ["districts", "cities"], z: 5, x: 16, y: 10 });
+```
+
 A tile that the grid does not have is a `RangeError`, so ask for none beyond its edge.
 
 | Option of `xyz` | What it does                                                               | Default                 |
@@ -34,6 +40,12 @@ A tile that the grid does not have is a `RangeError`, so ask for none beyond its
 | `url`           | The URL of `@map-worker/xyz/server`, when that file is not found by itself | The file of the package |
 
 Some bundlers put the small file of the server into a `data:` URL. A page whose Content Security Policy does not allow that for scripts needs the option `url`.
+
+When a plugin has changed, an event says which tiles to ask for again. It is only about the layers that were added to this client:
+
+```ts
+client.on("outdated", ({ layer, crs, bbox }) => {});
+```
 
 ## Other grids
 

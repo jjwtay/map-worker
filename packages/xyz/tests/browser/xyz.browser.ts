@@ -1,9 +1,15 @@
 import { MapWorker, type PluginHandle } from "@map-worker/core";
 import { wms } from "@map-worker/wms";
 import { nasaArctic, tileBox, type TileGrid, webMercatorQuad } from "@wmts-ts/grid";
-import { describe, expect, expectTypeOf, it, onTestFinished } from "vitest";
+import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 
-import { type GetTileOptions, xyz, type XyzClient, type XyzOptions } from "../../src/index.js";
+import {
+  type GetTileOptions,
+  type OneLayerTileOptions,
+  xyz,
+  type XyzClient,
+  type XyzOptions,
+} from "../../src/index.js";
 import type { PaintContract } from "./paint-contract.js";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
@@ -82,7 +88,42 @@ describe("getTile", () => {
     });
   });
 
-  it.each<Partial<GetTileOptions>>([
+  it("stacks several layers in one image, the first at the bottom", async () => {
+    const both = { roads: ["EPSG:3857"], blue: ["EPSG:3857"] };
+    const { plugin, client } = await start({}, both);
+    const { layer: _layer, ...place } = tile;
+    const image = await client.getTile({
+      ...place,
+      layers: ["roads", "blue"],
+      styles: ["night", ""],
+    });
+    // The right half is empty in "roads", and "blue" fills all of it.
+    expect(await pixel(image, 1)).toEqual([0, 0, 255, 255]);
+    expect(await pixel(image, 200)).toEqual([0, 0, 255, 255]);
+    const below = await client.getTile({ ...place, layers: ["blue", "roads"] });
+    expect(await pixel(below, 1)).toEqual([255, 0, 0, 255]);
+    expect(await pixel(below, 200)).toEqual([0, 0, 255, 255]);
+    expect((await seen(plugin)).map(({ layer, style }) => [layer, style])).toEqual([
+      ["roads", "night"],
+      ["blue", undefined],
+      ["blue", undefined],
+      ["roads", undefined],
+    ]);
+    // @ts-expect-error -- It is one or the other.
+    const never = (): GetTileOptions => ({ ...tile, layers: ["blue"] });
+    expect(never).toBeTypeOf("function");
+  });
+
+  it.each([{ layers: [] }, { layers: ["roads"], styles: ["night", "night"] }])(
+    "rejects %o without asking the worker",
+    async (more) => {
+      const { client } = await start();
+      const { layer: _layer, ...place } = tile;
+      await expect(client.getTile({ ...place, ...more })).rejects.toBeInstanceOf(RangeError);
+    },
+  );
+
+  it.each<Partial<OneLayerTileOptions>>([
     { z: 25 },
     { x: 32 },
     { y: -1 },
@@ -115,6 +156,17 @@ const mapOf = (x: number) => ({
   bbox: tileBox(webMercatorQuad, { level: "5", column: x, row: 10 }),
   width: 256,
   height: 256,
+});
+
+describe("the client", () => {
+  it("says which images of its layers are outdated", async () => {
+    const { plugin, client } = await start();
+    const outdated = vi.fn();
+    const stop = client.on("outdated", outdated);
+    await plugin.request({ type: "paint:layers", layers: {} });
+    expect(outdated).toHaveBeenCalledExactlyOnceWith({ layer: "roads" });
+    stop();
+  });
 });
 
 describe("the cache", () => {

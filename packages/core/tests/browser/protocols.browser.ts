@@ -90,8 +90,8 @@ describe("a protocol", () => {
     const [one, two] = [await addSquares(worker), await addSquares(worker)];
     const paint = await addPaint(worker, "red");
     const [ofOne, ofTwo] = [vi.fn(), vi.fn()];
-    one.link.on(ofOne);
-    two.link.on(ofTwo);
+    one.link.on("message", ofOne);
+    two.link.on("message", ofTwo);
     const added = await one.link.addLayers(paint);
     await two.link.addLayers(paint);
     await paint.request({ type: "paint:names", names: ["red", "blue"] });
@@ -104,6 +104,36 @@ describe("a protocol", () => {
     await expect(two.draw("blue")).rejects.toMatchObject({ code: "LayerNotDefined" });
     expect(ofOne.mock.calls).toEqual([[["red"]], [["red", "blue"]], [[]]]);
     expect(ofTwo.mock.calls).toEqual([[["red"]], [["red", "blue"]], [[]]]);
+  });
+
+  it("hears when images of its own layers are outdated, and nothing about those of others", async () => {
+    const worker = start();
+    const [red, blue] = [await addPaint(worker, "red"), await addPaint(worker, "blue")];
+    const [one, two] = [await addSquares(worker), await addSquares(worker)];
+    const [ofAll, ofOne, ofTwo] = [vi.fn(), vi.fn(), vi.fn()];
+    worker.on("outdated", ofAll);
+    const stop = one.link.on("outdated", ofOne);
+    two.link.on("outdated", ofTwo);
+    const added = await one.link.addLayers(red);
+    await two.link.addLayers(red);
+    await two.link.addLayers(blue);
+    red.send({ type: "paint:again" });
+    blue.send({ type: "paint:again" });
+    await drawn(blue);
+    expect(ofAll.mock.calls).toEqual([[{ layer: "red" }], [{ layer: "blue" }]]);
+    expect(ofOne.mock.calls).toEqual([[{ layer: "red" }]]);
+    expect(ofTwo.mock.calls).toEqual([[{ layer: "red" }], [{ layer: "blue" }]]);
+    await added.remove();
+    red.send({ type: "paint:again" });
+    await drawn(red);
+    expect(ofOne).toHaveBeenCalledOnce();
+    await one.link.addLayers(red);
+    stop();
+    // A layer that is gone was still one of the protocol.
+    await red.remove();
+    expect(ofOne).toHaveBeenCalledOnce();
+    expect(ofTwo).toHaveBeenLastCalledWith({ layer: "red" });
+    expect(ofTwo).toHaveBeenCalledTimes(4);
   });
 
   it("that fails on its layers does not stop the others", async () => {
@@ -151,7 +181,7 @@ describe("addLayers", () => {
     const [picky, other] = [await addSquares(worker, { fails: "check" }), await addSquares(worker)];
     const paint = await addPaint(worker, "red");
     const told = vi.fn();
-    picky.link.on(told);
+    picky.link.on("message", told);
     await expect(picky.link.addLayers(paint)).rejects.toMatchObject({
       name: "MapWorkerError",
       code: "InvalidLayer",

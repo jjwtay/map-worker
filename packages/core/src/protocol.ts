@@ -10,6 +10,7 @@ export type {
   DrawAnswer,
   InfoAnswer,
   InfoJob,
+  LinkEvents,
   OfferedLayers,
   Protocol,
   ProtocolLink,
@@ -33,5 +34,6 @@ export type {
   MapLayer,
   MapStyle,
   OnLayerError,
+  OutdatedArea,
   PluginContract,
 } from "./types.js";

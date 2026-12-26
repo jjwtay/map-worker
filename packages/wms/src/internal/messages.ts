@@ -10,7 +10,7 @@ export type WmsRequest =
   | { readonly type: "getMap"; readonly map: DrawOptions }
   | { readonly type: "getFeatureInfo"; readonly job: InfoJob };
 
+/** The capabilities have changed: the only thing that the server says on its own. */
 export interface WmsEvent {
-  readonly type: "capabilities";
   readonly updateSequence: string;
 }

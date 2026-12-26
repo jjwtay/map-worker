@@ -112,23 +112,29 @@ class Server {
     }
   }
 
-  /** Says that images are not right any more, once nothing gives them any more. */
-  #invalidate(area: OutdatedArea): void {
+  /**
+   * Says that images are not right any more, once nothing gives them any more.
+   *
+   * @param id - The plugin that says so, or whose layers have changed.
+   */
+  #invalidate(id: number, area: OutdatedArea): void {
     this.#maps.invalidate(area);
-    this.#post({ kind: "outdated", area });
+    // The plugin does not have the layer any more when it is about one that is gone.
+    const plugin = this.#registry.owner(area.layer) ?? id;
+    this.#post({ kind: "outdated", area, protocols: this.#protocols.having(plugin) });
   }
 
   /** @param gone - The layers and styles that there were before. */
   #changed(id: number, gone: readonly OutdatedArea[]): void {
     for (const area of gone) {
-      this.#invalidate(area);
+      this.#invalidate(id, area);
     }
     this.#protocols.pluginChanged(id);
   }
 
   #hostOf(id: number): PluginHost {
     return {
-      invalidate: (area) => this.#invalidate(area),
+      invalidate: (area) => this.#invalidate(id, area),
       layersChanged: () => {
         const plugin = this.#registry.plugin(id);
         // While it is still loading, its layers have not been read yet.

@@ -5,8 +5,26 @@ import type { GetTileOptions } from "../types.js";
 
 /** The image to draw for a tile: checked, and without what cannot be sent. */
 export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOptions {
-  const { layer, z, x, y, style, signal: _signal, timeoutMs: _timeoutMs, ...rest } = options;
+  const {
+    layer,
+    layers = [layer ?? ""],
+    style,
+    styles,
+    z,
+    x,
+    y,
+    signal: _signal,
+    timeoutMs: _timeoutMs,
+    ...rest
+  } = options;
   const { pixelRatio = 1, bgcolor } = rest;
+  if (layers.length === 0) {
+    throw new RangeError("layers has to have at least one item");
+  }
+  if (styles !== undefined && styles.length !== layers.length) {
+    const message = `styles has to have an item for each of the ${layers.length} layers, got ${styles.length}`;
+    throw new RangeError(message);
+  }
   const level = String(z);
   const bbox = tileBox(grid, { level, column: x, row: y });
   if (!(Number.isFinite(pixelRatio) && pixelRatio > 0)) {
@@ -20,8 +38,9 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
   const pixels = (size: number): number => Math.max(1, Math.round(size * pixelRatio));
   return {
     ...rest,
-    layers: [layer],
+    layers,
     ...(style !== undefined && { styles: [style] }),
+    ...(styles !== undefined && { styles }),
     crs: grid.crs,
     bbox,
     width: pixels(width),

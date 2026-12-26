@@ -30,12 +30,12 @@ A plugin is loaded once, and its layers are in the protocols that you add them t
 ### Events
 
 ```ts
-worker.on("outdated", ({ layer, crs, bbox }) => {}); // ask for these images again
+worker.on("outdated", ({ layer, crs, bbox }) => {}); // images of any layer are not right any more
 worker.on("message", ({ from, message }) => {}); // a message of any plugin
 worker.on("error", (error) => {}); // a plugin failed outside of a request
 ```
 
-Each gives a function that stops listening.
+Each gives a function that stops listening. The client of a protocol has an `outdated` event too, only for the layers that it has. That is the one for a map that shows them.
 
 ### Messages
 
