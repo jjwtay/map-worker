@@ -9,6 +9,9 @@
     },
     {
       "path": "packages/xyz/tsconfig.build.json"
+    },
+    {
+      "path": "packages/wmts/tsconfig.build.json"
     }
   ]
 }

@@ -33,6 +33,8 @@ Several layers can be in one image, the first at the bottom. When one of them fa
 await client.getTile({ layers: ["districts", "cities"], z: 5, x: 16, y: 10 });
 ```
 
+`z` is the zoom of all maps on the web, wherever the grid starts. In a grid that is not in web mercator, it is the position of the level, from 0. `{ level, column, row }` works too, with the name of the level.
+
 A tile that the grid does not have is a `RangeError`, so ask for none beyond its edge.
 
 | Option of `xyz` | What it does                                                               | Default                 |
@@ -64,4 +66,4 @@ await polar.addLayers(districts);
 
 ## What is at a pixel
 
-XYZ has no request for it. Add the same plugin to [`@map-worker/wms`](https://github.com/jjwtay/map-worker/tree/main/packages/wms) as well, and use its `getFeatureInfo`. The plugin is still loaded only once.
+XYZ has no request for it. [`@map-worker/wmts`](https://github.com/jjwtay/map-worker/tree/main/packages/wmts) has one, for the same tiles. Or add the same plugin to [`@map-worker/wms`](https://github.com/jjwtay/map-worker/tree/main/packages/wms) as well, and use its `getFeatureInfo`. The plugin is still loaded only once.

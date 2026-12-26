@@ -31,7 +31,7 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(3);
+    expect(packages).toHaveLength(4);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.
@@ -42,6 +42,12 @@ describe("the packages", () => {
       "@wms-ts/wms130",
     ]);
     expect(importsOf("@map-worker/xyz")).toEqual(["@map-worker/core", "@wmts-ts/grid"]);
+    expect(importsOf("@map-worker/wmts")).toEqual([
+      "@map-worker/core",
+      "@wmts-ts/grid",
+      "@wmts-ts/parser",
+      "@wmts-ts/wmts100",
+    ]);
   });
 
   // The type declarations keep type-only imports, so those have to be installed too.

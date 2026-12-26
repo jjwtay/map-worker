@@ -1,0 +1,50 @@
+{
+  "name": "@map-worker/wmts",
+  "version": "0.1.0",
+  "description": "WMTS for @map-worker/core: a WMTS server in a web worker, and its client.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/map-worker.git",
+    "directory": "packages/wmts"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@map-worker/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "@map-worker/source": "./src/server.ts",
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/source-condition.ts strip",
+    "postpack": "node ../../scripts/source-condition.ts restore"
+  },
+  "dependencies": {
+    "@wmts-ts/grid": "^0.2.0",
+    "@wmts-ts/parser": "^0.2.0",
+    "@wmts-ts/wmts100": "^0.2.0"
+  },
+  "peerDependencies": {
+    "@map-worker/core": "^0.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

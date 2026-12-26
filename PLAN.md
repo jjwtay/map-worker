@@ -60,6 +60,7 @@ interface TileGrid {
 - It lives in `@wmts-ts/grid`, a small package without dependencies, with the function that turns a tile into a box. `wmts-ts` uses it, and so do the packages for XYZ and WMTS of `map-worker`. It has to exist before XYZ; the rest of `wmts-ts` does not.
 - The grid of web mercator and those of NASA GIBS for `EPSG:3413` and `EPSG:3031` come ready-made: tiles of 512 pixels, from the corner -4194304, 4194304. A helper builds others from a CRS, bounds, the size of a tile and the number of levels.
 - WMTS writes the corner in the axis order of the CRS. Its parser turns it into x first.
+- A tile is `{ z, x, y }` or `{ level, column, row }`, for XYZ and WMTS alike. `z` is the zoom of all maps in web mercator, and the position of the level in other grids: `findTile` of `@wmts-ts/grid` has the rule.
 - XYZ takes one grid, `xyz({ grid })`, and uses that of web mercator without one. For several grids, add it several times.
 
 ## One cache
@@ -121,5 +122,5 @@ The protocols of the worker come in this order:
 
 1. **WMS**, which works already, so it shows that the new core loses nothing.
 2. **XYZ**, which is small and needs only `@wmts-ts/grid`, so it is the first test that the core knows no protocol.
-3. **WMTS**, once `wmts-ts` has its types and tile grids.
+3. **WMTS**, once `wmts-ts` has its types and tile grids. **Done,** without a change to the core.
 4. **OGC API – Tiles and – Maps**, with `ogcapi-ts`.

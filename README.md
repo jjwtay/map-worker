@@ -2,12 +2,13 @@
 
 A map server that runs in a web worker. Drawing thousands of shapes does not block the page, and what was drawn once comes from a cache.
 
-**[Documentation](https://jjwtay.github.io/map-worker/)**, with a [first example](https://jjwtay.github.io/map-worker/guide/getting-started). The [plan](PLAN.md) has what comes next, such as WMTS.
+**[Documentation](https://jjwtay.github.io/map-worker/)**, with a [first example](https://jjwtay.github.io/map-worker/guide/getting-started). The [plan](PLAN.md) has what comes next.
 
 | Package                             | What it is                                                            |
 | ----------------------------------- | --------------------------------------------------------------------- |
 | [`@map-worker/core`](packages/core) | The worker, with its plugins, drawing and cache. It knows no protocol |
 | [`@map-worker/xyz`](packages/xyz)   | XYZ tiles, in any tile grid                                           |
+| [`@map-worker/wmts`](packages/wmts) | WMTS: tiles in several grids, capabilities, and what is at a pixel    |
 | [`@map-worker/wms`](packages/wms)   | WMS: capabilities, maps, and what is at a pixel                       |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).

@@ -1,17 +1,12 @@
 /** Shared public types of @map-worker/xyz. */
 import type { DrawOptions } from "@map-worker/core/protocol";
+import type { Tile } from "@wmts-ts/grid";
 
-/** Which tile it is, and how to draw it. */
+/** How to draw a tile. */
 interface TileOptions extends Omit<
   DrawOptions,
   "layers" | "styles" | "crs" | "bbox" | "width" | "height" | "pixelRatio"
 > {
-  /** The zoom level: its number, or its `id` in the grid when that is another name. */
-  readonly z: number | string;
-  /** The column of the tile, from 0 in the west. */
-  readonly x: number;
-  /** The row of the tile, from 0 in the north. */
-  readonly y: number;
   /**
    * How many pixels of the image there are for one of the page, such as `devicePixelRatio`. The
    * image is this much larger than the tile size of the grid, like `@2x` in the URLs of others.
@@ -29,8 +24,8 @@ interface TileOptions extends Omit<
   readonly signal?: AbortSignal;
 }
 
-/** The options of `getTile` for one layer. */
-export interface OneLayerTileOptions extends TileOptions {
+/** One layer, and how to draw it. */
+interface OneLayer extends TileOptions {
   /** The name of the layer. */
   readonly layer: string;
   /**
@@ -43,8 +38,8 @@ export interface OneLayerTileOptions extends TileOptions {
   readonly styles?: never;
 }
 
-/** The options of `getTile` for several layers in one image. */
-export interface LayersTileOptions extends TileOptions {
+/** Several layers, and how to draw them. */
+interface SeveralLayers extends TileOptions {
   /** The names of the layers, the first at the bottom. */
   readonly layers: readonly string[];
   /**
@@ -56,6 +51,15 @@ export interface LayersTileOptions extends TileOptions {
   readonly layer?: never;
   readonly style?: never;
 }
+
+/**
+ * The options of `getTile` for one layer. The tile is `{ z, x, y }`, or `{ level, column, row }` with
+ * the `id` of the level in the grid.
+ */
+export type OneLayerTileOptions = OneLayer & Tile;
+
+/** The options of `getTile` for several layers in one image. The tile is as for one layer. */
+export type LayersTileOptions = SeveralLayers & Tile;
 
 /** The options of `getTile`: which tile, of one layer or of several, and how to draw it. */
 export type GetTileOptions = OneLayerTileOptions | LayersTileOptions;
