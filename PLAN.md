@@ -112,7 +112,7 @@ Later, a universal library that draws polygons is planned, which a layer plugin 
 Before it is published:
 
 1. All tests of the worker as it is now pass, with new ones for XYZ.
-2. The browser tests pass in Firefox and WebKit too, not only in Chromium.
+2. The browser tests pass in Firefox and WebKit too, not only in Chromium. **Done.**
 3. The pan test of the demo is no slower than before the move.
 
 ## Order

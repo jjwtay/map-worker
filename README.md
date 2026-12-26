@@ -19,9 +19,11 @@ Needs Node.js 24.
 ```sh
 npm install
 npm run check         # formatting, lint, types, tests and build
-npx playwright install --only-shell chromium   # once, for the next command
-npm run test:browser  # the tests that need a real browser
+npx playwright install --only-shell chromium firefox webkit   # once, for the next command
+npm run test:browser  # the tests that need a real browser, in all three
 ```
+
+`npm run test:browser -- --project firefox` runs them in one browser. On a system that Playwright does not support, `npm run test:browser:docker` runs them in its Docker image.
 
 [AGENTS.md](AGENTS.md) has the conventions.
 

@@ -220,4 +220,4 @@ What goes wrong in the worker is a `MapWorkerError`, with a `code` such as `Laye
 
 ## Browsers
 
-It needs `OffscreenCanvas`, which Safari has since 16.4.
+It needs `OffscreenCanvas`, which Safari has since 16.4. The tests run in Chromium, Firefox and WebKit, the engine of Safari.
