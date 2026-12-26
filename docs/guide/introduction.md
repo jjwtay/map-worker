@@ -19,7 +19,7 @@ library, such as Leaflet or OpenLayers.
 - A **layer plugin** is a module of yours that draws layers. It gets a CRS, a box and a size in
   pixels, and does not know who asked.
 - A **protocol** is how images are asked for: [`xyz()`](/packages/xyz), [`wmts()`](/packages/wmts)
-  or [`wms()`](/packages/wms).
+  or [`wms()`](/packages/wms) for maps, and [`view()`](/packages/view) for the view of a 3D globe.
 
 A plugin is loaded once, so its data is in memory once. Its layers can be in several protocols at
 the same time, such as tiles as XYZ and clicks as WMS, and all of them share one cache.
@@ -34,5 +34,8 @@ the same time, such as tiles as XYZ and clicks as WMS, and all of them share one
 | Layers in several CRSs  | One client for each grid | One client for all         | One client for all         |
 
 All of them draw with the same plugins and are equally fast.
+
+For what has a height on a 3D globe, there is [`view()`](/packages/view). It draws the whole screen
+for a camera, so its plugins find the pixels in another way, and its images are not cached.
 
 [Getting started](/guide/getting-started) has a whole example.
