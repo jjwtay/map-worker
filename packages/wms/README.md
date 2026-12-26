@@ -2,7 +2,11 @@
 
 WMS for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core): a WMS server that runs in a web worker, and its client. It makes no requests to WMS servers on the web.
 
-**Not published yet:** legends and DescribeLayer are still to come. The [plan](https://github.com/jjwtay/map-worker/blob/main/PLAN.md) has the steps.
+```sh
+npm install @map-worker/core @map-worker/wms
+```
+
+It has GetMap, GetCapabilities and GetFeatureInfo. Legends and DescribeLayer are [still to come](https://github.com/jjwtay/map-worker/blob/main/PLAN.md).
 
 ```ts
 import { MapWorker } from "@map-worker/core";

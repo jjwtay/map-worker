@@ -8,7 +8,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/wms`** (`packages/wms`): WMS on the core. It uses the types of [wms-ts](https://github.com/jjwtay/wms-ts).
 - **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 
-All are `private` until the first release.
+A new package is `private` until its first release.
 
 ## Tech Stack & Tooling
 
@@ -17,6 +17,7 @@ All are `private` until the first release.
 - **Formatter:** `oxfmt`
 - **Test Runner:** Vitest, in a real browser for what needs a worker or a canvas (`*.browser.ts`)
 - **Bundler / Compiler:** `tsc` (per-package `tsconfig.build.json`)
+- **Documentation:** VitePress, in `docs/`, deployed to GitHub Pages by `.github/workflows/docs.yml`
 
 ## Repository Structure
 
@@ -28,6 +29,7 @@ All are `private` until the first release.
 │   ├── tests/browser/        # Tests of WMS, and through it of the whole core
 │   └── examples/             # Not published
 ├── packages/xyz/             # XYZ, with the same structure
+├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
 └── AGENTS.md
@@ -60,8 +62,15 @@ Every feature, bug fix, or refactor **must** follow the **Red-Green-Refactor** c
 - **Dependency Hygiene:** Shared tooling is in the root `package.json`. Do not add runtime dependencies unless explicitly requested.
 - **No Inline Suppressions:** Do not disable rules of `oxlint` in comments. Fix the code instead.
 
+## Documentation
+
+- **Doc Comments on Every Export** of an entry point: `npm run docs:api` fails without one. The API reference comes from them, and `docs/api/` is never edited.
+- **Package Pages Are READMEs.** Guides are in `docs/guide/`. Try the code of a guide in a real application, built and in development, when you change it.
+- **A New Entry Point** goes into `docs/scripts/api/packages.ts`. A test checks it.
+
 ## Definition of Done (Completion Gate)
 
-1. `npm run check` passes: `oxfmt --check`, `oxlint` without warnings, type-checking, tests and build.
+1. `npm run check` passes: `oxfmt --check`, `oxlint` without warnings, type-checking, tests, build and documentation.
 2. `npm run test:browser` passes in Chromium, Firefox and WebKit. `npm run test:browser:docker` does the same where they cannot be installed.
-3. The `README.md` files are updated to reflect any changes to packages, public APIs, behavior, or examples.
+3. The `README.md` files and the guides in `docs/guide/` are updated to reflect any changes to packages, public APIs, behavior, or examples.
+4. A change that affects a published package has a changeset: `npm run changeset`, and commit the file.
