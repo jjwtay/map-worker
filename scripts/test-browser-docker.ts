@@ -12,11 +12,26 @@ export function dockerArguments(
   { root, user, more }: { root: string; user: string; more: readonly string[] },
 ): readonly string[] {
   return [
-    ...["run", "--rm", "--init", "--ipc=host", "--network=none"],
-    ...["--user", user, "--env", "HOME=/tmp"],
-    ...["--volume", `${root}:/work`, "--workdir", "/work"],
+    "run",
+    "--rm",
+    "--init",
+    "--ipc=host",
+    "--network=none",
+    "--user",
+    user,
+    "--env",
+    "HOME=/tmp",
+    "--volume",
+    `${root}:/work`,
+    "--workdir",
+    "/work",
     `mcr.microsoft.com/playwright:v${version}-noble`,
-    ...["npx", "vitest", "run", "--config", "vitest.browser.config.ts", ...more],
+    "npx",
+    "vitest",
+    "run",
+    "--config",
+    "vitest.browser.config.ts",
+    ...more,
   ];
 }
 
