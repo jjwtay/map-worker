@@ -17,8 +17,8 @@ circle, at the same place on the map whatever part of it is asked for:
 ```ts [src/circle.ts]
 import type { LayerPlugin, MapLayer, PluginImage, RenderRequest } from "@map-worker/core/plugin";
 
-/** Paris in web mercator, and a radius, in meters. */
-const [X, Y, RADIUS] = [261_600, 6_250_800, 100_000];
+/** Berlin in web mercator, and a radius, in meters. */
+const [X, Y, RADIUS] = [1_491_700, 6_894_700, 100_000];
 
 export default class CirclePlugin implements LayerPlugin {
   layers(): readonly MapLayer[] {
@@ -58,7 +58,7 @@ const circle = await worker.addPlugin({ url });
 const client = await worker.addProtocol(xyz());
 await client.addLayers(circle);
 
-const image = await client.getTile({ layer: "circle", z: 5, x: 16, y: 11 });
+const image = await client.getTile({ layer: "circle", z: 5, x: 17, y: 10 });
 
 const canvas = document.createElement("canvas");
 canvas.width = image.width;
