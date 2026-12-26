@@ -35,7 +35,7 @@ The image is an `ImageBitmap`, or a `Blob` when there is a `format`. It is trans
 
 The option `cache` is [below](#the-image-cache).
 
-`getCapabilities()` gives the capabilities as the types of [`@wms-ts/wms130`](../wms130), with the layers that there are now.
+`getCapabilities()` gives the capabilities as the types of [`@wms-ts/wms130`](https://github.com/jjwtay/wms-ts/tree/main/packages/wms130), with the layers that there are now.
 
 ### What is at a pixel
 

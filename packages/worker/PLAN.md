@@ -2,7 +2,7 @@
 
 Dec 25, 2026 · @JJ
 
-The design of milestone 9 of the [root plan](../../PLAN.md). The prototype and steps 2 to 6 are done: the [README](README.md) has the API that there is. What is below for the other steps shows the intended shape, and its names can still change.
+The design of the worker from when it was made in [wms-ts](https://github.com/jjwtay/wms-ts), before the [plan of this repository](../../PLAN.md), which goes first where they differ. The prototype and steps 2 to 6 are done: the [README](README.md) has the API that there is. What is below for the other steps shows the intended shape, and its names can still change.
 
 ## The problem
 

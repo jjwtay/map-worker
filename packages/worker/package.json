@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jjwtay/wms-ts.git",
+    "url": "git+https://github.com/jjwtay/map-worker.git",
     "directory": "packages/worker"
   },
   "files": [
