@@ -1,6 +1,11 @@
 /** The protocols, and which layers each of them has. */
-import type { RequestContext, ServerHost, ServerPlugin } from "../../protocol-types.js";
-import { asWorkerError, MapWorkerError, toData } from "../error.js";
+import type {
+  OfferedLayers,
+  RequestContext,
+  ServerHost,
+  ServerPlugin,
+} from "../../protocol-types.js";
+import { asWorkerError, errorFromData, MapWorkerError, toData } from "../error.js";
 import type { ProtocolCall, ServerEvent } from "../messages.js";
 import { featureInfo } from "./feature-info.js";
 import { loadProtocol } from "./load-plugin.js";
@@ -39,8 +44,7 @@ export class Protocols {
     }
     switch (call.kind) {
       case "addLayers":
-        // Throws when the plugin was removed.
-        this.#registry.get(call.plugin);
+        this.#check(entry, call.plugin, call.details);
         entry.offered.set(call.plugin, call.details);
         this.#tell(entry);
         return undefined;
@@ -69,6 +73,24 @@ export class Protocols {
     }
   }
 
+  /** Throws when the plugin was removed, or the protocol cannot have its layers. */
+  #check({ server }: Entry, id: number, details: unknown): void {
+    this.#registry.get(id);
+    const refused = server.checkLayers?.(this.#layersOf(id, details));
+    if (refused !== undefined) {
+      throw errorFromData(refused);
+    }
+  }
+
+  #layersOf(plugin: number, details: unknown): OfferedLayers {
+    return {
+      plugin,
+      layers: this.#registry.layers(plugin),
+      infoFormats: this.#registry.plugin(plugin)?.infoFormats ?? [],
+      details,
+    };
+  }
+
   /** A protocol that fails does not keep the others from working. */
   #tell({ server }: Entry): void {
     try {
@@ -81,13 +103,7 @@ export class Protocols {
 
   #hostOf(protocol: number, offered: ReadonlyMap<number, unknown>): ServerHost {
     return {
-      layers: () =>
-        [...offered].map(([plugin, details]) => ({
-          plugin,
-          layers: this.#registry.layers(plugin),
-          infoFormats: this.#registry.plugin(plugin)?.infoFormats ?? [],
-          details,
-        })),
+      layers: () => [...offered].map(([plugin, details]) => this.#layersOf(plugin, details)),
       draw: async (options, context: RequestContext) => this.#maps.draw(options, offered, context),
       featureInfo: async (job, context) => featureInfo(this.#registry, job, offered, context),
       send: (message) => this.#post({ kind: "protocolMessage", protocol, message }),

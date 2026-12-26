@@ -146,6 +146,25 @@ describe("addProtocol", () => {
 });
 
 describe("addLayers", () => {
+  it("says why a protocol cannot have the layers, and leaves it and the others as they were", async () => {
+    const worker = start();
+    const [picky, other] = [await addSquares(worker, { fails: "check" }), await addSquares(worker)];
+    const paint = await addPaint(worker, "red");
+    const told = vi.fn();
+    picky.link.on(told);
+    await expect(picky.link.addLayers(paint)).rejects.toMatchObject({
+      name: "MapWorkerError",
+      code: "InvalidLayer",
+      message: "no details for red",
+    });
+    await expect(picky.draw("red")).rejects.toMatchObject({ code: "LayerNotDefined" });
+    expect(told).not.toHaveBeenCalled();
+    await other.link.addLayers(paint);
+    await other.draw("red");
+    await picky.link.addLayers(paint, {});
+    await picky.draw("red");
+  });
+
   it("refuses a plugin that was removed, or is of another worker", async () => {
     const worker = start();
     const { link } = await addSquares(worker);

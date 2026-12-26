@@ -7,6 +7,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | Package                             | What it is                                                            |
 | ----------------------------------- | --------------------------------------------------------------------- |
 | [`@map-worker/core`](packages/core) | The worker, with its plugins, drawing and cache. It knows no protocol |
+| [`@map-worker/xyz`](packages/xyz)   | XYZ tiles, in any tile grid                                           |
 | [`@map-worker/wms`](packages/wms)   | WMS: capabilities, maps, and what is at a pixel                       |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).

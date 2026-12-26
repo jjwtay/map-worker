@@ -1,4 +1,10 @@
-import type { RequestContext, ServerHost, ServerPlugin } from "@map-worker/core/protocol";
+import type {
+  ErrorData,
+  OfferedLayers,
+  RequestContext,
+  ServerHost,
+  ServerPlugin,
+} from "@map-worker/core/protocol";
 
 import type { SquareRequest, SquaresOptions } from "./squares-client.js";
 
@@ -14,6 +20,12 @@ export default class Squares implements ServerPlugin<SquareRequest> {
 
   async init(): Promise<void> {
     if (this.#options.fails === "init") throw new Error("no squares");
+  }
+
+  checkLayers({ layers, details }: OfferedLayers): ErrorData | undefined {
+    return this.#options.fails === "check" && details === undefined
+      ? { code: "InvalidLayer", message: `no details for ${layers[0]?.name}` }
+      : undefined;
   }
 
   onRequest(request: SquareRequest, context: RequestContext): unknown {

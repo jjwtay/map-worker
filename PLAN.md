@@ -37,7 +37,7 @@ await wmtsClient.addLayers(districts, { grids: [webMercatorQuad, nasaArctic] });
 - `MapWorker` has the plugins, messages, events, errors and the settings of the cache. The client of a protocol has only its layers and requests.
 - `addProtocol` gives the typed client of the protocol, which takes its own options, such as the title in the capabilities of WMS. An application loads only the protocols that it adds.
 - The application chooses which layers each protocol has. When a plugin that was added gets more layers later, those follow.
-- **A missing detail never breaks the worker.** The protocol uses a default when there is a sensible one, such as the usual grid of web mercator for WMTS. Otherwise `addLayers` says why it cannot offer the layer, such as XYZ for one that is only in `EPSG:3413`, when it is given no grid for that. The other protocols are not affected.
+- **A missing detail never breaks the worker.** The protocol uses a default when there is a sensible one, such as the usual grid of web mercator for WMTS. Otherwise `addLayers` says why it cannot offer the layer, such as XYZ for a plugin that is only in `EPSG:3413`, when its grid is that of web mercator. The other protocols are not affected.
 
 ## Tile grids
 
@@ -60,7 +60,7 @@ interface TileGrid {
 - It lives in `@wmts-ts/grid`, a small package without dependencies, with the function that turns a tile into a box. `wmts-ts` uses it, and so do the packages for XYZ and WMTS of `map-worker`. It has to exist before XYZ; the rest of `wmts-ts` does not.
 - The grid of web mercator and those of NASA GIBS for `EPSG:3413` and `EPSG:3031` come ready-made: tiles of 512 pixels, from the corner -4194304, 4194304. A helper builds others from a CRS, bounds, the size of a tile and the number of levels.
 - WMTS writes the corner in the axis order of the CRS. Its parser turns it into x first.
-- XYZ takes a grid too, and uses that of web mercator without one.
+- XYZ takes one grid, `xyz({ grid })`, and uses that of web mercator without one. For several grids, add it several times.
 
 ## One cache
 
@@ -106,7 +106,7 @@ Later, a universal library that draws polygons is planned, which a layer plugin 
 
 `map-worker` is released early, as `0.1.0`, with WMS and XYZ. WMTS follows in the next release.
 
-- **In it:** the core with layer plugins, the cache, clicks, messages and cancelling; GetMap, GetCapabilities and GetFeatureInfo of WMS; XYZ on `@wmts-ts/grid`; documentation with a plugin that is a class and one that is a closure.
+- **In it:** the core with layer plugins, the cache, clicks, messages and cancelling; GetMap, GetCapabilities and GetFeatureInfo of WMS; XYZ on `@wmts-ts/grid`, which leaves clicks to WMS; documentation with a plugin that is a class and one that is a closure.
 - **Later:** background jobs and drawing ahead, GetLegendGraphic, DescribeLayer, WMTS and OGC API.
 
 Before it is published:
