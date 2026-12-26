@@ -1,7 +1,7 @@
 /**
  * Run from a package directory by its `prepack` and `postpack` scripts.
  *
- * Every entry point in a package's `exports` has an `@wms-ts/source` condition
+ * Every entry point in a package's `exports` has an `@map-worker/source` condition
  * pointing at its TypeScript source, so that tests and type-checking in this
  * repository never depend on a prior build. Published packages contain only
  * `dist`, so `strip` removes the condition from `package.json` before it is
@@ -10,7 +10,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 
-const CONDITION = "@wms-ts/source";
+const CONDITION = "@map-worker/source";
 const MANIFEST = "package.json";
 
 type Json = Readonly<Record<string, unknown>>;

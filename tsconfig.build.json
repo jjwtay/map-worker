@@ -2,7 +2,10 @@
   "files": [],
   "references": [
     {
-      "path": "packages/worker/tsconfig.build.json"
+      "path": "packages/core/tsconfig.build.json"
+    },
+    {
+      "path": "packages/wms/tsconfig.build.json"
     }
   ]
 }

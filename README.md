@@ -2,7 +2,14 @@
 
 A map server that runs in a web worker. Drawing thousands of shapes does not block the page, and what was drawn once comes from a cache.
 
-**In progress, and not on npm yet.** What is here now is [`@wms-ts/worker`](packages/worker), a WMS server whose layers are plugins, as it was made in [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)). It becomes a core that knows no protocol, with server plugins for WMS, XYZ and WMTS: see the [plan](PLAN.md).
+**In progress, and not on npm yet.** The [plan](PLAN.md) has what comes next.
+
+| Package                             | What it is                                                            |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| [`@map-worker/core`](packages/core) | The worker, with its plugins, drawing and cache. It knows no protocol |
+| [`@map-worker/wms`](packages/wms)   | WMS: capabilities, maps, and what is at a pixel                       |
+
+It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 
 ## Development
 

@@ -4,7 +4,10 @@
 
 This repository houses `map-worker`: a map server that runs in a web worker, whose layers and protocols are plugins. [PLAN.md](PLAN.md) has what was agreed, and in which order it is built. Read it first.
 
-What is here now is **`@wms-ts/worker`** (`packages/worker`), as it was made in `wms-ts`: a WMS server whose layers are plugins, and its client. It is `private` until it is split into the core and the server plugin for WMS. [Its own plan](packages/worker/PLAN.md) has the reasons for its design.
+- **`@map-worker/core`** (`packages/core`): the worker, with its plugins, drawing, cache and messages. It has no dependencies. [The plan of the first worker](packages/core/PLAN.md) has the reasons for its design.
+- **`@map-worker/wms`** (`packages/wms`): WMS on the core. It uses the types of [wms-ts](https://github.com/jjwtay/wms-ts).
+
+Both are `private` until the first release.
 
 ## Tech Stack & Tooling
 
@@ -17,9 +20,11 @@ What is here now is **`@wms-ts/worker`** (`packages/worker`), as it was made in 
 ## Repository Structure
 
 ```text
-├── packages/worker/          # The worker, its client and the plugin API
-│   ├── src/                  # `index.ts`, `plugin.ts` and `server.ts` are the entry points
-│   ├── tests/browser/        # Tests with real workers
+├── packages/core/            # The worker, the plugin API and the protocol API
+│   ├── src/                  # `index`, `plugin`, `protocol` and `server` are the entry points
+│   └── tests/browser/        # Tests with real workers, and a protocol of their own
+├── packages/wms/             # WMS: `index` for the page, `server` for the worker
+│   ├── tests/browser/        # Tests of WMS, and through it of the whole core
 │   └── examples/             # Not published
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
@@ -35,6 +40,7 @@ What is here now is **`@wms-ts/worker`** (`packages/worker`), as it was made in 
 ## Map Worker Conventions
 
 - **The Core Knows No Protocol,** and what only one plugin needs stays out of it. Discuss an addition to its API before building it.
+- **Server Plugins Are One File** that imports nothing but types, since bundlers copy it as it is. A test checks it.
 - **Layer Plugins Know No Protocol** either: they get a CRS, a box and a size in pixels.
 - **Boxes Have x First,** as west, south, east and north, for every CRS.
 - **Plugins Are Classes** with an optional `init()`. A function that returns the plugin works too; the documentation has one example of that, and classes otherwise.

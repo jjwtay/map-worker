@@ -1,0 +1,33 @@
+/**
+ * Entry point for the layer plugins and image caches of @map-worker/core. Re-exports only.
+ */
+export { MapWorkerError } from "./internal/error.js";
+export { yieldToMessages } from "./internal/yield.js";
+export type { CachedImage, ImageCache, ImageCacheFactory } from "./cache-types.js";
+export type { MapWorkerErrorCode } from "./internal/error.js";
+export type {
+  InfoRequest,
+  LayerPlugin,
+  PluginFactory,
+  PluginHost,
+  PluginImage,
+  RenderRequest,
+} from "./plugin-types.js";
+export type {
+  AnyContract,
+  BoundingBox,
+  DimensionInterval,
+  DimensionValue,
+  DimensionValues,
+  InfoContent,
+  InfoFormat,
+  InnerLayer,
+  MapLayer,
+  MapStyle,
+  OutdatedArea,
+  PluginContract,
+  PluginMessage,
+  RequestAnswer,
+  RequestMessage,
+  RequestType,
+} from "./types.js";
