@@ -23,6 +23,7 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
       "For a protocol of your own. **It can change** until WMS, XYZ and WMTS work with it.",
   },
   { name: "@map-worker/wms", slug: "wms", dir: "packages/wms" },
+  { name: "@map-worker/wmts", slug: "wmts", dir: "packages/wmts" },
   { name: "@map-worker/xyz", slug: "xyz", dir: "packages/xyz" },
 ];
 

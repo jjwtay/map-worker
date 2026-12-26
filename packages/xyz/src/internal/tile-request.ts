@@ -1,5 +1,5 @@
 import type { DrawOptions } from "@map-worker/core/protocol";
-import { tileBox, type TileGrid } from "@wmts-ts/grid";
+import { findTile, tileBox, type TileGrid } from "@wmts-ts/grid";
 
 import type { GetTileOptions } from "../types.js";
 
@@ -10,9 +10,12 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
     layers = [layer ?? ""],
     style,
     styles,
-    z,
-    x,
-    y,
+    z: _z,
+    x: _x,
+    y: _y,
+    level: _level,
+    column: _column,
+    row: _row,
     signal: _signal,
     timeoutMs: _timeoutMs,
     ...rest
@@ -25,16 +28,15 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
     const message = `styles has to have an item for each of the ${layers.length} layers, got ${styles.length}`;
     throw new RangeError(message);
   }
-  const level = String(z);
-  const bbox = tileBox(grid, { level, column: x, row: y });
+  const bbox = tileBox(grid, options);
   if (!(Number.isFinite(pixelRatio) && pixelRatio > 0)) {
     throw new RangeError(`pixelRatio has to be more than 0, got ${pixelRatio}`);
   }
   if (bgcolor !== undefined && !/^#[0-9a-f]{6}$/i.test(bgcolor)) {
     throw new RangeError(`bgcolor has to be #RRGGBB, got "${bgcolor}"`);
   }
-  // `tileBox` has found the level.
-  const [width, height] = grid.levels.find(({ id }) => id === level)?.tileSize ?? [0, 0];
+  // `tileBox` throws when there is no such tile.
+  const [width, height] = findTile(grid, options)?.level.tileSize ?? [0, 0];
   const pixels = (size: number): number => Math.max(1, Math.round(size * pixelRatio));
   return {
     ...rest,

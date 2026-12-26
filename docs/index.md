@@ -22,6 +22,10 @@ features:
     details: Tiles for any map library, in web mercator, the polar grids of NASA GIBS, or a grid of your own.
     link: /packages/xyz
     linkText: "@map-worker/xyz"
+  - title: WMTS
+    details: Tiles in several grids at once, capabilities, and what is at a pixel.
+    link: /packages/wmts
+    linkText: "@map-worker/wmts"
   - title: WMS
     details: Maps of any area and size, capabilities, and what is at a pixel.
     link: /packages/wms

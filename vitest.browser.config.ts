@@ -2,10 +2,24 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 import { fakeWms } from "./packages/wms/tests/fake-wms.ts";
+import { fakeWmts } from "./packages/wmts/tests/fake-wmts.ts";
 
 /** The tests that need a real browser: `npm run test:browser`. */
 export default defineConfig({
-  plugins: [fakeWms()],
+  plugins: [fakeWms(), fakeWmts()],
+  optimizeDeps: {
+    // The plugins of the examples import these in a worker, where Vite finds them too late: it
+    // would then reload the page in the middle of a test.
+    include: [
+      "@wms-ts/parser",
+      "@wms-ts/request",
+      "@wmts-ts/grid",
+      "@wmts-ts/parser",
+      "@wmts-ts/request",
+      "@xmlez/adapter-domparser",
+      "@xmlez/adapter-sax",
+    ],
+  },
   resolve: {
     // As in vitest.config.ts: workspace packages are read from their sources.
     conditions: ["@map-worker/source"],

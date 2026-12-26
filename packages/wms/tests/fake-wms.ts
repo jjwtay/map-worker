@@ -36,7 +36,7 @@ function chunk(type: string, data: Buffer): Buffer {
 }
 
 /** A PNG with one color. */
-function png(width: number, height: number, color: readonly number[]): Buffer {
+export function png(width: number, height: number, color: readonly number[]): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);

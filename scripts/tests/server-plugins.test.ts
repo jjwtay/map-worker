@@ -10,7 +10,9 @@ const servers = globSync("*/src/server.ts", { cwd: packagesDir }).filter(
 
 describe("the server plugins", () => {
   it("are found", () => {
-    expect(servers).toContain("wms/src/server.ts");
+    expect(servers.toSorted()).toEqual(
+      ["wms", "wmts", "xyz"].map((name) => `${name}/src/server.ts`),
+    );
   });
 
   // Bundlers copy such a file as it is, so an import that is still there would not be found.

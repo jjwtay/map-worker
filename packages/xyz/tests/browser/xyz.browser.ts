@@ -134,7 +134,9 @@ describe("getTile", () => {
     { timeoutMs: -1 },
   ])("rejects %o without asking the worker", async (more) => {
     const { plugin, client } = await start();
-    await expect(client.getTile({ ...tile, ...more })).rejects.toBeInstanceOf(RangeError);
+    await expect(
+      client.getTile({ ...tile, ...more } as OneLayerTileOptions),
+    ).rejects.toBeInstanceOf(RangeError);
     expect(await seen(plugin)).toEqual([]);
   });
 
@@ -198,12 +200,29 @@ describe("a grid", () => {
   it("can have names for its levels, and tiles that are not square", async () => {
     const grid: TileGrid = {
       id: "mine",
-      crs: "EPSG:3857",
+      crs: "EPSG:2154",
       levels: [{ id: "far", resolution: 2, corner: [0, 0], tileSize: [100, 50], size: [1, 1] }],
     };
-    const { client } = await start({ grid });
-    const image = await client.getTile({ layer: "roads", z: "far", x: 0, y: 0 });
+    const { plugin, client } = await start({ grid }, { roads: ["EPSG:2154"] });
+    const image = await client.getTile({ layer: "roads", level: "far", column: 0, row: 0 });
     expect([image.width, image.height]).toEqual([100, 50]);
+    // The same tile, by the position of its level.
+    await client.getTile({ layer: "roads", z: 0, x: 0, y: 0 });
+    expect(await seen(plugin)).toHaveLength(1);
+    // @ts-expect-error -- It is one or the other.
+    expectTypeOf({ layer: "roads", level: "far", x: 0, y: 0 }).toExtend<GetTileOptions>();
+  });
+
+  it("of web mercator has the zoom of all maps as z, wherever it starts", async () => {
+    const levels = webMercatorQuad.levels
+      .slice(5)
+      .map((level) => ({ ...level, id: `L${level.id}` }));
+    const { plugin, client } = await start({ grid: { ...webMercatorQuad, id: "late", levels } });
+    await client.getTile(tile);
+    expect(await seen(plugin)).toMatchObject([
+      { bbox: tileBox(webMercatorQuad, { z: 5, x: 16, y: 10 }) },
+    ]);
+    await expect(client.getTile({ ...tile, z: 0 })).rejects.toBeInstanceOf(RangeError);
   });
 
   it("is refused for a plugin that has no layer in its CRS, and other protocols go on", async () => {
