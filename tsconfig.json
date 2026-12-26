@@ -4,7 +4,7 @@
     "noEmit": true,
     "types": ["node"],
     "allowImportingTsExtensions": true,
-    "customConditions": ["@wms-ts/source"]
+    "customConditions": ["@map-worker/source"]
   },
   "include": ["scripts/**/*.ts", "*.ts"]
 }

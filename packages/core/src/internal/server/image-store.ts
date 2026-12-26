@@ -1,0 +1,92 @@
+import type { CachedImage, ImageCache } from "../../cache-types.js";
+import { asWorkerError, type MapWorkerError } from "../error.js";
+import type { CacheConfig } from "../messages.js";
+import { free, lruCache } from "./lru-cache.js";
+import { makeInstance } from "./make-instance.js";
+
+/**
+ * The cache as the server uses it. One that fails cannot be trusted to have dropped what is not
+ * right any more, so it is reported once, and then not used again.
+ */
+export class ImageStore {
+  readonly #onFailure: (error: MapWorkerError) => void;
+  #cache: ImageCache | undefined;
+  #isWanted = false;
+
+  constructor(onFailure: (error: MapWorkerError) => void) {
+    this.#onFailure = onFailure;
+  }
+
+  /** Until a cache of one's own is loaded, there is none: no map waits for it. */
+  async open(config: CacheConfig): Promise<void> {
+    if (config === false) {
+      return;
+    }
+    this.#isWanted = true;
+    if ("maxBytes" in config) {
+      this.#cache = lruCache(config.maxBytes);
+      return;
+    }
+    try {
+      // That it is a cache can only be seen when it is used.
+      this.#cache = (await makeInstance(config.url, config.options)) as ImageCache;
+    } catch (error) {
+      this.#fail(error);
+    }
+  }
+
+  /** The image that is kept, which stays in the cache: only send a copy away. */
+  find(key: string): ImageBitmap | Blob | undefined {
+    return this.#guard((cache) => cache.get(key))?.image;
+  }
+
+  /** A copy of what `find` gave, or nothing when the cache has closed it. */
+  async copy(image: ImageBitmap | Blob): Promise<ImageBitmap | Blob | undefined> {
+    try {
+      return image instanceof ImageBitmap ? await createImageBitmap(image) : image;
+    } catch (error) {
+      this.#fail(error);
+      return undefined;
+    }
+  }
+
+  /** Whether the page asked for a cache, even when it is still loading or has failed. */
+  get isWanted(): boolean {
+    return this.#isWanted;
+  }
+
+  /** Whether there is a cache to keep anything in. */
+  get isOpen(): boolean {
+    return this.#cache !== undefined;
+  }
+
+  /** Keeps an image, which belongs to the cache from now on. */
+  write(key: string, image: CachedImage): void {
+    this.#guard((cache) => cache.set(key, image));
+  }
+
+  deleteWhere(matches: (image: CachedImage) => boolean): void {
+    this.#guard((cache) => {
+      // Collected first, since a cache is not changed while it is read.
+      for (const [key, image] of [...cache.entries()].filter(([, entry]) => matches(entry))) {
+        cache.delete(key);
+        free(image);
+      }
+    });
+  }
+
+  #guard<T>(use: (cache: ImageCache) => T): T | undefined {
+    try {
+      return this.#cache === undefined ? undefined : use(this.#cache);
+    } catch (error) {
+      this.#fail(error);
+      return undefined;
+    }
+  }
+
+  #fail(error: unknown): void {
+    this.#cache = undefined;
+    const what = "The image cache failed, and is not used any more";
+    this.#onFailure(asWorkerError(error, "CacheFailed", what));
+  }
+}

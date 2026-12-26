@@ -14,12 +14,12 @@ const development = {
   name: "@wms-ts/parser",
   exports: {
     ".": {
-      "@wms-ts/source": "./src/index.ts",
+      "@map-worker/source": "./src/index.ts",
       types: "./dist/index.d.ts",
       import: "./dist/index.js",
     },
     "./strict": {
-      "@wms-ts/source": "./src/strict.ts",
+      "@map-worker/source": "./src/strict.ts",
       types: "./dist/strict.d.ts",
       import: "./dist/strict.js",
     },

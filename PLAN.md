@@ -15,7 +15,7 @@ One worker can answer several protocols with the same instances of the layer plu
 
 Every plugin satisfies the `LayerPlugin` of the core, and nothing else: `layers()` and `render()`, and optionally `init`, `featureInfo`, `onMessage`, `onRequest` and `dispose`. A plugin knows no protocol, and imports nothing from a protocol package.
 
-`layers()` gives a small `MapLayer` instead of the `Layer` of WMS, with facts about the layer only: a name, a title and the CRSs, and optionally bounds, styles, scale limits and whether it can be queried.
+`layers()` gives a small `MapLayer` instead of the `Layer` of WMS, with facts about the layer only: a name, a title and the CRSs, and optionally bounds, styles, scale limits, whether it can be queried, and layers inside of it, which also have its CRSs and styles. Names are unique in a worker.
 
 The core has the loading of plugins, the list of layers, drawing and stacking, clicks, the cache, cancelling, messages and errors. A protocol package has its capabilities, its requests and rules, and its client on the page.
 
@@ -80,8 +80,8 @@ The core has one cache with one memory limit for all protocols, and drops what w
 `@wms-ts/worker` came here from `wms-ts` with its history.
 
 1. The worker is here as it was, and all of its tests pass. **Done.**
-2. The pull requests that it was made in, [#54](https://github.com/jjwtay/wms-ts/pull/54) and [#55](https://github.com/jjwtay/wms-ts/pull/55) of `wms-ts`, are closed without merging them.
-3. The worker is split into the core and the server plugin for WMS.
+2. The pull requests that it was made in, [#54](https://github.com/jjwtay/wms-ts/pull/54) and [#55](https://github.com/jjwtay/wms-ts/pull/55) of `wms-ts`, are closed without merging them. **Done.**
+3. The worker is split into `@map-worker/core` and `@map-worker/wms`, and its tests pass with the new API. **Done.**
 
 ## Drawing ahead
 

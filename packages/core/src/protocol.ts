@@ -1,0 +1,37 @@
+/**
+ * Entry point for the protocols of @map-worker/core. It can change until WMS, XYZ and WMTS work
+ * with it. Re-exports only.
+ */
+export { errorFromData, MapWorkerError } from "./internal/error.js";
+export type { ErrorData, MapWorkerErrorCode } from "./internal/error.js";
+export type { PluginHandle } from "./internal/plugin-handle.js";
+export type {
+  AddedLayers,
+  DrawAnswer,
+  InfoAnswer,
+  InfoJob,
+  OfferedLayers,
+  Protocol,
+  ProtocolLink,
+  RequestContext,
+  RequestLimits,
+  ServerHost,
+  ServerPlugin,
+} from "./protocol-types.js";
+export type {
+  AnyContract,
+  BoundingBox,
+  DimensionInterval,
+  DimensionValue,
+  DimensionValues,
+  DrawOptions,
+  FeatureInfoAnswer,
+  InfoContent,
+  InfoFormat,
+  InfoOptions,
+  InnerLayer,
+  MapLayer,
+  MapStyle,
+  OnLayerError,
+  PluginContract,
+} from "./types.js";
