@@ -1,0 +1,29 @@
+---
+layout: home
+
+hero:
+  name: map-worker
+  text: A map server in a web worker
+  tagline: Your plugins draw the map off the main thread, and what was drawn once comes from a cache.
+  actions:
+    - theme: brand
+      text: Get started
+      link: /guide/getting-started
+    - theme: alt
+      text: View on GitHub
+      link: https://github.com/jjwtay/map-worker
+
+features:
+  - title: Plugins and one cache
+    details: A plugin says what layers it has, and draws them. The worker does the rest, such as loading, stacking, caching and cancelling.
+    link: /packages/core
+    linkText: "@map-worker/core"
+  - title: XYZ tiles
+    details: Tiles for any map library, in web mercator, the polar grids of NASA GIBS, or a grid of your own.
+    link: /packages/xyz
+    linkText: "@map-worker/xyz"
+  - title: WMS
+    details: Maps of any area and size, capabilities, and what is at a pixel.
+    link: /packages/wms
+    linkText: "@map-worker/wms"
+---

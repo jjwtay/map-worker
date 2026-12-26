@@ -2,7 +2,7 @@
 
 A map server that runs in a web worker. Drawing thousands of shapes does not block the page, and what was drawn once comes from a cache.
 
-**In progress, and not on npm yet.** The [plan](PLAN.md) has what comes next.
+**[Documentation](https://jjwtay.github.io/map-worker/)**, with a [first example](https://jjwtay.github.io/map-worker/guide/getting-started). The [plan](PLAN.md) has what comes next, such as WMTS.
 
 | Package                             | What it is                                                            |
 | ----------------------------------- | --------------------------------------------------------------------- |
@@ -18,14 +18,16 @@ Needs Node.js 24.
 
 ```sh
 npm install
-npm run check         # formatting, lint, types, tests and build
+npm run check         # formatting, lint, types, tests, build and documentation
 npx playwright install --only-shell chromium firefox webkit   # once, for the next command
 npm run test:browser  # the tests that need a real browser, in all three
 ```
 
 `npm run test:browser -- --project firefox` runs them in one browser. On a system that Playwright does not support, `npm run test:browser:docker` runs them in its Docker image.
 
-[AGENTS.md](AGENTS.md) has the conventions.
+`npm run docs:dev` shows the documentation while you edit it.
+
+[AGENTS.md](AGENTS.md) has the conventions. Releases are versioned with [changesets](https://github.com/changesets/changesets): `npm run version`, and then `npm run release` to publish.
 
 ## License
 

@@ -1,0 +1,35 @@
+/** Which entry points the site documents, and where their source is linked. */
+import type { ApiPackageEntry } from "./model.ts";
+
+/**
+ * The entry points the site documents, in sidebar order. Those that are named `server` are not
+ * here: the package loads them itself, and nobody imports them.
+ */
+export const API_PACKAGES: readonly ApiPackageEntry[] = [
+  { name: "@map-worker/core", slug: "core", dir: "packages/core" },
+  {
+    name: "@map-worker/core/plugin",
+    slug: "core-plugin",
+    dir: "packages/core",
+    entry: "src/plugin.ts",
+    description: "For the modules of layer plugins and image caches, which run in the worker.",
+  },
+  {
+    name: "@map-worker/core/protocol",
+    slug: "core-protocol",
+    dir: "packages/core",
+    entry: "src/protocol.ts",
+    description:
+      "For a protocol of your own. **It can change** until WMS, XYZ and WMTS work with it.",
+  },
+  { name: "@map-worker/wms", slug: "wms", dir: "packages/wms" },
+  { name: "@map-worker/xyz", slug: "xyz", dir: "packages/xyz" },
+];
+
+/** The packages that have a page of their own, which is their README. */
+export const PACKAGE_PAGES: readonly ApiPackageEntry[] = API_PACKAGES.filter(
+  ({ entry }) => entry === undefined,
+);
+
+/** The repository the site links to. */
+export const REPOSITORY = "https://github.com/jjwtay/map-worker";

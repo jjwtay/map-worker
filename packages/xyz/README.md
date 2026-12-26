@@ -2,7 +2,9 @@
 
 XYZ tiles for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core): plugins draw them in a web worker, and what was drawn once comes from a cache.
 
-**Not published yet.** The [plan](https://github.com/jjwtay/map-worker/blob/main/PLAN.md) has the steps.
+```sh
+npm install @map-worker/core @map-worker/xyz
+```
 
 ```ts
 import { MapWorker } from "@map-worker/core";

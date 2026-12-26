@@ -2,7 +2,11 @@
 
 A map server that runs in a web worker. Plugins draw its layers, off the main thread, and protocols such as WMS ask for them. The core has the plugins, the drawing, the cache, cancelling and messages, and knows no protocol.
 
-**Not published yet.** The [plan](https://github.com/jjwtay/map-worker/blob/main/PLAN.md) has what is still to come.
+```sh
+npm install @map-worker/core @map-worker/wms # or @map-worker/xyz, or both
+```
+
+[Getting started](https://jjwtay.github.io/map-worker/guide/getting-started) has a whole example, with what a bundler needs. The [plan](https://github.com/jjwtay/map-worker/blob/main/PLAN.md) has what is still to come.
 
 ```ts
 import { MapWorker } from "@map-worker/core";
