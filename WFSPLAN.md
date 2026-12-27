@@ -1,6 +1,6 @@
 # Plan: features and WFS
 
-A draft from a discussion on December 27, 2026. The change to the core is built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
+A draft from a discussion on December 27, 2026. The change to the core and the package `features` are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -78,6 +78,8 @@ A store is chosen by the URL of its module, since a database object cannot be se
 options: { store: { url: storeUrl, options: { database: "parcels" } } }
 ```
 
+This option comes with the first database. The interface is `FeatureStore` in `packages/features/src/store-types.ts`. It also gives the shapes to draw, as WKB and for several boxes at once.
+
 | Store            | For                                            | Download, compressed          | License                                      |
 | ---------------- | ---------------------------------------------- | ----------------------------- | -------------------------------------------- |
 | Memory, default  | Showing and editing, with simple filters       | Small                         | MIT                                          |
@@ -151,7 +153,7 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 
 1. **Try the databases.** **Done:** see [what was measured](#what-was-measured).
 2. **The core,** with the new methods, tested with a small plugin. **Done.**
-3. **`features`** with the memory store and the renderer, shown by WMS. Saving in IndexedDB comes after transactions.
+3. **`features`** with the memory store and the renderer, shown by WMS. **Done.** Saving in IndexedDB comes after transactions.
 4. **`wfs`** for reading.
 5. **Transactions,** and a demo in which an edit changes the images of WMS.
 6. **Saving the memory store** in IndexedDB.
@@ -163,4 +165,5 @@ Later: several tabs on one saved store, real WFS requests with XML, and syncing 
 
 ## Open
 
+- `invalidate` has no margin in pixels. A point or line reaches into the image beside it, so `features` makes the outdated area larger, by what that is in the coarsest image that it has drawn. That is right, but drops more images than needed after the map was zoomed out. A `margin` in the `OutdatedArea` of the core would be exact.
 - How does the function for another CRS get into the worker? A function cannot be sent to it, so probably as the URL of a module, like a store.

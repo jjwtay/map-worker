@@ -9,6 +9,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 - **`@map-worker/wmts`** (`packages/wmts`): WMTS on the core, with the grids, types and capabilities of wmts-ts.
 - **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
+- **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features. It has no dependencies. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
@@ -33,6 +34,8 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/xyz/             # XYZ, with the same structure
 ├── packages/wmts/            # WMTS, with the same structure
 ├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
+├── packages/features/        # Vector features: `index` for the page, `plugin` and `store` for the worker
+│   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
@@ -40,7 +43,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ```
 
 - **All Packages in `packages/*`:** Do not place source packages at the repository root.
-- **Few, Cohesive Packages:** One for the core and one for each protocol. No others unless explicitly requested.
+- **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `features` and the stores for databases of [WFSPLAN.md](WFSPLAN.md). No others unless explicitly requested.
 - **Small Files:** Each file holds a single idea or feature, or a small group of related ones.
 - **Public Entry Points:** Re-export all public APIs explicitly from the entry points. No deep imports across packages.
 - **No Circular Dependencies:** Neither within a package nor between packages.
