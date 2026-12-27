@@ -8,6 +8,7 @@ import type {
 import { asWorkerError, errorFromData, MapWorkerError, toData } from "../error.js";
 import type { ProtocolCall, ServerEvent } from "../messages.js";
 import { featureInfo } from "./feature-info.js";
+import { Features } from "./features.js";
 import { loadProtocol } from "./load-plugin.js";
 import type { MapServer } from "./map-server.js";
 import type { Registry } from "./registry.js";
@@ -88,10 +89,12 @@ export class Protocols {
   }
 
   #layersOf(plugin: number, details: unknown): OfferedLayers {
+    const features = this.#registry.plugin(plugin)?.features;
     return {
       plugin,
       layers: this.#registry.layers(plugin),
       infoFormats: this.#registry.plugin(plugin)?.infoFormats ?? [],
+      ...(features !== undefined && { features: features.edit === undefined ? "read" : "edit" }),
       details,
     };
   }
@@ -107,10 +110,15 @@ export class Protocols {
   }
 
   #hostOf(protocol: number, offered: ReadonlyMap<number, unknown>): ServerHost {
+    const features = new Features(this.#registry, offered);
     return {
       layers: () => [...offered].map(([plugin, details]) => this.#layersOf(plugin, details)),
       draw: async (options, context: RequestContext) => this.#maps.draw(options, offered, context),
       featureInfo: async (job, context) => featureInfo(this.#registry, job, offered, context),
+      describeFeatures: (layer) => features.describe(layer),
+      queryFeatures: async (query, context) => features.query(query, context),
+      countFeatures: async (selection, context) => features.count(selection, context),
+      editFeatures: async (edits, context) => features.edit(edits, context),
       send: (message) => this.#post({ kind: "protocolMessage", protocol, message }),
     };
   }

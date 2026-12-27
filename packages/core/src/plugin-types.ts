@@ -1,4 +1,5 @@
 /** The types that a layer plugin is made of. */
+import type { FeatureSource } from "./feature-types.js";
 import type {
   AnyContract,
   DrawOptions,
@@ -120,6 +121,8 @@ export interface LayerPlugin<C extends PluginContract = AnyContract> {
     | InfoContent<C, InfoFormat<C>>
     | undefined
     | Promise<InfoContent<C, InfoFormat<C>> | undefined>;
+  /** The features of its layers, for protocols that ask for them and not for images. */
+  readonly features?: FeatureSource;
   /**
    * Gets each message that is sent to all plugins or to this one, so look at its `type` first.
    * All plugins get the same object: do not change it.
