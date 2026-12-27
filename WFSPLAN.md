@@ -99,9 +99,11 @@ An option saves it in IndexedDB, under a name: `{ persist: "parcels" }`. It is o
 
 - **Memory stays what is queried and drawn from.** IndexedDB is only read at the start, so everything has to fit in memory.
 - **Each group of edits is saved in one transaction of IndexedDB,** with only the features that changed. The edit is done when it is saved. When that fails, such as without space, the edit fails too and nothing changes.
-- **The application can tell whether there was saved data,** so that it does not load its first data over the edits.
+- **The `data` of a layer is only loaded when nothing was saved of it,** so that it does not replace the edits. `deleteSavedFeatures` starts again.
+- **Edits are made one group after the other,** and are only seen once they are saved.
 - **One tab at a time in the first version.** Two tabs would each have a copy and not see the edits of the other. The second gets a clear error.
 - **The browser can delete it** when space runs out. The page can ask it not to, with `navigator.storage.persist()`, so the documentation has to say so. It is no backup.
+- **It was measured** in a built application, with 100,000 polygons of 9 points. The first start, which saves all of them, takes 4.3 seconds in Chromium and 13.4 in Firefox; the next ones 2.1 and 1.2. Without saving it is 0.7 and 1.2. An edit takes 1 ms, and one of 1,000 features 60 and 157.
 
 ### Who can use a store
 
@@ -156,7 +158,7 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 3. **`features`** with the memory store and the renderer, shown by WMS. **Done.** Saving in IndexedDB comes after transactions.
 4. **`wfs`** for reading. **Done.**
 5. **Transactions,** and a demo in which an edit changes the images of WMS. **Done:** `npm run demo`.
-6. **Saving the memory store** in IndexedDB.
+6. **Saving the memory store** in IndexedDB. **Done.**
 7. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.
 
 All of this comes before OGC API – Tiles and – Maps, which are next in `PLAN.md`: OGC API – Features needs the same methods of the core.

@@ -53,6 +53,8 @@ export interface FeatureStore {
   ) => Promise<readonly (readonly Shape[])[]>;
   /** Makes all of the changes, or none and rejects. */
   readonly edit: (edits: readonly FeatureEdit[]) => Promise<StoreEditAnswer>;
+  /** Is called when the plugin is removed. */
+  readonly close?: () => Promise<void>;
 }
 
 /** A layer to keep in a store, with the features that it begins with. */

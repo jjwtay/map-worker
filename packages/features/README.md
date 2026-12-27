@@ -72,13 +72,32 @@ const { answers } = await layers.getFeatureInfo({
 answers[0]?.content.features[0]?.properties;
 ```
 
+## Saving
+
+With `persist`, the features are saved in the browser (IndexedDB), under a name of yours:
+
+```ts
+const map = await worker.use(
+  features({ url: "/features.js", persist: "my-parcels", layers: [{ name: "parcels", data }] }),
+);
+```
+
+- **`data` is only for the first time.** Later, a layer has what was saved, and its `data` is not loaded. A layer that is new gets its `data`.
+- **An edit is done once it is saved.** When that fails, such as without space, nothing has changed.
+- **One worker at a time can have a name,** so a second tab gets an error that says so. It needs a page with HTTPS, or on localhost.
+- **All of it is in memory as well,** and read when the worker starts. With 100,000 small polygons, the first start takes 4 seconds in Chromium and 13 in Firefox, a later one 1 to 2, and an edit about 1 millisecond.
+- **`fields` can change.** A field that is new is `null` in the features that were saved. One that is gone is left out.
+- **It is no backup.** The browser can delete it when space runs out, and people can too. Ask it to keep it with `navigator.storage.persist()` on the page.
+
+`deleteSavedFeatures("my-parcels")` deletes them, once no worker has them any more: remove the plugin first.
+
 ## Queries and edits
 
 The plugin has the [`features`](https://jjwtay.github.io/map-worker/packages/core#features) of the core, so every protocol that asks for features can query and edit its layers. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) does both. After an edit, the images of that area are outdated, and the page hears of it.
 
 ## The store
 
-Features are kept in memory: they are gone when the worker ends. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. There are no spatial conditions, such as `intersects`.
+Features are kept in memory: without `persist`, they are gone when the worker ends. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. There are no spatial conditions, such as `intersects`.
 
 A layer plugin of yours can use the store without the rest, with `MemoryStore` of `@map-worker/features/store`:
 

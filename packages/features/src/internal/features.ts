@@ -8,6 +8,14 @@ export interface FeaturesOptions {
   readonly url: string | URL;
   /** The layers. All of them are in one store, so they can be edited together. */
   readonly layers: readonly FeatureLayer[];
+  /**
+   * Saves the features in this browser, under this name. The `data` of a layer is then only for the
+   * first time: later, the layer has what was saved. One worker at a time can have a name, also
+   * when the application is open in several tabs.
+   *
+   * @defaultValue None: edits are gone when the worker ends.
+   */
+  readonly persist?: string;
 }
 
 /** The layer with a URL that the worker, whose own base is another one, can load. */
@@ -36,7 +44,11 @@ function forWorker(layer: FeatureLayer): FeatureLayer {
 export function features({
   url,
   layers,
+  persist,
 }: FeaturesOptions): ClientPlugin<PluginHandle<FeaturesContract>> {
   return async (worker) =>
-    worker.addPlugin<FeaturesContract>({ url, options: { layers: layers.map(forWorker) } });
+    worker.addPlugin<FeaturesContract>({
+      url,
+      options: { layers: layers.map(forWorker), ...(persist !== undefined && { persist }) },
+    });
 }

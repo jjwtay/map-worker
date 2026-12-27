@@ -67,7 +67,7 @@ export interface FoundFeature {
 
 /** What the plugin and the page say to each other. */
 export interface FeaturesContract extends PluginContract {
-  readonly options: { readonly layers: readonly FeatureLayer[] };
+  readonly options: { readonly layers: readonly FeatureLayer[]; readonly persist?: string };
   readonly messages: never;
   readonly requests: object;
   readonly events: never;

@@ -12,6 +12,7 @@ import {
 } from "@map-worker/core/plugin";
 
 import type { StoreLayer } from "../store-types.js";
+import type { SavedLayer } from "./database.js";
 import { BoxIndex, overlaps } from "./box-index.js";
 import { testOf } from "./filter.js";
 import { invalidFeature } from "./invalid-feature.js";
@@ -50,19 +51,46 @@ export function boxOf(row: Row | undefined): BoundingBox | undefined {
 }
 
 export class MemoryLayer {
+  readonly name: string;
   readonly fields: readonly FeatureField[];
-  readonly #name: string;
   readonly #rows = new Map<string, Row>();
   readonly #index = new BoxIndex<Placed>();
   #nextOrder = 0;
-  #nextId = 1;
+  #nextId: number;
 
-  constructor({ name, fields, features }: StoreLayer) {
-    this.#name = name;
+  private constructor({ name, fields, nextId }: SavedLayer) {
+    this.name = name;
     this.fields = fields;
+    this.#nextId = nextId;
+  }
+
+  /** A layer with new features. */
+  static of({ name, fields, features }: StoreLayer): MemoryLayer {
+    const layer = new MemoryLayer({ name, fields, nextId: 1 });
     for (const feature of features) {
-      this.apply(this.#insert(feature));
+      layer.apply(layer.#insert(feature));
     }
+    return layer;
+  }
+
+  /** A layer with the rows of one that there was before, whose fields can have been others. */
+  static restored(saved: SavedLayer, rows: readonly Row[]): MemoryLayer {
+    const layer = new MemoryLayer(saved);
+    for (const row of rows) {
+      const after = { ...row, properties: layer.#checked(row.id, row.properties) };
+      layer.apply({ before: undefined, after });
+      layer.#nextOrder = Math.max(layer.#nextOrder, row.order + 1);
+    }
+    return layer;
+  }
+
+  /** The number for the next feature without an id. */
+  get nextId(): number {
+    return this.#nextId;
+  }
+
+  rows(): readonly Row[] {
+    return [...this.#rows.values()];
   }
 
   /** Makes the change of an edit, without applying it. */
@@ -72,8 +100,8 @@ export class MemoryLayer {
     }
     const before = this.#rows.get(edit.id);
     if (before === undefined) {
-      const message = `"${this.#name}" has no feature "${edit.id}"`;
-      throw new MapWorkerError("FeatureNotFound", message, this.#name);
+      const message = `"${this.name}" has no feature "${edit.id}"`;
+      throw new MapWorkerError("FeatureNotFound", message, this.name);
     }
     if (edit.type === "delete") {
       return { before, after: undefined };
@@ -157,7 +185,7 @@ export class MemoryLayer {
   #insert({ id, geometry, properties }: Omit<MapFeature, "id"> & { readonly id?: string }): Change {
     const own = id ?? this.#newId();
     if (this.#rows.has(own)) {
-      throw invalidFeature(this.#name, own, "is there already");
+      throw invalidFeature(this.name, own, "is there already");
     }
     const number = Number(own);
     if (Number.isSafeInteger(number + 1)) {
@@ -186,7 +214,7 @@ export class MemoryLayer {
         const value = properties[field.name] ?? null;
         const problem = problemOf(value, field);
         if (problem !== undefined) {
-          throw invalidFeature(this.#name, id, problem);
+          throw invalidFeature(this.name, id, problem);
         }
         return [field.name, value];
       }),
@@ -204,7 +232,7 @@ export class MemoryLayer {
       const { wkb, box } = writeWkb(geometry);
       return { wkb, ...(box !== undefined && { box }) };
     } catch (error) {
-      throw error instanceof TypeError ? invalidFeature(this.#name, id, error.message) : error;
+      throw error instanceof TypeError ? invalidFeature(this.name, id, error.message) : error;
     }
   }
 }
