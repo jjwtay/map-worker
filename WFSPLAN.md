@@ -1,6 +1,6 @@
 # Plan: features and WFS
 
-A draft from a discussion on December 27, 2026. The change to the core and the package `features` are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
+A draft from a discussion on December 27, 2026. The change to the core, the package `features` and reading with WFS are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -53,7 +53,7 @@ The names are examples.
 
 ### Reasons
 
-- **GeoJSON geometries here, and binary ones between a store and the renderer.** A plugin for KML should not have to write WKB to offer its features, and `limit` keeps the answers small. Measure the copying to the page when it is built, and change it if it is slow.
+- **GeoJSON geometries here, and binary ones between a store and the renderer.** A plugin for KML should not have to write WKB to offer its features, and `limit` keeps the answers small. It was measured in a built application, with 100,000 polygons of 9 points: a page of 1,000 features blocks the browser's page for 3 ms in Chromium and 5 in Firefox, one of 10,000 for 11 and 33 ms, and one of 50,000 for 66 and 119. So it stays, and `maxCount` is 10,000.
 - **All edits of one call are for one plugin.** Two plugins cannot be changed completely or not at all, so the core refuses edits for the layers of several.
 - **The plugin calls `invalidate`,** since only it knows how far a line or icon reaches past its feature.
 - **The area has to be in the CRS of the map.** `invalidate` drops all images of the layer when their CRS is not that of the area. So `features` gives it in web mercator, and not in degrees. When a layer is shown in several CRSs, an edit drops all of its images in the others.
@@ -154,7 +154,7 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 1. **Try the databases.** **Done:** see [what was measured](#what-was-measured).
 2. **The core,** with the new methods, tested with a small plugin. **Done.**
 3. **`features`** with the memory store and the renderer, shown by WMS. **Done.** Saving in IndexedDB comes after transactions.
-4. **`wfs`** for reading.
+4. **`wfs`** for reading. **Done.**
 5. **Transactions,** and a demo in which an edit changes the images of WMS.
 6. **Saving the memory store** in IndexedDB.
 7. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.

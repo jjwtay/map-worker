@@ -18,6 +18,9 @@
     },
     {
       "path": "packages/wmts/tsconfig.build.json"
+    },
+    {
+      "path": "packages/wfs/tsconfig.build.json"
     }
   ]
 }

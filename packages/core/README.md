@@ -202,7 +202,7 @@ const features: FeatureSource = {
 - **`query`** and **`count`** have to heed the `ids`, the `bbox` and the `filter`, and `query` also the `fields`, `geometry` and `sortBy`. The example leaves them out. Coordinates are in degrees, longitude first.
 - **`edit`** can be left out, and the features can then only be read. It makes all of the edits or none, and calls `host.invalidate` itself, with the area in the CRS of the map. An edit that has started is not stopped, also when the request takes too long.
 
-No protocol of this repository asks for features yet. WFS is [planned](https://github.com/jjwtay/map-worker/blob/main/WFSPLAN.md).
+[`@map-worker/features`](https://github.com/jjwtay/map-worker/tree/main/packages/features) has them for GeoJSON, and [`@map-worker/wfs`](https://github.com/jjwtay/map-worker/tree/main/packages/wfs) asks for them.
 
 ## The image cache
 
