@@ -9,11 +9,12 @@ import type {
 } from "@map-worker/core/plugin";
 
 import type { FeatureStore, Shape } from "../store-types.js";
-import type { FeaturesContract, FeatureStyle, FoundFeature } from "../types.js";
+import type { FeatureLayer, FeaturesContract, FoundFeature } from "../types.js";
+import { checkRules, farthest, LayerStyle, type ScaleStyle } from "./layer-style.js";
 import { MemoryStore } from "./memory-store.js";
 import { CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
 import { readLayer } from "./read-data.js";
-import { clickReachOf, drawShapes, lookOf, reachOf, resolutionOf, shapesAt } from "./renderer.js";
+import { drawShapes, NEAR, resolutionOf, shapesAt } from "./renderer.js";
 import { SavedStore } from "./saved-store.js";
 
 type Found = FeaturesContract["info"]["application/geo+json"];
@@ -24,7 +25,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<FeaturesContract>;
   readonly #options: FeaturesContract["options"];
-  readonly #looks: ReadonlyMap<string, Required<FeatureStyle>>;
+  readonly #styles: ReadonlyMap<string, LayerStyle>;
   #store: FeatureStore = new MemoryStore([]);
   /** The most units of web mercator that a pixel had in any image. */
   #coarsest = 0;
@@ -32,7 +33,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   constructor(host: PluginHost<FeaturesContract>, options: FeaturesContract["options"]) {
     this.#host = host;
     this.#options = options;
-    this.#looks = new Map(options.layers.map(({ name, style }) => [name, lookOf(style)]));
+    this.#styles = new Map(options.layers.map((layer) => [layer.name, new LayerStyle(layer)]));
   }
 
   /** Loads the data of all layers, or what was saved of them. */
@@ -42,6 +43,13 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       persist === undefined
         ? new MemoryStore(await Promise.all(layers.map(readLayer)))
         : await SavedStore.open(persist, layers);
+    try {
+      await Promise.all(layers.map(async (layer) => this.#checkRules(layer)));
+    } catch (error) {
+      // Others can have what is saved.
+      await this.#store.close?.();
+      throw error;
+    }
   }
 
   /** Lets others have what is saved. */
@@ -61,11 +69,12 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** Draws the features of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const look = this.#lookOf(request.layer);
+    const style = this.#styleFor(request);
     if (request.crs === WEB_MERCATOR) {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
-    return drawShapes(await this.#shapes(request, reachOf(look), signal), look, request, signal);
+    const shapes = await this.#shapes(request, request.bbox, 0, style, signal);
+    return drawShapes(shapes, style.looks, request, signal);
   }
 
   /** Gives the features at a pixel. */
@@ -74,7 +83,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { layer, i, j, featureCount: count } = request;
-    const look = this.#lookOf(layer);
+    const style = this.#styleFor(request);
     const [west, , , north] = request.bbox;
     const [width, height] = [
       (request.bbox[2] - west) / request.width,
@@ -86,10 +95,8 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       west + (i + 1) * width,
       north - j * height,
     ] as const;
-    const reach = clickReachOf(look) * resolutionOf(request);
-    const box = toDegrees(projectionOf(request.crs), bbox, reach);
-    const [near = []] = await this.#store.shapes(layer, [box], signal);
-    const ids = shapesAt(near, look, request, { i, j, count });
+    const near = await this.#shapes(request, bbox, NEAR, style, signal);
+    const ids = shapesAt(near, style.looks, request, { i, j, count });
     if (ids.length === 0) {
       return undefined;
     }
@@ -110,7 +117,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       const projection = projectionOf(WEB_MERCATOR);
       for (const { layer, bbox } of changed) {
         // A line or a point reaches into the images beside it, the furthest in the coarsest one.
-        const margin = reachOf(this.#lookOf(layer)) * this.#coarsest;
+        const margin = this.#styleOf(layer).reach * this.#coarsest;
         this.#host.invalidate({
           layer,
           crs: WEB_MERCATOR,
@@ -121,18 +128,41 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     },
   };
 
+  /** The shapes that can be seen in a box of a map, or that are up to `more` pixels from it. */
   async #shapes(
     request: RenderRequest,
-    reach: number,
+    bbox: RenderRequest["bbox"],
+    more: number,
+    { filters, looks }: ScaleStyle,
     signal: AbortSignal,
   ): Promise<readonly Shape[]> {
-    const { layer, crs, bbox } = request;
-    const box = toDegrees(projectionOf(crs), bbox, reach * resolutionOf(request));
-    const [shapes = []] = await this.#store.shapes(layer, [box], signal);
+    const { layer, crs } = request;
+    const margin = (farthest(looks) + more) * resolutionOf(request);
+    const box = toDegrees(projectionOf(crs), bbox, margin);
+    const [shapes = []] = await (filters === undefined
+      ? this.#store.shapes(layer, [box], signal)
+      : this.#store.shapes(layer, [box], signal, filters));
     return shapes;
   }
 
-  #lookOf(layer: string): Required<FeatureStyle> {
-    return this.#looks.get(layer) ?? lookOf();
+  async #checkRules(layer: FeatureLayer): Promise<void> {
+    const { name } = layer;
+    const description = this.#store.describe(name);
+    if (description !== undefined) {
+      const { signal } = new AbortController();
+      // Without ids there is nothing to look at, so only the filter is tried.
+      await checkRules(layer, description, async (filter) =>
+        this.#store.count({ layer: name, ids: [], filter }, signal),
+      );
+    }
+  }
+
+  #styleOf(layer: string): LayerStyle {
+    return this.#styles.get(layer) ?? new LayerStyle({});
+  }
+
+  #styleFor(request: RenderRequest): ScaleStyle {
+    const { meters } = projectionOf(request.crs);
+    return this.#styleOf(request.layer).at(resolutionOf(request) * meters);
   }
 }

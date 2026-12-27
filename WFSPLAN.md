@@ -1,6 +1,6 @@
 # Plan: features and WFS
 
-A draft from a discussion on December 27, 2026. The change to the core, the package `features` and WFS are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
+A draft from a discussion on December 27, 2026. The change to the core, the package `features` and WFS are built, the stores for databases are on hold, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -153,7 +153,7 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 
 ## Rules for styles
 
-**A proposal, not built and not agreed yet.** Today a layer has one style for all of its features, at every zoom. When a map of the world has 7,342 cities, their dots cover it. A style should be able to say: from far away only the large cities, and larger dots for the largest.
+**Built** on December 27, 2026, on the branch `style-rules`. Without rules, a layer has one style for all of its features, at every zoom. When a map of the world has 7,342 cities, their dots cover it. A style should be able to say: from far away only the large cities, and larger dots for the largest.
 
 ```ts
 {
@@ -178,7 +178,7 @@ From far away this draws the cities with more than a million people. Closer than
 | `minScaleDenominator`, `maxScaleDenominator` | At which scales it is used: from the first, up to but not the second | At every scale |
 | `style`                                      | What is different from the `style` of the layer                      | Nothing        |
 
-- **The first rule that fits is used,** so the order matters, and a last rule without a filter is for the rest. In SLD all rules that fit are drawn over each other. See the questions below.
+- **The first rule that fits is used,** so the order matters, and a last rule without a filter is for the rest. In SLD all rules that fit are drawn over each other. That was decided: it is easier to read and faster, but a line with a border needs something else later.
 - **A feature that no rule fits is not drawn.** A layer without `rules` is drawn as it is now.
 - **`null` fits no comparison,** as in a query. A city without a number of people is only drawn by a rule that does not ask for it.
 - **The order of the features stays:** what was added later is on top, whatever its rule.
@@ -194,7 +194,7 @@ From far away this draws the cities with more than a million people. Closer than
 ### What has to change
 
 - **Only `features`.** The core, WMS, WMTS, XYZ and WFS stay as they are. A layer plugin still knows no protocol.
-- **`shapes` of a store gets the filters** of the rules that are possible at the scale of the image, and says for each shape which one was the first to fit. It leaves out those that fit none. The memory store does that with the filters that it has, and a database with SQL. `FeatureStore` is public since 0.3.0, so this breaks stores of others, and the changelog has to say so.
+- **`shapes` of a store gets the filters** of the rules that are possible at the scale of the image, and says for each shape which one was the first to fit. It leaves out those that fit none. The memory store does that with the filters that it has, and a database with SQL. It is a last parameter that can be left out, and a shape without a `rule` has the first look, so stores that exist still work without rules.
 - **The renderer gets a style for each shape,** instead of one for all.
 - **Clicks use the same rules,** at the scale of the map that was clicked on. What is not drawn is not found.
 - **The outdated area after an edit** uses the largest reach of all rules. A change of `people` can make a city appear or disappear. That area is already told for every edit, also when only a property changed.
@@ -216,19 +216,16 @@ WMS and WMTS only choose a style by its name; what is in it is up to the server.
 - **Sizes that are worked out of a property,** and grouping points that are close to each other. Several rules do for now.
 - **Changing the rules while the worker runs.**
 
-### How to test it
+### What was measured
 
-1. **In browsers, through WMS:** a feature on both sides of each limit, the first of two rules that fit, no rule that fits, `null`, both CRSs, `pixelRatio` 2, and tiles beside each other at a limit.
-2. **Clicks and edits:** a hidden feature is not found, and an edit of a property makes it appear.
-3. **The store by itself,** with one set of tests for each store.
-4. **Speed:** a screen of 100,000 polygons without rules must not get slower, and with rules it is measured.
-5. **The demo with the cities of the world:** 500 of 7,342 are left on the map of the world.
+An image of 1024 by 1024 pixels with 100,000 polygons, drawn without the cache, in milliseconds:
 
-### Questions
-
-1. **The first rule that fits, or all, as in SLD?** Suggested: the first. It is easier to read and faster, and "the rest" needs no filter. All of them would be needed for a line with a border, which is two lines over each other.
-2. **`minScaleDenominator`, or zoom levels?** Suggested: scales, since not every map has zoom levels, such as one in another CRS. The documentation gets a table with the scale of each zoom.
-3. **Is it before the store for kenro?** Suggested: yes. It is smaller, and changes the interface that the databases have to follow.
+|                             | Chromium | Firefox |
+| --------------------------- | -------- | ------- |
+| Version 0.3.0               | 476      | 823     |
+| Without rules               | 477      | 854     |
+| Three rules with filters    | 478      | 839     |
+| A rule that no polygon fits | 14       | 60      |
 
 ## Order
 
@@ -238,10 +235,10 @@ WMS and WMTS only choose a style by its name; what is in it is up to the server.
 4. **`wfs`** for reading. **Done.**
 5. **Transactions,** and a demo in which an edit changes the images of WMS. **Done:** `npm run demo`.
 6. **Saving the memory store** in IndexedDB. **Done.**
-7. **Rules for styles,** if the [proposal](#rules-for-styles) is agreed on.
-8. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.
+7. **[Rules for styles](#rules-for-styles).** **Done.**
+8. **On hold, only when it is asked for:** [the kenro store](https://github.com/jjwtay/map-worker/issues/15), and then **the PGlite store,** which is for those who need all of PostGIS.
 
-All of this comes before OGC API – Tiles and – Maps, which are next in `PLAN.md`: OGC API – Features needs the same methods of the core.
+All of this but the stores on hold comes before OGC API – Tiles and – Maps, which are next in `PLAN.md`: OGC API – Features needs the same methods of the core.
 
 Later: several tabs on one saved store, real WFS requests with XML, and syncing with a server.
 

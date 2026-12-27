@@ -1,5 +1,5 @@
 /** Shared public types of @map-worker/features. */
-import type { FeatureField, PluginContract } from "@map-worker/core/plugin";
+import type { FeatureField, FeatureFilter, PluginContract } from "@map-worker/core/plugin";
 
 /** How the features of a layer look. Lengths are in pixels of the page. */
 export interface FeatureStyle {
@@ -19,6 +19,34 @@ export interface FeatureStyle {
   readonly strokeWidth?: number;
   /** @defaultValue `5` */
   readonly pointRadius?: number;
+}
+
+/**
+ * How some of the features of a layer look, at some scales. A scale has a denominator: 25,000 for
+ * 1:25,000. A larger one is further away.
+ */
+export interface FeatureRule {
+  /**
+   * Which features it is for, with the conditions of a query. A property that is `null` meets no
+   * comparison.
+   *
+   * @defaultValue All of them.
+   */
+  readonly filter?: FeatureFilter;
+  /**
+   * The nearest scale that it is for.
+   *
+   * @defaultValue None: also from as near as can be.
+   */
+  readonly minScaleDenominator?: number;
+  /**
+   * The scale at which it ends. It is not used at that scale itself.
+   *
+   * @defaultValue None: also from as far as can be.
+   */
+  readonly maxScaleDenominator?: number;
+  /** @defaultValue What it leaves out is as in the `style` of the layer. */
+  readonly style?: FeatureStyle;
 }
 
 /** GeoJSON to begin with. Its coordinates are in degrees, longitude first. */
@@ -58,6 +86,13 @@ export interface FeatureLayer {
    */
   readonly fields?: readonly FeatureField[];
   readonly style?: FeatureStyle;
+  /**
+   * What is drawn at which scale, and how. The first rule that fits a feature is used, and a feature
+   * that none fits is not drawn, nor found by a click. A query still gives it.
+   *
+   * @defaultValue None: all features are drawn, with `style`.
+   */
+  readonly rules?: readonly FeatureRule[];
 }
 
 /** A feature that is at a pixel, as in GeoJSON. */

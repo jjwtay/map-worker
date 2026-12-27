@@ -6,6 +6,7 @@ export { features, type FeaturesOptions } from "./internal/features.js";
 export type {
   FeatureData,
   FeatureLayer,
+  FeatureRule,
   FeaturesContract,
   FeatureStyle,
   FoundFeature,

@@ -43,6 +43,7 @@ const start = (features = TOWNS): MemoryStore =>
   ]);
 
 const layer = "towns";
+const over = (value: number): FeatureFilter => ({ op: ">", field: "people", value });
 const ids = (found: readonly { readonly id: string }[]): string =>
   found.map(({ id }) => id).join("");
 const find = async (store: MemoryStore, filter: FeatureFilter): Promise<string> =>
@@ -184,6 +185,28 @@ describe("the shapes of the memory store", () => {
     // Little-endian, a point, and its two coordinates.
     expect(found[1]?.[0]?.wkb).toHaveLength(21);
     expect([...(found[1]?.[0]?.wkb.slice(0, 5) ?? [])]).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  it("say which filter they are the first to fit, and are left out when they fit none", async () => {
+    const box = [[0, 0, 9, 9]] as const;
+    const fits = async (...filters: readonly (FeatureFilter | undefined)[]) =>
+      (await start().shapes(layer, box, signal, filters))[0]?.map(({ id, rule }) => [id, rule]);
+    expect(await fits(over(200), over(50))).toEqual([
+      ["a", 1],
+      ["b", 0],
+    ]);
+    // There is no number of people for `c`, which only the rest has.
+    expect(await fits(over(200), undefined, over(0))).toEqual([
+      ["a", 1],
+      ["b", 0],
+      ["c", 1],
+    ]);
+    expect(await fits()).toEqual([]);
+    expect((await start().shapes(layer, box, signal))[0]?.map(({ rule }) => rule)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 
