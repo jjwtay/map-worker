@@ -151,6 +151,85 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 - While a shape is dragged, the map draws it, and one transaction saves it at the end.
 - kenro is fast enough to draw from. For PGlite, `features` keeps the shapes on screen in memory.
 
+## Rules for styles
+
+**A proposal, not built and not agreed yet.** Today a layer has one style for all of its features, at every zoom. When a map of the world has 7,342 cities, their dots cover it. A style should be able to say: from far away only the large cities, and larger dots for the largest.
+
+```ts
+{
+  name: "cities",
+  data: "/cities.geojson",
+  style: { fill: "#e76f51", stroke: "white" },
+  rules: [
+    { filter: { op: ">", field: "people", value: 5_000_000 }, style: { pointRadius: 8 } },
+    { filter: { op: ">", field: "people", value: 1_000_000 } },
+    { maxScaleDenominator: 20_000_000 },
+  ],
+}
+```
+
+From far away this draws the cities with more than a million people. Closer than 1:20,000,000, which is from zoom 5 in web mercator, it draws all of them.
+
+### What a rule means
+
+| Property                                     | Meaning                                                              | Default        |
+| -------------------------------------------- | -------------------------------------------------------------------- | -------------- |
+| `filter`                                     | Which features it is for: a `FeatureFilter`, as in a query of WFS    | All features   |
+| `minScaleDenominator`, `maxScaleDenominator` | At which scales it is used: from the first, up to but not the second | At every scale |
+| `style`                                      | What is different from the `style` of the layer                      | Nothing        |
+
+- **The first rule that fits is used,** so the order matters, and a last rule without a filter is for the rest. In SLD all rules that fit are drawn over each other. See the questions below.
+- **A feature that no rule fits is not drawn.** A layer without `rules` is drawn as it is now.
+- **`null` fits no comparison,** as in a query. A city without a number of people is only drawn by a rule that does not ask for it.
+- **The order of the features stays:** what was added later is on top, whatever its rule.
+- **A larger denominator is further away.** These are the names that the layers of the core have already, and that WMS and SLD use.
+
+### The scale
+
+- **It comes from the request:** the units of the map in a pixel of the page, in meters, divided by 0.00028. OGC defines it so, with a pixel of 0.28 mm. A degree is 111,319.49 meters.
+- **It is that of the equator,** as in other servers, since web mercator is larger elsewhere. Zoom 4 is about 1:34,942,000, zoom 5 1:17,471,000 and zoom 7 1:4,368,000.
+- **A screen with more pixels has the same scale,** since `pixelRatio` is taken out. It gets the same features, only sharper.
+- **A limit has a tolerance** of a millionth. Otherwise, rounding could give two tiles beside each other different rules.
+
+### What has to change
+
+- **Only `features`.** The core, WMS, WMTS, XYZ and WFS stay as they are. A layer plugin still knows no protocol.
+- **`shapes` of a store gets the filters** of the rules that are possible at the scale of the image, and says for each shape which one was the first to fit. It leaves out those that fit none. The memory store does that with the filters that it has, and a database with SQL. `FeatureStore` is public since 0.3.0, so this breaks stores of others, and the changelog has to say so.
+- **The renderer gets a style for each shape,** instead of one for all.
+- **Clicks use the same rules,** at the scale of the map that was clicked on. What is not drawn is not found.
+- **The outdated area after an edit** uses the largest reach of all rules. A change of `people` can make a city appear or disappear. That area is already told for every edit, also when only a property changed.
+- **Mistakes are found at the start:** a field that is not there, a condition that the store does not have, or limits in the wrong order. The error names the layer and the rule.
+
+### What stays the same
+
+- **WFS gives all features,** at every zoom. It is about the data, and rules are about how it looks. So a list from WFS can have cities that the map does not show.
+- **Rules are not saved with `persist`.** They are in the code of the application, and can be others after a reload.
+
+### The standards
+
+WMS and WMTS only choose a style by its name; what is in it is up to the server. Rules with a filter and scales are in SLD and Symbology Encoding, also of OGC. This takes their ideas, but it is not SLD, and reads no files.
+
+### Not in the first version
+
+- **Named styles,** such as `styles=big-cities` in WMS. The core has them. A layer could later have several pairs of `style` and `rules`, each with a name, so this proposal does not stand in the way.
+- **Reading SLD.** `@sld-ts/evaluate` works out how a feature is drawn, also with labels and icons, which the renderer does not have.
+- **Sizes that are worked out of a property,** and grouping points that are close to each other. Several rules do for now.
+- **Changing the rules while the worker runs.**
+
+### How to test it
+
+1. **In browsers, through WMS:** a feature on both sides of each limit, the first of two rules that fit, no rule that fits, `null`, both CRSs, `pixelRatio` 2, and tiles beside each other at a limit.
+2. **Clicks and edits:** a hidden feature is not found, and an edit of a property makes it appear.
+3. **The store by itself,** with one set of tests for each store.
+4. **Speed:** a screen of 100,000 polygons without rules must not get slower, and with rules it is measured.
+5. **The demo with the cities of the world:** 500 of 7,342 are left on the map of the world.
+
+### Questions
+
+1. **The first rule that fits, or all, as in SLD?** Suggested: the first. It is easier to read and faster, and "the rest" needs no filter. All of them would be needed for a line with a border, which is two lines over each other.
+2. **`minScaleDenominator`, or zoom levels?** Suggested: scales, since not every map has zoom levels, such as one in another CRS. The documentation gets a table with the scale of each zoom.
+3. **Is it before the store for kenro?** Suggested: yes. It is smaller, and changes the interface that the databases have to follow.
+
 ## Order
 
 1. **Try the databases.** **Done:** see [what was measured](#what-was-measured).
@@ -159,7 +238,8 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 4. **`wfs`** for reading. **Done.**
 5. **Transactions,** and a demo in which an edit changes the images of WMS. **Done:** `npm run demo`.
 6. **Saving the memory store** in IndexedDB. **Done.**
-7. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.
+7. **Rules for styles,** if the [proposal](#rules-for-styles) is agreed on.
+8. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.
 
 All of this comes before OGC API – Tiles and – Maps, which are next in `PLAN.md`: OGC API – Features needs the same methods of the core.
 
