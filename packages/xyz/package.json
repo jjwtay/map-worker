@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/xyz",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "XYZ tiles for @map-worker/core: tiles that are drawn in a web worker, and their client.",
   "license": "MIT",
   "repository": {
@@ -40,7 +40,7 @@
     "@wmts-ts/grid": "^0.2.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.3.0"
+    "@map-worker/core": "^0.4.0"
   },
   "engines": {
     "node": ">=20"
