@@ -1,4 +1,5 @@
 import type {
+  EditAnswer,
   OutdatedArea,
   PluginContract,
   PluginHandle,
@@ -11,10 +12,13 @@ import type {
   FeatureType,
   GetFeatureOptions,
   SelectOptions,
+  TransactionOptions,
+  TransactionResult,
   WfsLayers,
 } from "../types.js";
 import { type PageLimits, queryOf, selectionOf } from "./feature-request.js";
 import type { WfsEvent, WfsRequest } from "./messages.js";
+import { editsOf } from "./transaction-edits.js";
 
 /** The events of a {@link WfsClient}. */
 export interface WfsEvents {
@@ -102,6 +106,37 @@ export class WfsClient {
     const selection = selectionOf(options);
     // Likewise.
     return (await this.#ask({ type: "countFeatures", selection }, options)) as number;
+  }
+
+  /**
+   * Changes features: all of the changes are made, or none. Then the images of what has changed
+   * are outdated, in every protocol.
+   *
+   * It is not stopped once it has started. So after a `Timeout`, or when it was aborted, the
+   * changes can have been made.
+   *
+   * @param options - What to insert, update and delete. All of it has to be in the layers of one
+   * plugin.
+   * @returns The ids of the new features.
+   * @throws {@link MapWorkerError} when a change cannot be made, such as with the code
+   * `FeatureNotFound`, `InvalidFeature` or `NotEditable`.
+   *
+   * @example
+   * ```ts
+   * const { insertedIds } = await client.transaction({
+   *   insert: [{ typeName: "towns", geometry, properties: { name: "Utrecht" } }],
+   *   update: [{ typeName: "towns", id: "12", properties: { people: 1200 } }],
+   *   delete: [{ typeName: "towns", id: "13" }],
+   * });
+   * ```
+   */
+  async transaction(options: TransactionOptions): Promise<TransactionResult> {
+    const { insert = [] } = options;
+    const answer = await this.#ask({ type: "transaction", edits: editsOf(options) }, options);
+    // Likewise.
+    const { ids } = answer as EditAnswer;
+    // They were inserted last.
+    return { insertedIds: ids.slice(ids.length - insert.length) };
   }
 
   /**

@@ -3,7 +3,9 @@ import type {
   BoundingBox,
   FeatureDescription,
   FeatureFilter,
+  FeatureGeometry,
   FeatureQuery,
+  FeatureValue,
   MapFeature,
 } from "@map-worker/core/protocol";
 
@@ -84,6 +86,48 @@ export interface FeatureCollection {
   readonly features: readonly WfsFeature[];
   /** The `startIndex` of the next page, when there are more features. */
   readonly nextStartIndex?: number;
+}
+
+/** A feature to add. One that `getFeature` gave can be used, with the `typeName` besides. */
+export interface InsertFeature {
+  readonly typeName: string;
+  /** @defaultValue One that the layer makes. */
+  readonly id?: string;
+  /** In degrees, longitude first. */
+  readonly geometry: FeatureGeometry | null;
+  readonly properties: Readonly<Record<string, FeatureValue>>;
+}
+
+/** What to change of a feature. */
+export interface UpdateFeature {
+  readonly typeName: string;
+  readonly id: string;
+  /** @defaultValue It stays as it is. */
+  readonly geometry?: FeatureGeometry | null;
+  /** Only the properties that change. The others stay as they are. */
+  readonly properties?: Readonly<Record<string, FeatureValue>>;
+}
+
+/** A feature to delete. */
+export interface DeleteFeature {
+  readonly typeName: string;
+  readonly id: string;
+}
+
+/**
+ * Changes that are made together. They are made in the order delete, update and insert, so that
+ * the id of a feature that is deleted can be used again.
+ */
+export interface TransactionOptions extends Pick<SelectOptions, "signal" | "timeoutMs"> {
+  readonly insert?: readonly InsertFeature[];
+  readonly update?: readonly UpdateFeature[];
+  readonly delete?: readonly DeleteFeature[];
+}
+
+/** What came of a transaction. */
+export interface TransactionResult {
+  /** The ids of the features that were added, in the order of `insert`. */
+  readonly insertedIds: readonly string[];
 }
 
 /** The layers of a plugin that were added to WFS. */

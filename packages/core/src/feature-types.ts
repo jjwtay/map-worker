@@ -15,14 +15,13 @@ export interface FeatureField {
 /** A geometry as in GeoJSON, in degrees, longitude first. */
 export type FeatureGeometry =
   | { readonly type: "Point"; readonly coordinates: readonly number[] }
+  | { readonly type: "MultiPoint"; readonly coordinates: readonly (readonly number[])[] }
+  | { readonly type: "LineString"; readonly coordinates: readonly (readonly number[])[] }
   | {
-      readonly type: "MultiPoint" | "LineString";
-      readonly coordinates: readonly (readonly number[])[];
-    }
-  | {
-      readonly type: "MultiLineString" | "Polygon";
+      readonly type: "MultiLineString";
       readonly coordinates: readonly (readonly (readonly number[])[])[];
     }
+  | { readonly type: "Polygon"; readonly coordinates: readonly (readonly (readonly number[])[])[] }
   | {
       readonly type: "MultiPolygon";
       readonly coordinates: readonly (readonly (readonly (readonly number[])[])[])[];

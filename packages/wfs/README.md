@@ -1,6 +1,6 @@
 # @map-worker/wfs
 
-WFS for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core): the features of your layers, and not images of them. Use it for tables, search, export, or to select what is in a box.
+WFS for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core): the features of your layers, and not images of them. Use it for tables, search and export, to select what is in a box, and to edit.
 
 ```sh
 npm install @map-worker/core @map-worker/features @map-worker/wfs
@@ -91,6 +91,28 @@ const filter: FeatureFilter = {
 
 There are `=`, `<>`, `<`, `<=`, `>`, `>=`, `like` (`%` is any text, and `_` one character), `isNull`, `and`, `or` and `not`, and spatial ones. Which of them a layer has is in the `filters` of its feature type. Others are refused with the code `InvalidFilter`. `@map-worker/features` has no spatial ones yet, only `bbox`.
 
-## Changes
+## Edits
 
-The event `outdated` tells in which area of a layer features have changed. Edits through WFS are [planned](https://github.com/jjwtay/map-worker/blob/main/WFSPLAN.md).
+`transaction` inserts, updates and deletes features. All of it is done, or nothing:
+
+```ts
+const { insertedIds } = await client.transaction({
+  insert: [{ typeName: "towns", geometry, properties: { name: "Utrecht" } }],
+  update: [{ typeName: "towns", id: "12", properties: { people: 1200 } }],
+  delete: [{ typeName: "towns", id: "13" }],
+});
+```
+
+- **An update only changes what it has.** Other properties stay, and so does the geometry when there is none.
+- **Deletes come first, then updates, then inserts.** So the id of a deleted feature can be used again.
+- **All of it has to be in layers of one plugin,** which have to be `editable`. Otherwise the code of the error is `NotEditable`. With `FeatureNotFound` or `InvalidFeature`, a change cannot be made.
+- **It is not stopped once it has started.** After a `Timeout`, or when it was aborted, the changes can have been made.
+- **The last one wins** when two edits change the same.
+
+Then the event `outdated` tells the area whose images are not right any more, here and in WMS, WMTS and XYZ. A map that asks for its images again then shows every edit:
+
+```ts
+maps.on("outdated", () => redraw());
+```
+
+While a shape is dragged, draw it on the page, and make one transaction at the end. The [example](https://github.com/jjwtay/map-worker/tree/main/packages/wfs/examples/editing) does so: `npm run demo` in the repository starts it.
