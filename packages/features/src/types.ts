@@ -25,8 +25,11 @@ export interface FeatureStyle {
 export interface FeatureData {
   readonly type: "FeatureCollection";
   readonly features: readonly {
+    /** `"Feature"`. It is text here, since that is what TypeScript makes of an imported file. */
+    readonly type?: string;
     readonly id?: string | number | undefined;
-    readonly geometry: { readonly type: string } | null;
+    /** Its coordinates are checked when it is loaded. */
+    readonly geometry: { readonly type: string; readonly coordinates?: unknown } | null;
     readonly properties: Readonly<Record<string, unknown>> | null;
   }[];
 }

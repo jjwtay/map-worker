@@ -1,5 +1,11 @@
 # @map-worker/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 18cd910: Layer plugins can have `features`, which protocols describe, query, count and edit through their `ServerHost`. An error that a bundled plugin throws as a `MapWorkerError` now keeps its code.
+
 ## 0.2.0
 
 No changes in this release.
