@@ -45,6 +45,7 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     entry: "src/plugin.ts",
     description: "For layer plugins that draw for a camera, which run in the worker.",
   },
+  { name: "@map-worker/wfs", slug: "wfs", dir: "packages/wfs" },
   { name: "@map-worker/wms", slug: "wms", dir: "packages/wms" },
   { name: "@map-worker/wmts", slug: "wmts", dir: "packages/wmts" },
   { name: "@map-worker/xyz", slug: "xyz", dir: "packages/xyz" },

@@ -9,6 +9,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 - **`@map-worker/wmts`** (`packages/wmts`): WMTS on the core, with the grids, types and capabilities of wmts-ts.
 - **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
+- **`@map-worker/wfs`** (`packages/wfs`): WFS on the core: the features of layers, as typed objects without XML. It has no dependencies.
 - **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features. It has no dependencies. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
@@ -34,6 +35,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/xyz/             # XYZ, with the same structure
 ├── packages/wmts/            # WMTS, with the same structure
 ├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
+├── packages/wfs/             # WFS, with the same structure as WMS
 ├── packages/features/        # Vector features: `index` for the page, `plugin` and `store` for the worker
 │   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference

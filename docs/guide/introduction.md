@@ -39,4 +39,6 @@ All of them draw with the same plugins and are equally fast.
 For what has a height on a 3D globe, there is [`view()`](/packages/view). It draws the whole screen
 for a camera, so its plugins find the pixels in another way, and its images are not cached.
 
+For the features of a layer, and not an image of them, there is [`wfs()`](/packages/wfs).
+
 [Getting started](/guide/getting-started) has a whole example.

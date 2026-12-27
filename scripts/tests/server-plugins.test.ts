@@ -11,7 +11,7 @@ const servers = globSync("*/src/server.ts", { cwd: packagesDir }).filter(
 describe("the server plugins", () => {
   it("are found", () => {
     expect(servers.toSorted()).toEqual(
-      ["view", "wms", "wmts", "xyz"].map((name) => `${name}/src/server.ts`),
+      ["view", "wfs", "wms", "wmts", "xyz"].map((name) => `${name}/src/server.ts`),
     );
   });
 
