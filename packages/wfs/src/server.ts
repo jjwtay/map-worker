@@ -62,6 +62,8 @@ export default class WfsServer implements ServerPlugin<WfsRequest> {
       }
       case "countFeatures":
         return this.#host.countFeatures(request.selection, context);
+      case "transaction":
+        return this.#host.editFeatures(request.edits, context);
     }
   }
 

@@ -1,7 +1,7 @@
 {
   "name": "@map-worker/wfs",
   "version": "0.2.0",
-  "description": "WFS for @map-worker/core: the features of a map in a web worker, by box, condition and page.",
+  "description": "WFS for @map-worker/core: the features of a map in a web worker, by box, condition and page, and edits.",
   "license": "MIT",
   "repository": {
     "type": "git",

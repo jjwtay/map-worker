@@ -74,7 +74,7 @@ answers[0]?.content.features[0]?.properties;
 
 ## Queries and edits
 
-The plugin has the [`features`](https://jjwtay.github.io/map-worker/packages/core#features) of the core, so every protocol that asks for features can query and edit its layers. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) queries them, and will edit them later. After an edit, the images of that area are outdated, and the page hears of it.
+The plugin has the [`features`](https://jjwtay.github.io/map-worker/packages/core#features) of the core, so every protocol that asks for features can query and edit its layers. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) does both. After an edit, the images of that area are outdated, and the page hears of it.
 
 ## The store
 

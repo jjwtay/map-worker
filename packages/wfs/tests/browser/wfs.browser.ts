@@ -15,6 +15,8 @@ const town = (id: number) => ({
   properties: { name: `Town ${id}`, people: 1000 - id },
 });
 
+const at = (x: number) => ({ type: "Point", coordinates: [x, x] }) as const;
+
 interface Started {
   readonly worker: MapWorker;
   readonly client: WfsClient;
@@ -176,6 +178,93 @@ describe("countFeatures", () => {
         filter: { op: "like", field: "name", pattern: "Town%" },
       }),
     ).toBe(3);
+  });
+});
+
+describe("transaction", () => {
+  const typeName = "towns";
+
+  it("inserts, updates and deletes at once, and gives the new ids", async () => {
+    const { client } = await start();
+    const outdated = vi.fn();
+    client.on("outdated", outdated);
+    const { insertedIds } = await client.transaction({
+      insert: [
+        { typeName, geometry: at(8), properties: { name: "New", people: 1 } },
+        { typeName, id: "mine", geometry: null, properties: { name: "Mine" } },
+      ],
+      update: [
+        { typeName, id: "1", properties: { people: 5 } },
+        { typeName, id: "2", geometry: at(9) },
+      ],
+      delete: [{ typeName, id: "3" }],
+    });
+    expect(insertedIds).toEqual([expect.any(String), "mine"]);
+    const { features: all } = await client.getFeature({ typeName });
+    const byId = new Map(all.map((feature) => [feature.id, feature]));
+    expect(byId.size).toBe(6);
+    expect(byId.has("3")).toBe(false);
+    expect(byId.get("1")).toEqual({
+      ...town(1),
+      id: "1",
+      properties: { name: "Town 1", people: 5 },
+    });
+    expect(byId.get("2")).toMatchObject({ geometry: at(9), properties: { people: 998 } });
+    expect(byId.get(insertedIds[0] ?? "")).toMatchObject({ geometry: at(8) });
+    expect(outdated.mock.calls.every(([area]) => area.layer === typeName)).toBe(true);
+    expect(outdated).toHaveBeenCalled();
+  });
+
+  it("deletes before it inserts, so that an id can be used again", async () => {
+    const { client } = await start();
+    const { insertedIds } = await client.transaction({
+      insert: [{ typeName, id: "1", geometry: at(7), properties: { name: "Other" } }],
+      delete: [{ typeName, id: "1" }],
+    });
+    expect(insertedIds).toEqual(["1"]);
+    const { features: found } = await client.getFeature({ typeName, ids: ["1"] });
+    expect(found[0]).toMatchObject({
+      geometry: at(7),
+      properties: { name: "Other", people: null },
+    });
+  });
+
+  it("takes features as getFeature gives them", async () => {
+    const { client } = await start();
+    const { features: found } = await client.getFeature({ typeName });
+    await client.transaction({ delete: found.map(({ id }) => ({ typeName, id })) });
+    expect(await client.countFeatures({ typeName })).toBe(0);
+    await client.transaction({ insert: found.map((feature) => ({ typeName, ...feature })) });
+    expect((await client.getFeature({ typeName })).features).toEqual(found);
+  });
+
+  it("changes nothing when one of the changes is refused", async () => {
+    const { client } = await start();
+    const outdated = vi.fn();
+    client.on("outdated", outdated);
+    const before = await client.getFeature({ typeName });
+    const refused = (update: object, code: string) =>
+      expect(
+        client.transaction({
+          insert: [{ typeName, geometry: null, properties: {} }],
+          update: [{ typeName, id: "2", ...update }],
+          delete: [{ typeName, id: "1" }],
+        }),
+      ).rejects.toMatchObject({ code, layer: typeName });
+    await refused({ id: "nobody" }, "FeatureNotFound");
+    await refused({ properties: { people: "many" } }, "InvalidFeature");
+    await refused({ properties: { size: 1 } }, "InvalidFeature");
+    expect(await client.getFeature({ typeName })).toEqual(before);
+    expect(outdated).not.toHaveBeenCalled();
+  });
+
+  it("is refused for features that can only be read, and can be empty", async () => {
+    const { worker, client } = await start();
+    await client.addLayers(await worker.addPlugin({ url: urlOf("group") }));
+    await expect(
+      client.transaction({ delete: [{ typeName: "inner", id: "1" }] }),
+    ).rejects.toMatchObject({ code: "NotEditable" });
+    expect(await client.transaction({})).toEqual({ insertedIds: [] });
   });
 });
 

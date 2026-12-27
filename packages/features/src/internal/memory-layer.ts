@@ -159,6 +159,10 @@ export class MemoryLayer {
     if (this.#rows.has(own)) {
       throw invalidFeature(this.#name, own, "is there already");
     }
+    const number = Number(own);
+    if (Number.isSafeInteger(number + 1)) {
+      this.#nextId = Math.max(this.#nextId, number + 1);
+    }
     const order = this.#nextOrder;
     this.#nextOrder += 1;
     const after = {
@@ -170,12 +174,9 @@ export class MemoryLayer {
     return { before: undefined, after };
   }
 
+  /** A number above all that were ids, also those of features that are deleted by now. */
   #newId(): string {
-    while (this.#rows.has(`${this.#nextId}`)) {
-      this.#nextId += 1;
-    }
-    this.#nextId += 1;
-    return `${this.#nextId - 1}`;
+    return `${this.#nextId}`;
   }
 
   /** The properties, with `null` for those that are not there. */

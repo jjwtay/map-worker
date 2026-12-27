@@ -31,7 +31,7 @@ features:
     link: /packages/wms
     linkText: "@map-worker/wms"
   - title: WFS
-    details: The features themselves, by box, condition and page, for tables, search and export.
+    details: The features themselves, by box, condition and page, for tables, search and export, and transactions that edit them.
     link: /packages/wfs
     linkText: "@map-worker/wfs"
   - title: Features

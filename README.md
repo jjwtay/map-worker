@@ -11,7 +11,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/wmts`](packages/wmts)         | WMTS: tiles in several grids, capabilities, and what is at a pixel     |
 | [`@map-worker/wms`](packages/wms)           | WMS: capabilities, maps, and what is at a pixel                        |
 | [`@map-worker/view`](packages/view)         | Images of a whole 3D view, for the camera of any globe                 |
-| [`@map-worker/wfs`](packages/wfs)           | WFS: the features of layers, by box, condition and page                |
+| [`@map-worker/wfs`](packages/wfs)           | WFS: the features of layers, by box, condition and page, and edits     |
 | [`@map-worker/features`](packages/features) | A layer plugin for GeoJSON: it stores, draws, finds and edits features |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
@@ -28,6 +28,8 @@ npm run test:browser  # the tests that need a real browser, in all three
 ```
 
 `npm run test:browser -- --project firefox` runs them in one browser. On a system that Playwright does not support, `npm run test:browser:docker` runs them in its Docker image.
+
+`npm run demo` starts a map whose parcels can be edited, with WFS and WMS.
 
 `npm run docs:dev` shows the documentation while you edit it.
 

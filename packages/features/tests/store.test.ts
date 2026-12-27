@@ -1,4 +1,9 @@
-import type { FeatureFilter, FeatureGeometry, MapFeature } from "@map-worker/core/plugin";
+import type {
+  FeatureEdit,
+  FeatureFilter,
+  FeatureGeometry,
+  MapFeature,
+} from "@map-worker/core/plugin";
 import { MemoryStore } from "@map-worker/features/store";
 import { describe, expect, it } from "vitest";
 
@@ -225,6 +230,19 @@ describe("edits in the memory store", () => {
     const first = await insert();
     await store.edit([{ type: "delete", layer, id: first }]);
     expect(new Set(["1", first, await insert()]).size).toBe(3);
+  });
+
+  it("do not use the id of a feature again that was deleted", async () => {
+    const store = start(
+      ["1", "2", "x"].map((id) => ({ id, geometry: null, properties: { name: id } })),
+    );
+    const insert: FeatureEdit = {
+      type: "insert",
+      layer,
+      feature: { geometry: null, properties: { name: "y" } },
+    };
+    const { ids: made } = await store.edit([{ type: "delete", layer, id: "2" }, insert, insert]);
+    expect(made).toEqual(["2", "3", "4"]);
   });
 
   it.each([

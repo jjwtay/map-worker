@@ -1,6 +1,6 @@
 # Plan: features and WFS
 
-A draft from a discussion on December 27, 2026. The change to the core, the package `features` and reading with WFS are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
+A draft from a discussion on December 27, 2026. The change to the core, the package `features` and WFS are built, and the databases were tried, see [what was measured](#what-was-measured). [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -155,7 +155,7 @@ For the store interface: features leave a store as binary coordinates in bulk, n
 2. **The core,** with the new methods, tested with a small plugin. **Done.**
 3. **`features`** with the memory store and the renderer, shown by WMS. **Done.** Saving in IndexedDB comes after transactions.
 4. **`wfs`** for reading. **Done.**
-5. **Transactions,** and a demo in which an edit changes the images of WMS.
+5. **Transactions,** and a demo in which an edit changes the images of WMS. **Done:** `npm run demo`.
 6. **Saving the memory store** in IndexedDB.
 7. **The kenro store,** and then **the PGlite store,** which is for those who need all of PostGIS.
 
