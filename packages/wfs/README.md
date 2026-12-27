@@ -108,6 +108,7 @@ const { insertedIds } = await client.transaction({
 - **All of it has to be in layers of one plugin,** which have to be `editable`. Otherwise the code of the error is `NotEditable`. With `FeatureNotFound` or `InvalidFeature`, a change cannot be made.
 - **It is not stopped once it has started.** After a `Timeout`, or when it was aborted, the changes can have been made.
 - **The last one wins** when two edits change the same.
+- **Edits are gone when the worker ends,** unless the plugin saves them, as `@map-worker/features` does with `persist`.
 
 Then the event `outdated` tells the area whose images are not right any more, here and in WMS, WMTS and XYZ. A map that asks for its images again then shows every edit:
 

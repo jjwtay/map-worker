@@ -2,10 +2,12 @@
  * A map whose parcels can be edited. WMS draws them, and WFS changes them: after a transaction the
  * images are outdated, and the map asks for a new one.
  *
+ * The parcels are saved in the browser, so they are still there after a reload.
+ *
  * While a parcel is dragged, the page draws it itself, and saves it once at the end.
  */
 import { MapWorker } from "@map-worker/core";
-import { type FeatureData, features } from "@map-worker/features";
+import { deleteSavedFeatures, type FeatureData, features } from "@map-worker/features";
 import { wfs, type WfsFeature } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 
@@ -28,6 +30,8 @@ const peopleInput = find("#people", HTMLInputElement);
 const errorOutput = find("#error", HTMLOutputElement);
 
 const typeName = "parcels";
+/** What the parcels are saved under. */
+const persist = "map-worker-demo";
 type Polygon = Extract<WfsFeature["geometry"], { readonly type: "Polygon" }>;
 
 /** A square of 0.8 degrees. */
@@ -62,12 +66,19 @@ const showError = (error: unknown): void => {
 };
 worker.on("error", showError);
 
-const parcels = await worker.use(
-  features({
-    url: new URL("./features.ts", import.meta.url),
-    layers: [{ name: typeName, data, style: { fill: "#2a9d8f88", stroke: "#264653" } }],
-  }),
-);
+const parcels = await worker
+  .use(
+    features({
+      url: new URL("./features.ts", import.meta.url),
+      persist,
+      layers: [{ name: typeName, data, style: { fill: "#2a9d8f88", stroke: "#264653" } }],
+    }),
+  )
+  .catch((error: unknown) => {
+    // Such as when the demo is open in another tab, which has the parcels.
+    showError(error);
+    throw error;
+  });
 const maps = await worker.addProtocol(wms());
 const client = await worker.addProtocol(wfs());
 await maps.addLayers(parcels);
@@ -278,6 +289,16 @@ find("#delete", HTMLButtonElement).addEventListener("click", () => {
       return undefined;
     });
   }
+});
+
+find("#reset", HTMLButtonElement).addEventListener("click", () => {
+  void change(async () => {
+    // Only then nobody has the parcels any more.
+    await parcels.remove();
+    await deleteSavedFeatures(persist);
+    location.reload();
+    return undefined;
+  });
 });
 
 new ResizeObserver(redraw).observe(map);

@@ -14,6 +14,7 @@ import { MemoryStore } from "./memory-store.js";
 import { CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
 import { readLayer } from "./read-data.js";
 import { clickReachOf, drawShapes, lookOf, reachOf, resolutionOf, shapesAt } from "./renderer.js";
+import { SavedStore } from "./saved-store.js";
 
 type Found = FeaturesContract["info"]["application/geo+json"];
 
@@ -34,9 +35,18 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     this.#looks = new Map(options.layers.map(({ name, style }) => [name, lookOf(style)]));
   }
 
-  /** Loads the data of all layers. */
+  /** Loads the data of all layers, or what was saved of them. */
   async init(): Promise<void> {
-    this.#store = new MemoryStore(await Promise.all(this.#options.layers.map(readLayer)));
+    const { layers, persist } = this.#options;
+    this.#store =
+      persist === undefined
+        ? new MemoryStore(await Promise.all(layers.map(readLayer)))
+        : await SavedStore.open(persist, layers);
+  }
+
+  /** Lets others have what is saved. */
+  dispose(): void {
+    this.#store.close?.().catch(() => {});
   }
 
   /** The layers, in the order of the options. */
