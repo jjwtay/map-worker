@@ -2,6 +2,14 @@
  * The types that a protocol is made of: its half in the worker, a {@link ServerPlugin}, and its
  * half on the page, a {@link Protocol}. They can change until WMS, XYZ and WMTS work with them.
  */
+import type {
+  EditAnswer,
+  FeatureDescription,
+  FeatureEdit,
+  FeaturePage,
+  FeatureQuery,
+  FeatureSelection,
+} from "./feature-types.js";
 import type { ErrorData } from "./internal/error.js";
 import type { PluginHandle } from "./internal/plugin-handle.js";
 import type {
@@ -22,6 +30,8 @@ export interface OfferedLayers<Details = unknown> {
   readonly layers: readonly MapLayer[];
   /** The formats in which it says what is at a pixel. */
   readonly infoFormats: readonly string[];
+  /** What can be done with the features of the plugin. Without it, it has none to ask for. */
+  readonly features?: "read" | "edit";
   /** What the protocol was told about them, as its half on the page has sent it. */
   readonly details: Details;
 }
@@ -66,6 +76,21 @@ export interface ServerHost<Details = unknown, Message = unknown> {
   readonly draw: (options: DrawOptions, context: RequestContext) => Promise<DrawAnswer>;
   /** Asks the plugins of the layers what is at a pixel. */
   readonly featureInfo: (job: InfoJob, context: RequestContext) => Promise<InfoAnswer>;
+  /** Says which fields the features of a layer have, and which conditions it can look for. */
+  readonly describeFeatures: (layer: string) => FeatureDescription;
+  /** Gives features of a layer. */
+  readonly queryFeatures: (query: FeatureQuery, context: RequestContext) => Promise<FeaturePage>;
+  /** Counts features of a layer. */
+  readonly countFeatures: (selection: FeatureSelection, context: RequestContext) => Promise<number>;
+  /**
+   * Makes all of the changes or none. They have to be for the layers of one plugin. Edits that
+   * have started are not stopped: they can be made although the request was aborted or took too
+   * long.
+   */
+  readonly editFeatures: (
+    edits: readonly FeatureEdit[],
+    context: RequestContext,
+  ) => Promise<EditAnswer>;
   /** Sends a message to the half of the protocol on the page. */
   readonly send: (message: Message) => void;
 }

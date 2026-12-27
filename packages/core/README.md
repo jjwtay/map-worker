@@ -128,7 +128,8 @@ export default class SquarePlugin implements LayerPlugin<SquareContract> {
 - **`layers`** gives a `name` and the `crs` of each layer, and optionally a `title`, `styles`, `bounds` in degrees, scale limits, whether it is `queryable`, and `layers` inside of it. Those also have the CRSs and styles of the layer around them. No two layers in a worker can have the same name.
 - **`render`** gives an image of just the size that was asked for. It stays the plugin's, which can keep it to give it again.
 - **`featureInfo`** says what is at a pixel, for a layer with `queryable: true`, or gives `undefined` when there is nothing. What it gives is up to the plugin, in any format that `infoFormats` has, even one of its own. One that others know, such as `application/geo+json`, lets an application use the layer without knowing the plugin. It has to be something that can be sent from a worker, so no functions.
-- **`host.invalidate`** says that images are not right any more, for a whole layer or for a `bbox`.
+- **`features`** is for protocols that ask for the data of a layer and not for images. See [Features](#features).
+- **`host.invalidate`** says that images are not right any more, for a whole layer or for a `bbox`. Images in another CRS than that of the `bbox` are all dropped.
 - **`host.layersChanged`** says that `layers` gives something else now.
 - **Long draws** should be in chunks, with `await yieldToMessages()` and `signal.throwIfAborted()` between them. The worker cannot do anything else in the meantime.
 
@@ -170,6 +171,38 @@ const squares = await worker.use(square("squares"));
 await client.addLayers(squares.plugin);
 squares.paint("#0000ff");
 ```
+
+### Features
+
+A plugin can let protocols read and edit its features, with a `FeatureSource` as its property `features`:
+
+```ts
+import type { FeatureSource, MapFeature } from "@map-worker/core/plugin";
+
+const towns: readonly MapFeature[] = [
+  {
+    id: "1",
+    geometry: { type: "Point", coordinates: [5.1, 52.1] },
+    properties: { people: 1000 },
+  },
+];
+
+const features: FeatureSource = {
+  describe: (layer) =>
+    layer === "towns" ? { fields: [{ name: "people", type: "integer" }], filters: [] } : undefined,
+  query: async ({ limit, offset = 0 }) => ({
+    features: towns.slice(offset, offset + limit),
+    more: towns.length > offset + limit,
+  }),
+  count: async () => towns.length,
+};
+```
+
+- **`describe`** gives the fields of a layer, and the conditions that it can look for. The core refuses all others, and fields that are not there. It gives `undefined` for a layer without features.
+- **`query`** and **`count`** have to heed the `ids`, the `bbox` and the `filter`, and `query` also the `fields`, `geometry` and `sortBy`. The example leaves them out. Coordinates are in degrees, longitude first.
+- **`edit`** can be left out, and the features can then only be read. It makes all of the edits or none, and calls `host.invalidate` itself, with the area in the CRS of the map. An edit that has started is not stopped, also when the request takes too long.
+
+No protocol of this repository asks for features yet. WFS is [planned](https://github.com/jjwtay/map-worker/blob/main/WFSPLAN.md).
 
 ## The image cache
 
@@ -216,7 +249,7 @@ It has to answer at once, and not with a promise. Maps do not wait for it to loa
 `@map-worker/core/protocol` has the types for a protocol of your own. **They can change** until WMS, XYZ and WMTS work with them. A protocol has two halves:
 
 - A `Protocol` for the page, with the URL of the other half, and `connect`, which makes the typed client of a `ProtocolLink`.
-- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
+- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. For the features themselves, there are `host.describeFeatures`, `queryFeatures`, `countFeatures` and `editFeatures`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
 
 ## Errors
 

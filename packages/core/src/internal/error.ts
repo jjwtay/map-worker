@@ -8,6 +8,12 @@
  * - `StyleNotDefined`: the layer does not have this style.
  * - `LayerNotQueryable`: the layer cannot be asked what is at a pixel.
  * - `InvalidPoint`: the pixel is not in the map.
+ * - `FeaturesNotSupported`: the layer has no features to ask for.
+ * - `InvalidFilter`: the layer cannot look for features so: it does not have the condition or the
+ *   field, or the page cannot be one.
+ * - `NotEditable`: the features can only be read, or are not of one plugin.
+ * - `InvalidFeature`: a feature cannot be as an edit has it.
+ * - `FeatureNotFound`: the layer has no feature with the id of an edit.
  * - `DuplicateLayer`: another plugin has a layer of this name.
  * - `InvalidLayer`: a layer of a plugin cannot be used, such as one without a CRS.
  * - `PluginNotLoaded`: the module of a plugin or a protocol could not be loaded, or failed to start.
@@ -24,6 +30,11 @@ export type MapWorkerErrorCode =
   | "StyleNotDefined"
   | "LayerNotQueryable"
   | "InvalidPoint"
+  | "FeaturesNotSupported"
+  | "InvalidFilter"
+  | "NotEditable"
+  | "InvalidFeature"
+  | "FeatureNotFound"
   | "DuplicateLayer"
   | "InvalidLayer"
   | "PluginNotLoaded"
@@ -65,6 +76,17 @@ export function messageOf(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }
 
+/** Whether it is an error of ours. A plugin that was bundled has a class of its own for them. */
+function isWorkerError(reason: unknown): reason is MapWorkerError {
+  return (
+    reason instanceof MapWorkerError ||
+    (reason instanceof Error &&
+      reason.name === "MapWorkerError" &&
+      "code" in reason &&
+      typeof reason.code === "string")
+  );
+}
+
 /** `reason` as an error of ours: itself, or one with `code` that says what it says. */
 export function asWorkerError(
   reason: unknown,
@@ -72,7 +94,7 @@ export function asWorkerError(
   what: string,
   layer?: string,
 ): MapWorkerError {
-  return reason instanceof MapWorkerError
+  return isWorkerError(reason)
     ? reason
     : new MapWorkerError(code, `${what}: ${messageOf(reason)}`, layer);
 }

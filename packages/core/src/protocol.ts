@@ -3,6 +3,19 @@
  * with it. Re-exports only.
  */
 export { errorFromData, MapWorkerError } from "./internal/error.js";
+export type {
+  EditAnswer,
+  FeatureDescription,
+  FeatureEdit,
+  FeatureField,
+  FeatureFilter,
+  FeatureGeometry,
+  FeaturePage,
+  FeatureQuery,
+  FeatureSelection,
+  FeatureValue,
+  MapFeature,
+} from "./feature-types.js";
 export type { ErrorData, MapWorkerErrorCode } from "./internal/error.js";
 export type { PluginHandle } from "./internal/plugin-handle.js";
 export type {

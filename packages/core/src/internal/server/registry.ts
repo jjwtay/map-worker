@@ -136,12 +136,18 @@ export class Registry {
     return this.#entries.get(id)?.layers ?? [];
   }
 
-  /** The layer, when its plugin is one of `offered`, and it has this style and CRS. */
-  find(name: string, style: string, crs: string, offered: Offered): NamedLayer {
+  /** The layer, when its plugin is one of `offered`. */
+  offered(name: string, offered: Offered): NamedLayer {
     const layer = this.#named(name);
     if (layer === undefined || !offered.has(layer.id)) {
       throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
     }
+    return layer;
+  }
+
+  /** The layer, when its plugin is one of `offered`, and it has this style and CRS. */
+  find(name: string, style: string, crs: string, offered: Offered): NamedLayer {
+    const layer = this.offered(name, offered);
     if (style !== "" && !layer.styles.has(style)) {
       const message = `The layer "${name}" has no style "${style}"`;
       throw new MapWorkerError("StyleNotDefined", message, name);
