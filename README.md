@@ -10,6 +10,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/xyz`](packages/xyz)   | XYZ tiles, in any tile grid                                           |
 | [`@map-worker/wmts`](packages/wmts) | WMTS: tiles in several grids, capabilities, and what is at a pixel    |
 | [`@map-worker/wms`](packages/wms)   | WMS: capabilities, maps, and what is at a pixel                       |
+| [`@map-worker/view`](packages/view) | Images of a whole 3D view, for the camera of any globe                |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 

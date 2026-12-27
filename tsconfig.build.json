@@ -8,6 +8,9 @@
       "path": "packages/wms/tsconfig.build.json"
     },
     {
+      "path": "packages/view/tsconfig.build.json"
+    },
+    {
       "path": "packages/xyz/tsconfig.build.json"
     },
     {

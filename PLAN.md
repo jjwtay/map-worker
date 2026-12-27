@@ -76,6 +76,16 @@ The core has one cache with one memory limit for all protocols, and drops what w
 - **TMS**, which counts the rows from the bottom. It can become an option of XYZ, named `scheme` as in TileJSON, when somebody needs it. Map libraries can flip the rows themselves.
 - **TileJSON**, since an application adds the layers itself and has nothing to discover.
 
+## 3D views
+
+A plugin can draw for the camera of a 3D globe, on a canvas over the whole screen. This needs no change to the core. A demo with Cesium and KML files came first, on the branch `wms-worker-demo` of MapEZ.
+
+- **The camera is a message.** The client of `@map-worker/view` sends `{ type: "view", camera }` to the plugins that were added to it, right before each request. The core draws as usual, with `"SCREEN"` as the CRS and the screen in pixels as the box, and never from the cache.
+- **They stay ordinary layer plugins.** They import the type of that message and `SCREEN` from `@map-worker/view/plugin`, which is the only exception to the rule that a plugin imports nothing from a protocol package.
+- **It knows no globe.** The camera is a type parameter that only needs a width and a height.
+- **Left out of the first version:** several globes on one worker, which would need named views, and what is at a pixel.
+- **Elsewhere:** `@mapez/cesium-overlay` of MapEZ hides and redraws the canvas, `@mapez/mapi-cesium-worker` finds the pixels, and the library that draws polygons gets the walls, the sorting and the cutting.
+
 ## Moving the worker
 
 `@wms-ts/worker` came here from `wms-ts` with its history.

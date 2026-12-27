@@ -8,6 +8,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/wms`** (`packages/wms`): WMS on the core. It uses the types of [wms-ts](https://github.com/jjwtay/wms-ts).
 - **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 - **`@map-worker/wmts`** (`packages/wmts`): WMTS on the core, with the grids, types and capabilities of wmts-ts.
+- **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
@@ -31,6 +32,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 │   └── examples/             # Not published
 ├── packages/xyz/             # XYZ, with the same structure
 ├── packages/wmts/            # WMTS, with the same structure
+├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
@@ -47,7 +49,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 
 - **The Core Knows No Protocol,** and what only one plugin needs stays out of it. Discuss an addition to its API before building it.
 - **Server Plugins Are One File** that imports nothing but types, since bundlers copy it as it is. A test checks it.
-- **Layer Plugins Know No Protocol** either: they get a CRS, a box and a size in pixels.
+- **Layer Plugins Know No Protocol** either: they get a CRS, a box and a size in pixels. The only exception is `@map-worker/view/plugin`, with the message about the camera.
 - **Boxes Have x First,** as west, south, east and north, for every CRS.
 - **Plugins Are Classes** with an optional `init()`. A function that returns the plugin works too; the documentation has one example of that, and classes otherwise.
 - **The Main Thread Stays Free:** work belongs in the worker, and yields so that it can be stopped.

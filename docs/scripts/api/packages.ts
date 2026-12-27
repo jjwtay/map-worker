@@ -22,6 +22,14 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     description:
       "For a protocol of your own. **It can change** until WMS, XYZ and WMTS work with it.",
   },
+  { name: "@map-worker/view", slug: "view", dir: "packages/view" },
+  {
+    name: "@map-worker/view/plugin",
+    slug: "view-plugin",
+    dir: "packages/view",
+    entry: "src/plugin.ts",
+    description: "For layer plugins that draw for a camera, which run in the worker.",
+  },
   { name: "@map-worker/wms", slug: "wms", dir: "packages/wms" },
   { name: "@map-worker/wmts", slug: "wmts", dir: "packages/wmts" },
   { name: "@map-worker/xyz", slug: "xyz", dir: "packages/xyz" },

@@ -30,4 +30,8 @@ features:
     details: Maps of any area and size, capabilities, and what is at a pixel.
     link: /packages/wms
     linkText: "@map-worker/wms"
+  - title: 3D views
+    details: Images of the whole screen for the camera of any globe, for what has a height.
+    link: /packages/view
+    linkText: "@map-worker/view"
 ---
