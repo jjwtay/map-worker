@@ -1,0 +1,12 @@
+# @map-worker/wfs
+
+## 0.3.0
+
+### Minor Changes
+
+- c46b6b6: `@map-worker/wfs` is new: the features of the layers as GeoJSON, by id, box, condition and page, and transactions that insert, update and delete them.
+
+### Patch Changes
+
+- Updated dependencies [18cd910]
+  - @map-worker/core@0.3.0

@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/wms",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "WMS for @map-worker/core: a WMS server in a web worker, and its client.",
   "license": "MIT",
   "repository": {
@@ -41,7 +41,7 @@
     "@wms-ts/wms130": "^0.15.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.2.0"
+    "@map-worker/core": "^0.3.0"
   },
   "engines": {
     "node": ">=20"
