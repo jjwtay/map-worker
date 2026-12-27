@@ -5,6 +5,9 @@
       "path": "packages/core/tsconfig.build.json"
     },
     {
+      "path": "packages/features/tsconfig.build.json"
+    },
+    {
       "path": "packages/wms/tsconfig.build.json"
     },
     {
