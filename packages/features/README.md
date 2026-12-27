@@ -51,11 +51,52 @@ It knows no protocol, so XYZ and WMTS work as well.
 | `data`   | A `FeatureCollection`, or the URL of one, which the worker loads                               | No features            |
 | `fields` | The names and types of the properties. Others are left out, and wrong values are an error      | Those that `data` has  |
 | `style`  | `fill`, `stroke`, `strokeWidth` and `pointRadius`, in pixels of the page. `"none"` is no color | Blue, half transparent |
+| `rules`  | Which features are drawn at which scale, and how: see [below](#rules)                          | All, with `style`      |
 
 - **Coordinates are in degrees,** longitude first, as GeoJSON has them. Heights are left out. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
 - **Features without an `id` get a number.** Two with the same `id` in a layer are an error, and so is a `GeometryCollection`.
 - **Without `fields`,** a property whose values are of several types, or are objects or lists, becomes text.
 - **What was added first is at the bottom.**
+
+## Rules
+
+With `rules`, a layer has other features or another style for some of them, by their properties and the scale of the map:
+
+```ts
+{
+  name: "cities",
+  data: "/cities.geojson",
+  style: { fill: "#e76f51", stroke: "white" },
+  rules: [
+    { filter: { op: ">", field: "people", value: 5_000_000 }, style: { pointRadius: 8 } },
+    { filter: { op: ">", field: "people", value: 1_000_000 } },
+    { maxScaleDenominator: 20_000_000 },
+  ],
+}
+```
+
+From far away, this draws the cities with more than a million people, and those with more than 5 million larger. From zoom 5 on, it draws all of them.
+
+- **The first rule that fits is used.** One without a `filter` fits all features, so it is for the rest when it is the last.
+- **A feature that no rule fits is not drawn,** and a click does not find it. WFS still gives it.
+- **`filter` has the conditions of a query.** What is `null` meets no comparison.
+- **`minScaleDenominator` is the nearest scale, and `maxScaleDenominator` where it ends,** as in WMS: `25_000` is 1:25,000, and a larger number is further away. A rule is used at the first, but not at the second.
+- **`style` only needs what is different** from the `style` of the layer.
+- **A mistake is an error when the plugin is added,** such as a field that is not there.
+
+The scale is that of the equator, for a pixel of 0.28 mm, as OGC has it. In web mercator, with tiles of 256 pixels:
+
+| Zoom | Scale         | Zoom | Scale       |
+| ---- | ------------- | ---- | ----------- |
+| 0    | 1:559,082,264 | 9    | 1:1,091,958 |
+| 1    | 1:279,541,132 | 10   | 1:545,979   |
+| 2    | 1:139,770,566 | 11   | 1:272,989   |
+| 3    | 1:69,885,283  | 12   | 1:136,495   |
+| 4    | 1:34,942,642  | 13   | 1:68,247    |
+| 5    | 1:17,471,321  | 14   | 1:34,124    |
+| 6    | 1:8,735,660   | 15   | 1:17,062    |
+| 7    | 1:4,367,830   | 16   | 1:8,531     |
+| 8    | 1:2,183,915   | 17   | 1:4,265     |
 
 ## What is at a pixel
 

@@ -2,6 +2,7 @@ import type {
   BoundingBox,
   FeatureDescription,
   FeatureEdit,
+  FeatureFilter,
   FeaturePage,
   FeatureQuery,
   FeatureSelection,
@@ -49,13 +50,17 @@ export class MemoryStore implements FeatureStore {
     return this.#tables.count(selection);
   }
 
-  /** Gives what is to be drawn in each box, in the order in which the features were added. */
+  /**
+   * Gives what is to be drawn in each box, in the order in which the features were added. With
+   * `filters`, only what fits one of them, and which one is the first.
+   */
   async shapes(
     layer: string,
     boxes: readonly BoundingBox[],
     _signal: AbortSignal,
+    filters?: readonly (FeatureFilter | undefined)[],
   ): Promise<readonly (readonly Shape[])[]> {
-    return this.#tables.shapes(layer, boxes);
+    return this.#tables.shapes(layer, boxes, filters);
   }
 
   /** Makes all of the changes, or none and rejects. */

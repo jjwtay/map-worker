@@ -3,6 +3,7 @@ import {
   type BoundingBox,
   type FeatureEdit,
   type FeatureField,
+  type FeatureFilter,
   type FeatureGeometry,
   type FeatureQuery,
   type FeatureSelection,
@@ -11,7 +12,7 @@ import {
   MapWorkerError,
 } from "@map-worker/core/plugin";
 
-import type { StoreLayer } from "../store-types.js";
+import type { Shape, StoreLayer } from "../store-types.js";
 import type { SavedLayer } from "./database.js";
 import { BoxIndex, overlaps } from "./box-index.js";
 import { testOf } from "./filter.js";
@@ -130,9 +131,24 @@ export class MemoryLayer {
     }
   }
 
-  /** What there is to draw in a box, the lowest first. */
-  shapes(box: BoundingBox): readonly Placed[] {
-    return this.#index.search(box).toSorted((a, b) => a.order - b.order);
+  /** What there is to draw in some boxes, the lowest first. */
+  shapes(
+    boxes: readonly BoundingBox[],
+    filters: readonly (FeatureFilter | undefined)[] | undefined,
+  ): readonly (readonly Shape[])[] {
+    const found = boxes.map((box) => this.#index.search(box).toSorted((a, b) => a.order - b.order));
+    if (filters === undefined) {
+      return found;
+    }
+    const tests = filters.map((filter) =>
+      filter === undefined ? () => true : testOf(filter, this.fields),
+    );
+    return found.map((rows) =>
+      rows.flatMap(({ id, wkb, properties }) => {
+        const rule = tests.findIndex((test) => test(properties) === true);
+        return rule === -1 ? [] : [{ id, wkb, rule }];
+      }),
+    );
   }
 
   select({ ids, bbox, filter }: FeatureSelection): readonly Row[] {

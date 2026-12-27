@@ -2,6 +2,7 @@ import type {
   BoundingBox,
   FeatureDescription,
   FeatureEdit,
+  FeatureFilter,
   FeaturePage,
   FeatureQuery,
   FeatureSelection,
@@ -81,8 +82,9 @@ export class SavedStore implements FeatureStore {
     layer: string,
     boxes: readonly BoundingBox[],
     _signal: AbortSignal,
+    filters?: readonly (FeatureFilter | undefined)[],
   ): Promise<readonly (readonly Shape[])[]> {
-    return this.#tables.shapes(layer, boxes);
+    return this.#tables.shapes(layer, boxes, filters);
   }
 
   /** Makes the edits after those that came before, whose changes they build on. */

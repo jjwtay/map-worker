@@ -7,6 +7,8 @@ export interface Projection {
   readonly y: (latitude: number) => number;
   readonly longitude: (x: number) => number;
   readonly latitude: (y: number) => number;
+  /** How many meters a unit has at the equator. */
+  readonly meters: number;
 }
 
 const RADIUS = 6_378_137;
@@ -27,8 +29,15 @@ const PROJECTIONS: Readonly<Record<string, Projection>> = {
     },
     longitude: (x) => x / (RADIUS * RADIANS),
     latitude: (y) => (2 * Math.atan(Math.exp(y / RADIUS))) / RADIANS - 90,
+    meters: 1,
   },
-  "EPSG:4326": { x: same, y: same, longitude: same, latitude: same },
+  "EPSG:4326": {
+    x: same,
+    y: same,
+    longitude: same,
+    latitude: same,
+    meters: RADIUS * RADIANS,
+  },
 };
 
 /** The CRSs that the layers can be drawn in. */

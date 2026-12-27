@@ -5,6 +5,7 @@ import type {
   FeatureDescription,
   FeatureEdit,
   FeatureField,
+  FeatureFilter,
   FeaturePage,
   FeatureQuery,
   FeatureSelection,
@@ -16,6 +17,8 @@ export interface Shape {
   readonly id: string;
   /** The geometry as WKB with two dimensions, in degrees, longitude first. */
   readonly wkb: Uint8Array;
+  /** The place of the first of the `filters` that it fits, when there were any. */
+  readonly rule?: number;
 }
 
 /** An area in which features have changed. */
@@ -45,11 +48,16 @@ export interface FeatureStore {
   /**
    * Gives what is to be drawn in each of the boxes, always in the same order: what comes later is
    * on top. Several boxes at once are for stores in which each question takes time.
+   *
+   * With `filters`, only the features that fit one of them, each with the first that it fits as its
+   * `rule`. `undefined` in the list fits all. What is not known to be true, as with `null`, does not
+   * fit.
    */
   readonly shapes: (
     layer: string,
     boxes: readonly BoundingBox[],
     signal: AbortSignal,
+    filters?: readonly (FeatureFilter | undefined)[],
   ) => Promise<readonly (readonly Shape[])[]>;
   /** Makes all of the changes, or none and rejects. */
   readonly edit: (edits: readonly FeatureEdit[]) => Promise<StoreEditAnswer>;

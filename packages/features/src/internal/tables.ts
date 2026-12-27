@@ -3,6 +3,7 @@ import {
   type BoundingBox,
   type FeatureDescription,
   type FeatureEdit,
+  type FeatureFilter,
   type FeaturePage,
   type FeatureQuery,
   type FeatureSelection,
@@ -51,9 +52,12 @@ export class Tables {
     return this.#get(selection.layer).select(selection).length;
   }
 
-  shapes(layer: string, boxes: readonly BoundingBox[]): readonly (readonly Shape[])[] {
-    const found = this.#get(layer);
-    return boxes.map((box) => found.shapes(box));
+  shapes(
+    layer: string,
+    boxes: readonly BoundingBox[],
+    filters?: readonly (FeatureFilter | undefined)[],
+  ): readonly (readonly Shape[])[] {
+    return this.#get(layer).shapes(boxes, filters);
   }
 
   /** Finds out what the edits change, without making the changes. Throws when one is refused. */
