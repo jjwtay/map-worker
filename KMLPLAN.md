@@ -107,10 +107,38 @@ The plugin of the demo is 326 kB, or 79 kB with gzip, with all of them in it. On
 - **A placemark with several kinds of geometry stays several features,** one for each kind, since the core has no `GeometryCollection`. They have the same `node`.
 - **Ground overlays are not in WFS.** They are images, not features.
 
+## Network links
+
+Agreed on December 28, 2026, for [the issue](https://github.com/jjwtay/map-worker/issues/20). A `NetworkLink` loads another file into the one that has it: the same layer, the same tree and the same fields for WFS.
+
+- **When a link loads:** one that is visible, right after the file that has it. One that is hidden, only when it is shown for the first time, as in Google Earth.
+- **What the page sees:** a folder in the tree, which can be loading, loaded or failed. A link that fails is no failure of the file.
+- **Where it loads from:** other files of the same KMZ, and the web, with the `proxy` or `fetcher` that is there already.
+- **Refreshing** is by time, with `onInterval` and `onExpire`, only while the link is shown, and with a shortest interval. The new features replace the old ones in one step. When the download fails, the old ones stay.
+- **WFS** has the features that are loaded now.
+- **Limits:** a link back to a file that it came from is not followed, and there is a limit for the levels and for the files. A file of a stranger can make the browser load more files with this, and not only images, so an option turns links off.
+- **`Region`** loads a link only when its area is on the map and large enough there. The worker knows which area it draws in which size, so the page has nothing to do for it. Large files that are split into many need it.
+
+Each step is a pull request, with tests first:
+
+1. **Load once,** with the states, the limits and the option. There can be a release after it.
+2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page.
+3. **`Region`.**
+
+Left out for now are links that send what is on the map to a server (`onStop`), and the changes to loaded files in `NetworkLinkControl`.
+
+**The demo gets three files with links.** The first two are on the web, and were there on December 28, 2026:
+
+| File                                                                                                               | What it shows                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Storm outlooks](https://www.spc.noaa.gov/products/outlook/SPC_outlooks.kml) of NOAA                               | 8 links, one for each day. All of them can be loaded without a proxy                                                                                         |
+| [Earthquakes of the week](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week_age_link.kml) of USGS | One link that refreshes each minute, and a hidden one to a KMZ file with the tectonic plates. That one needs a proxy, since its server does not allow others |
+| One made for the demo                                                                                              | Links to other files of the same KMZ, one that leads back, and one that fails                                                                                |
+
 ## Left out of the first version
 
 - **Editing and writing KML.** An edit would have to keep all that the plugin does not know.
-- **`NetworkLink`,** which loads other files. It comes [right after the first version](https://github.com/jjwtay/map-worker/issues/20), and whether `Region` is part of it is decided there.
+- **`NetworkLink`,** which loads other files. It comes [right after the first version](#network-links).
 - **Labels** of placemarks. `features` has none either, and both should get them together.
 - **Heights, 3D models, tours, and screen and photo overlays.** The images of `@map-worker/view` would need the heights.
 - **Saving in IndexedDB.** The application can keep the file.
