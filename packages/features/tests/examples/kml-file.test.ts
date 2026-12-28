@@ -25,8 +25,9 @@ const WHITE = "rgb(255 255 255 / 1)";
 const WORLD = [-180, -90, 180, 90] as const;
 const rows = (file: KmlFile) =>
   file.tree.slice(0, 1000).map(({ depth, name, kind }) => `${depth} ${kind} ${name}`);
-const strokes = (file: KmlFile) =>
-  file.shapes(WORLD).map(({ rule = -1 }) => file.looks[rule]?.stroke);
+const { signal } = new AbortController();
+const strokes = async (file: KmlFile) =>
+  (await file.shapes(WORLD, signal)).map(({ rule = -1 }) => file.looks[rule]?.stroke);
 
 const overlay = (name: string, more: string, west = 10): string =>
   `<GroundOverlay><name>${name}</name>${more}<LatLonBox><north>1</north><south>0</south>
@@ -59,7 +60,7 @@ describe("KmlFile", () => {
       "1 other Nowhere",
       "1 other Map",
     ]);
-    expect(file.shapes(WORLD)).toHaveLength(1);
+    expect(await file.shapes(WORLD, signal)).toHaveLength(1);
     expect(file.box).toEqual([1, 2, 1, 2]);
   });
 
@@ -88,7 +89,7 @@ describe("KmlFile", () => {
           map,
       ),
     );
-    expect(strokes(file)).toEqual(["rgb(255 0 0 / 1)", "rgb(0 0 255 / 1)", WHITE]);
+    expect(await strokes(file)).toEqual(["rgb(255 0 0 / 1)", "rgb(0 0 255 / 1)", WHITE]);
     const [first, second] = file.tree.root.children ?? [];
     expect(first && file.place(first)).toMatchObject({
       layer: "kml-1",
@@ -107,7 +108,7 @@ describe("KmlFile", () => {
         <PolyStyle><color>800000ff</color></PolyStyle></Style>
         ${area}${line("<styleUrl>#s</styleUrl>")}`),
     );
-    expect(strokes(file)).toEqual([WHITE, WHITE]);
+    expect(await strokes(file)).toEqual([WHITE, WHITE]);
     expect(file.looks[0]?.fill).toMatch(/^rgb\(255 0 0 /);
     const [plain] = (await load(kml(area.replace("#s", "#none")))).looks;
     expect(plain).toMatchObject({ fill: WHITE, stroke: WHITE, strokeWidth: 1 });
@@ -122,7 +123,7 @@ describe("KmlFile", () => {
       "styles/s.kml": strToU8(kml(lineStyle("red", "ff0000ff"))),
     });
     const file = await load(new Uint8Array(archive), "wrong.kml");
-    expect(strokes(file)).toEqual(["rgb(255 0 0 / 1)", WHITE]);
+    expect(await strokes(file)).toEqual(["rgb(255 0 0 / 1)", WHITE]);
     expect(file.status).toMatchObject({ type: "loaded", missingStyles: 1 });
   });
 
@@ -136,7 +137,16 @@ describe("KmlFile", () => {
     const [both] = file.tree.root.children ?? [];
     expect(both && file.place(both)).toMatchObject({ ids: ["0", "1"], bbox: [0, 0, 5, 5] });
     expect(file.tree.root.shapes).toBe(1);
-    expect(file.shapes(WORLD)).toHaveLength(2);
+    expect(await file.shapes(WORLD, signal)).toHaveLength(2);
+  });
+
+  it("keeps the boxes of others apart from a placemark without positions", async () => {
+    const file = await load(
+      kml(`<Placemark><name>empty</name><MultiGeometry/></Placemark>${point("p")}`),
+    );
+    const [empty, second] = file.tree.root.children ?? [];
+    expect(empty && file.place(empty)).toEqual({ layer: "kml-1", ids: [] });
+    expect(second && file.place(second)).toMatchObject({ ids: ["0"], bbox: [1, 2, 1, 2] });
   });
 
   it("names a placemark after its data when it has no name", async () => {
@@ -204,7 +214,7 @@ describe("KmlFile", () => {
         <innerBoundaryIs>${ring(1)}${ring(3)}</innerBoundaryIs></Polygon></Placemark>`),
     );
     expect(file.status).toMatchObject({ type: "loaded", problems: 0 });
-    const { features } = file.tables.query({ layer: "kml-1", limit: 1, geometry: true });
+    const { features } = await file.store.query({ layer: "kml-1", limit: 1 }, signal);
     expect(features[0]?.geometry).toMatchObject({ coordinates: { length: 3 } });
   });
 
@@ -220,7 +230,7 @@ describe("KmlFile", () => {
           icon("<scale>0</scale>"),
       ),
     );
-    const icons = file.shapes(WORLD).map(({ rule = -1 }) => file.icons.get(rule));
+    const icons = (await file.shapes(WORLD, signal)).map(({ rule = -1 }) => file.icons.get(rule));
     expect(icons[0]).toMatchObject({
       href: expect.stringMatching(/ylw-pushpin\.png$/),
       size: 32,

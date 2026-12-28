@@ -297,3 +297,66 @@ describe("edits in the memory store", () => {
     expect(await store.shapes(layer, [[0, 0, 9, 9]], signal)).toEqual(order);
   });
 });
+
+describe("fields that are added to the memory store", () => {
+  it("come after the others, and are null in the features that are there", async () => {
+    const store = start();
+    const before = store.describe(layer);
+    store.addFields(layer, [{ name: "river", type: "string" }]);
+    expect(store.describe(layer)?.fields.map(({ name }) => name)).toEqual([
+      "name",
+      "people",
+      "since",
+      "river",
+    ]);
+    // What was given before is not changed.
+    expect(before?.fields).toHaveLength(3);
+    const { features } = await store.query({ layer, limit: 1 }, signal);
+    expect(features[0]?.properties).toEqual({
+      name: "Alp",
+      people: 100,
+      since: "2001-01-01",
+      river: null,
+    });
+  });
+
+  it("can be used by new features, edits and filters", async () => {
+    const store = start();
+    store.addFields(layer, [{ name: "river", type: "string" }]);
+    await store.edit([
+      { type: "insert", layer, feature: { geometry: null, properties: { name: "E", river: "x" } } },
+      { type: "update", layer, id: "a", properties: { river: "x" } },
+    ]);
+    expect(
+      await store.count({ layer, filter: { op: "=", field: "river", value: "x" } }, signal),
+    ).toBe(2);
+    expect(await find(store, { op: "isNull", field: "river" })).toBe("bcd");
+    await expect(
+      store.edit([{ type: "update", layer, id: "a", properties: { river: 1 } }]),
+    ).rejects.toMatchObject({ code: "InvalidFeature" });
+  });
+
+  it.each([
+    ["is there already", [{ name: "people", type: "string" }]],
+    [
+      "is there already",
+      [
+        { name: "new", type: "string" },
+        { name: "new", type: "string" },
+      ],
+    ],
+    ["cannot be required", [{ name: "new", type: "string", required: true }]],
+  ] as const)("are all refused when one of them %s", (message, fields) => {
+    const store = start();
+    expect(() => store.addFields(layer, [{ name: "good", type: "string" }, ...fields])).toThrow(
+      message,
+    );
+    expect(store.describe(layer)?.fields).toHaveLength(3);
+  });
+
+  it("need a layer that is there", () => {
+    expect(() => start().addFields("x", [])).toThrow(
+      expect.objectContaining({ code: "LayerNotDefined" }),
+    );
+  });
+});

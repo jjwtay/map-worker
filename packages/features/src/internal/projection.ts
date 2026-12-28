@@ -1,7 +1,7 @@
 /** Between degrees, in which features are kept, and the CRSs of the maps. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-/** Goes there and back, x and y on their own. */
+/** Goes from degrees to the units of a CRS and back, x and y on their own. */
 export interface Projection {
   readonly x: (longitude: number) => number;
   readonly y: (latitude: number) => number;
@@ -16,6 +16,7 @@ const RADIANS = Math.PI / 180;
 /** The poles are infinitely far away in web mercator, and this is far outside of every map. */
 const HIGHEST = 89.99;
 
+/** The CRS of most maps on the web. */
 export const WEB_MERCATOR = "EPSG:3857";
 
 const same = (value: number): number => value;
@@ -40,9 +41,14 @@ const PROJECTIONS: Readonly<Record<string, Projection>> = {
   },
 };
 
-/** The CRSs that the layers can be drawn in. */
-export const CRSS: readonly string[] = Object.keys(PROJECTIONS);
+/** The CRSs that shapes can be drawn in, for `crs` of a layer. */
+export const DRAWABLE_CRSS: readonly string[] = Object.keys(PROJECTIONS);
 
+/**
+ * Gives the projection of a CRS.
+ *
+ * @throws Error when it is not one of {@link DRAWABLE_CRSS}.
+ */
 export function projectionOf(crs: string): Projection {
   const projection = PROJECTIONS[crs];
   if (projection === undefined) {

@@ -9,13 +9,14 @@ import { isArea, isPoint, walkWkb } from "./wkb.js";
 /** How many shapes to draw before looking whether anybody still waits for them. */
 const CHUNK = 1000;
 /** How far from a line or an outline a click can be, in pixels of the page. */
-export const NEAR = 3;
+export const CLICK_TOLERANCE = 3;
 
 type Path = Pick<CanvasPath, "moveTo" | "lineTo" | "closePath" | "arc">;
-type View = Pick<RenderRequest, "crs" | "bbox" | "width" | "height" | "pixelRatio">;
+/** What is drawn: the part of a request that says where and how large. */
+export type DrawingView = Pick<RenderRequest, "crs" | "bbox" | "width" | "height" | "pixelRatio">;
 
 /** How many units of the map a pixel of the page has. */
-export function resolutionOf({ bbox, width, height, pixelRatio }: View): number {
+export function resolutionOf({ bbox, width, height, pixelRatio }: DrawingView): number {
   const [west, south, east, north] = bbox;
   return Math.max((east - west) / width, (north - south) / height) * pixelRatio;
 }
@@ -26,7 +27,7 @@ function tracer({
   bbox: [west, south, east, north],
   width,
   height,
-}: View): (path: Path, wkb: Uint8Array, radius: number) => void {
+}: DrawingView): (path: Path, wkb: Uint8Array, radius: number) => void {
   const projection: Projection = projectionOf(crs);
   const [scaleX, scaleY] = [width / (east - west), height / (north - south)];
   const toX = (longitude: number): number => (projection.x(longitude) - west) * scaleX;
@@ -56,11 +57,19 @@ function contextOf(width: number, height: number): OffscreenCanvasRenderingConte
 
 const hasInside = (wkb: Uint8Array): boolean => isArea(wkb) || isPoint(wkb);
 
-/** Draws the shapes, the first at the bottom, each with the look of its rule. */
+/**
+ * Draws shapes on a new canvas, the first at the bottom. It yields, so that it can be stopped.
+ *
+ * @param shapes - The shapes, as a store gives them.
+ * @param looks - How they look. The `rule` of a shape is the place of its look, or else the first is
+ * used. A shape whose look is not there is not drawn.
+ * @param view - What to draw. A {@link DrawingView} is a part of each request to a layer plugin.
+ * @param signal - Stops it.
+ */
 export async function drawShapes(
   shapes: readonly Shape[],
   looks: readonly Look[],
-  view: View,
+  view: DrawingView,
   signal: AbortSignal,
 ): Promise<OffscreenCanvas> {
   const { width, height, pixelRatio } = view;
@@ -96,11 +105,18 @@ export async function drawShapes(
   return context.canvas;
 }
 
-/** The ids of the shapes at a pixel, the topmost first. */
+/**
+ * Gives the ids of the shapes at a pixel, the topmost first.
+ *
+ * @param shapes - The shapes near the pixel, in the order in which they are drawn.
+ * @param looks - How they look, as for {@link drawShapes}.
+ * @param view - The image that the pixel is in.
+ * @param at - The pixel, from the upper left corner, and how many shapes to give at most.
+ */
 export function shapesAt(
   shapes: readonly Shape[],
   looks: readonly Look[],
-  view: View,
+  view: DrawingView,
   { i, j, count }: { readonly i: number; readonly j: number; readonly count: number },
 ): readonly string[] {
   const { pixelRatio } = view;
@@ -117,7 +133,7 @@ export function shapesAt(
       continue;
     }
     const line = look.stroke === "none" ? 0 : look.strokeWidth;
-    context.lineWidth = (line + 2 * NEAR) * pixelRatio;
+    context.lineWidth = (line + 2 * CLICK_TOLERANCE) * pixelRatio;
     const path = new Path2D();
     trace(path, wkb, look.pointRadius * pixelRatio);
     if (

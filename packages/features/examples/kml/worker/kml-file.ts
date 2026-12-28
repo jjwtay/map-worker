@@ -1,11 +1,9 @@
 /** One file: its tree, its shapes, and how they look. */
-import type { BoundingBox, FeatureValue } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureEdit, FeatureValue } from "@map-worker/core/plugin";
+import type { Look } from "@map-worker/features/drawing";
+import { MemoryStore, type Shape } from "@map-worker/features/store";
 import type { Geometry } from "geojson";
 
-import type { Look } from "../../../src/internal/look.js";
-import { boxOf, MemoryLayer } from "../../../src/internal/memory-layer.js";
-import { Tables } from "../../../src/internal/tables.js";
-import type { Shape } from "../../../src/store.js";
 import type { FileStatus, KmlSource, Place, TreeRow } from "../contract.js";
 import { shapesOf, union } from "./geometry.js";
 import type { Icon } from "./icon.js";
@@ -38,8 +36,11 @@ const text = (value: unknown): FeatureValue =>
 export class KmlFile {
   readonly layer: string;
   readonly tree: KmlTree;
-  readonly tables: Tables;
-  readonly #rows: MemoryLayer;
+  readonly store: MemoryStore;
+  /** The features of the piece that is being read. */
+  #added: FeatureEdit[] = [];
+  /** The box of each feature that is in the store, by the number in its id. */
+  readonly #boxes: BoundingBox[] = [];
   readonly #looks = new Looks();
   /** The number of its look, and of the highlighted one, by the number in the id of a feature. */
   readonly #normal: number[] = [];
@@ -69,8 +70,7 @@ export class KmlFile {
     this.#web = web;
     const base = typeof from === "string" ? from : undefined;
     this.#fileImages = new FileImages(web, images, base, this.#loading.signal);
-    this.#rows = MemoryLayer.of({ name: this.layer, fields: FIELDS, features: [] });
-    this.tables = new Tables([this.#rows]);
+    this.store = new MemoryStore([{ name: this.layer, fields: FIELDS, features: [] }]);
   }
 
   get status(): FileStatus {
@@ -145,7 +145,10 @@ export class KmlFile {
         counts.bytes += count;
         progress();
       },
-      pieceDone: onPiece,
+      pieceDone: async () => {
+        await this.#keep();
+        onPiece();
+      },
     };
     try {
       await new KmlReader(sink, this.#web).read(source, this.#loading.signal);
@@ -166,8 +169,8 @@ export class KmlFile {
   }
 
   /** What is to be drawn in a box, the lowest first, each with the number of its look. */
-  shapes(box: BoundingBox): readonly Shape[] {
-    const [found = []] = this.#rows.shapes([box], undefined);
+  async shapes(box: BoundingBox, signal: AbortSignal): Promise<readonly Shape[]> {
+    const [found = []] = await this.store.shapes(this.layer, [box], signal);
     return found.flatMap(({ id, wkb }) => {
       const feature = Number(id);
       const { node = -1 } = this.#drawn[feature] ?? {};
@@ -206,11 +209,8 @@ export class KmlFile {
     let box: BoundingBox | undefined;
     for (const { id } of nodes) {
       box = union(box, this.#overlays.get(id)?.bbox);
-      for (const row of this.#rows.select({
-        layer: this.layer,
-        ids: this.#featuresOf(id).map(String),
-      })) {
-        box = union(box, boxOf(row));
+      for (const feature of this.#featuresOf(id)) {
+        box = union(box, this.#boxes[feature]);
       }
     }
     return box;
@@ -229,6 +229,18 @@ export class KmlFile {
       ...(bbox !== undefined && { bbox }),
       ...(look !== undefined && { highlight: look }),
     };
+  }
+
+  /** Puts the features of a piece into the store. */
+  async #keep(): Promise<void> {
+    const edits = this.#added;
+    this.#added = [];
+    // Each of them has a geometry with positions, so there is one box for each, in their order.
+    const { changed } = await this.store.edit(edits);
+    for (const { bbox } of changed) {
+      this.#boxes.push(bbox);
+      this.#box = union(this.#box, bbox);
+    }
   }
 
   #featuresOf(node: number): readonly number[] {
@@ -291,13 +303,11 @@ export class KmlFile {
         this.#firstOf.set(node.id, feature);
       }
       this.#drawn.push({ node: node.id, kind: shape.kind });
-      const change = this.#rows.changeOf({
+      this.#added.push({
         type: "insert",
         layer: this.layer,
         feature: { id: `${feature}`, geometry: shape.geometry, properties: values },
       });
-      this.#rows.apply(change);
-      this.#box = union(this.#box, boxOf(change.after));
     }
     return node;
   }

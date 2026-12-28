@@ -39,16 +39,16 @@ The worker of the demo has about 2,300 lines, with tests in Node.js and in all t
 
 ### An entry point of `features`
 
-The demo imports six files of `packages/features/src/internal`. A package cannot do that.
+The demo imported files of `packages/features/src/internal`, which a package cannot do.
 
-**Suggested:** `@map-worker/features/drawing`, for layer plugins that draw shapes of their own. It has only what KML needs:
+**Done:** `@map-worker/features/drawing`, for layer plugins that draw shapes of their own. The demo uses it. It has only what KML needs:
 
 - `drawShapes` and `shapesAt`: draw shapes with a list of looks, and find those at a pixel;
 - `Look`, `lookOf` and `reachOf`: a complete style, and how far it reaches past a geometry;
 - the projections, with the boxes in degrees and back;
 - `walkWkb`, which the icons need for the points.
 
-The demo also uses the tables and the memory layer. The package uses `MemoryStore` of `@map-worker/features/store` instead, which is public: [the trial](#the-trial-of-the-store) shows that it is enough, once it can add fields.
+The features are in `MemoryStore` of `@map-worker/features/store`, which is public: [the trial](#the-trial-of-the-store) shows that it is enough, with `addFields`, which is new.
 
 - **Not a copy of the code:** a mistake in the renderer would have to be corrected twice.
 - **Not a package of its own yet:** `PLAN.md` has a universal library that draws polygons for later. It can replace this entry point, so its API stays small.
@@ -158,7 +158,7 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 
 1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
-3. **`@map-worker/features/drawing`,** which the demo then uses in place of the internal files.
+3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it.
 5. **The fields for WFS,** before the first release.
 6. **The release.**
@@ -182,7 +182,7 @@ On December 28, 2026, in Node.js. The placemarks of each file went into a store 
 - **`MemoryStore` is enough.** One `edit` for each piece costs 0.2 seconds more for San Francisco, and a field for each value 1.1 seconds, or 4% of reading the file. The longest piece took 17 milliseconds, so images do not wait for it.
 - **Finding shapes and filtering are as fast,** since the code is the same.
 - **`edit` gives the boxes** of what was added, so the package does not need `boxOf`.
-- **It needs one more method,** which adds fields to a layer. The trial did it with a list that both had. Features from before have no value for a new field, and a query without `fields` has to give `null` for it.
+- **It needed one more method,** `addFields`, which adds fields to a layer. The trial did it with a list that both had. Features from before have no value for a new field, and a query without `fields` has to give `null` for it.
 - **The look of a shape stays in the package,** by its id, as in the demo.
 
 ## Open

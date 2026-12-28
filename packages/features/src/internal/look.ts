@@ -3,6 +3,7 @@ import type { FeatureStyle } from "../types.js";
 /** A style with all that it leaves out. */
 export type Look = Required<FeatureStyle>;
 
+/** Makes a style complete, with the defaults of {@link FeatureStyle}. */
 export function lookOf({
   fill = "#3388ff66",
   stroke = "#3388ff",

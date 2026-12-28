@@ -3,6 +3,7 @@ import {
   type BoundingBox,
   type FeatureDescription,
   type FeatureEdit,
+  type FeatureField,
   type FeatureFilter,
   type FeaturePage,
   type FeatureQuery,
@@ -36,6 +37,10 @@ export class Tables {
   describe(layer: string): FeatureDescription | undefined {
     const found = this.#layers.get(layer);
     return found === undefined ? undefined : { fields: found.fields, filters: FILTERS };
+  }
+
+  addFields(layer: string, fields: readonly FeatureField[]): void {
+    this.#get(layer).addFields(fields);
   }
 
   query(query: FeatureQuery): FeaturePage {

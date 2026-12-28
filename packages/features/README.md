@@ -153,4 +153,39 @@ const [shapes] = await store.shapes("towns", [[4, 50, 6, 52]], signal);
 
 `FeatureStore` is its interface. A store belongs to one plugin: others go through the core.
 
+When the fields are only known while the data is read, `addFields` adds more to a layer. They are `null` in the features that are there:
+
+```ts
+store.addFields("towns", [{ name: "river", type: "string" }]);
+```
+
+## Drawing
+
+A layer plugin of yours can also draw shapes as this one does, with `@map-worker/features/drawing`. It gives each shape one of its looks, by the `rule` of the shape:
+
+```ts
+import {
+  drawShapes,
+  lookOf,
+  projectionOf,
+  reachOf,
+  resolutionOf,
+  toDegrees,
+} from "@map-worker/features/drawing";
+
+const LOOK = lookOf({ fill: "white", stroke: "black" });
+
+async render(request: RenderRequest, signal: AbortSignal) {
+  // A point beside the image can reach into it.
+  const margin = reachOf(LOOK) * resolutionOf(request);
+  const box = toDegrees(projectionOf(request.crs), request.bbox, margin);
+  const [shapes = []] = await store.shapes("towns", [box], signal);
+  return drawShapes(shapes, [LOOK], request, signal);
+}
+```
+
+- **`shapesAt`** gives the ids of the shapes at a pixel. A click can be `CLICK_TOLERANCE` pixels off, so look for shapes with that much more margin.
+- **`DRAWABLE_CRSS`** has the CRSs that it can draw in, for `crs` of your layers.
+- **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
+
 The [example with KML files](https://github.com/jjwtay/map-worker/tree/main/packages/features/examples/kml) is a layer plugin of its own that draws KML and KMZ: `npm run demo:kml` in the repository starts it.

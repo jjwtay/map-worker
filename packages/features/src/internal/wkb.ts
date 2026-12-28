@@ -156,7 +156,7 @@ export function isPoint(wkb: Uint8Array): boolean {
   return code === TYPES.Point.code || code === TYPES.MultiPoint.code;
 }
 
-/** Goes through a geometry, without making objects for it. */
+/** Goes through a geometry of a store, without making objects for it. */
 export function walkWkb(wkb: Uint8Array, sink: GeometrySink): void {
   const view = new DataView(wkb.buffer, wkb.byteOffset, wkb.byteLength);
   let at = 0;

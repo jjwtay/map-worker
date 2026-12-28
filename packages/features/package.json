@@ -21,6 +21,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./drawing": {
+      "@map-worker/source": "./src/drawing.ts",
+      "types": "./dist/drawing.d.ts",
+      "import": "./dist/drawing.js"
+    },
     "./plugin": {
       "@map-worker/source": "./src/plugin.ts",
       "types": "./dist/plugin.d.ts",

@@ -2,6 +2,7 @@ import type {
   BoundingBox,
   FeatureDescription,
   FeatureEdit,
+  FeatureField,
   FeatureFilter,
   FeaturePage,
   FeatureQuery,
@@ -38,6 +39,19 @@ export class MemoryStore implements FeatureStore {
   /** The fields of a layer, and the conditions that it can look for: all but the spatial ones. */
   describe(layer: string): FeatureDescription | undefined {
     return this.#tables.describe(layer);
+  }
+
+  /**
+   * Adds fields to a layer, for data whose fields are only known while it is read. They are `null`
+   * in the features that are there.
+   *
+   * @param layer - The name of the layer.
+   * @param fields - The new fields, which come after the others. None of them can be required.
+   * @throws TypeError when a field is there already, or is required. Then none is added.
+   * @throws MapWorkerError with the code `LayerNotDefined` when there is no such layer.
+   */
+  addFields(layer: string, fields: readonly FeatureField[]): void {
+    this.#tables.addFields(layer, fields);
   }
 
   /** Gives features of a layer. */
