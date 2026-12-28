@@ -67,7 +67,7 @@ function hintOf({ name, kind, status, image, link }: TreeRow): string {
     return `${name}: this is from before, since it could not be refreshed. ${link.outdated}`;
   }
   if (link?.type === "waiting") {
-    return `${name}: another file, which is loaded once it is shown`;
+    return `${name}: another file, which is loaded once it is shown, and the map is close enough`;
   }
   if (image?.type === "failed") {
     return `${name}: ${image.message}`;

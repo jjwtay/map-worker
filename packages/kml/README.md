@@ -88,11 +88,11 @@ The [demo](https://jjwtay.github.io/map-worker/demo/kml/) makes a tree of it.
 A `NetworkLink` in a file loads another file, from the web or from the same KMZ. What is in it becomes part of the file: the same layer, the same tree and the same features. Its node has a `link` that says how far that is: `waiting`, `loading`, `loaded`, or `failed` with a message.
 
 - **A link that is shown is loaded** right after the file that has it. The file does not wait for it, and is `loaded` before that.
-- **A hidden one is loaded once it is shown,** with the request `show`. So is one with a `Region`, since files that are split into thousands have those.
+- **A hidden one is loaded once it is shown,** with the request `show`.
+- **One with a `Region` is loaded once the map needs it:** see [regions](#regions).
 - **The event `links` says when there is news.** Ask for the nodes again then. A file that only has links has no `bbox` before one of them is loaded, so ask for its `status` as well.
 - **One that fails is no failure of the file.** It is tried again when it is hidden and shown again, or with another proxy.
-- **There are limits:** up to 100 linked files for each file, and up to 5 levels of links. A link back to a file that it is in is not followed.
-- **Loading by `Region`** [is planned](https://github.com/jjwtay/map-worker/issues/20).
+- **There are limits:** up to 100 linked files for each file, and up to 5 levels of links. Links with a region have [others](#regions). A link back to a file that it is in is not followed.
 
 ```ts
 kml({ url: "/kml.js", networkLinks: false });
@@ -109,6 +109,20 @@ A link with the `refreshMode` `onInterval` or `onExpire` is loaded again and aga
 - **When a refresh fails,** what was there stays. The `link` of the node is still `loaded`, with the reason in `outdated`, and it is tried again the next time.
 - **Nodes keep their numbers** when they are there again with the same name, in the same folder. So does what is shown and hidden. The others are gone, and requests about them fail.
 - **Features get new ids.** Ask for the `place` of a node again after the event `links`, when you have kept them.
+
+### Regions
+
+A `Region` says that something is only there while its area is on the map, and large enough. Files that are split into thousands have links with regions, so that only what is needed is loaded. The page has nothing to do for it: the worker knows which images it draws.
+
+- **A link is loaded when an image shows some of its area,** and that has from `minLodPixels` up to, but not, `maxLodPixels` on the map. This is the root of the area in pixels of the page, as in Google Earth. The image does not wait for the file, and is outdated once that is there.
+- **Folders, placemarks and overlays can have regions, too.** They are drawn at the scales where their region has the right size. Whether it is in the image makes no difference, so that a shape which reaches out of its region is not cut.
+- **What is in something with a region has the same one,** unless it has its own. What comes from a link is only drawn while the region of the link has the right size.
+- **The `bbox` of the status has the regions of the links in it,** and so has the request `place`, also before anything is loaded. So the map can go there.
+- **Up to 500 files of such links are kept,** and up to 30 levels. When there are more, those go that no image had for the longest time, and at least for 10 seconds. They are `waiting` again, and come back when they are needed, with what is in them shown and hidden as their files say.
+- **WFS has what is loaded now,** at every scale. A list from it can have placemarks that the map does not show, and cannot have those that are not loaded.
+- **One that refreshes** is loaded again when it is time and an image needs it.
+
+`minFadeExtent`, `maxFadeExtent` and the altitudes of a region are not used.
 
 ## What is at a pixel
 

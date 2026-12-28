@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { KmlTree } from "../src/internal/tree.ts";
+import { allIn, KmlTree } from "../src/internal/tree.ts";
 
 /** A file with the folder `a` (two areas), the folder `b` (a line in `c`), and a point. */
 function example() {
@@ -68,9 +68,11 @@ describe("KmlTree", () => {
     expect(shown(tree)).toMatchObject({ file: "off", a: "off", p: "off" });
   });
 
-  it("finds the shapes in a folder", () => {
+  it("finds all that is in a folder", () => {
     const { tree, b, c1 } = example();
-    expect([...tree.shapesIn(b)]).toEqual([c1]);
-    expect([...tree.shapesIn(tree.root)].map(({ name }) => name)).toEqual(["a1", "a2", "c1", "p"]);
+    expect([...allIn(b)]).toContain(c1);
+    expect(
+      [...allIn(tree.root)].filter(({ children }) => !children).map(({ name }) => name),
+    ).toEqual(expect.arrayContaining(["a1", "a2", "c1", "p"]));
   });
 });

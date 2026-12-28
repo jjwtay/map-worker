@@ -1,6 +1,6 @@
 # Plan: KML
 
-A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once, and 0.8.0 refreshes them by time. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
+A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, and [network links](#network-links) came after it: 0.6.0 loads them once, 0.8.0 refreshes them by time, and the next release loads them by their regions. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
 
 ## Goal
 
@@ -123,7 +123,11 @@ Each step is a pull request, with tests first:
 
 1. **Load once,** with the states, the limits and the option. There can be a release after it. **Done:** up to 100 files and 5 levels. A link with a `Region` waits until it is shown, so that a file with thousands of them does not load them all before step 3.
 2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page. **Done:** nodes with the same name in the same folder keep their numbers, so that what is open, hidden or selected stays.
-3. **`Region`.**
+3. **`Region`.** **Done:**
+   - **Drawing depends on the scale only,** and loading also on the area. An image that asked whether the region is in it would cut the shapes that reach out of it.
+   - **What was loaded stays,** and is drawn while its region has the right size. Up to 500 files are kept, and those go first that no image had for the longest time. The images that are there stay right without them, so nothing is drawn again.
+   - **Only an image says what is needed,** so a link that is to be refreshed, or tried again, makes the images of its region outdated. When the map shows it, that asks for new ones.
+   - **Regions of folders, placemarks and overlays** are part of it, since files that are split have less detail in one and more in the next.
 
 Left out for now are links that send what is on the map to a server (`onStop`), and the changes to loaded files in `NetworkLinkControl`.
 
@@ -152,8 +156,8 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done.**
 5. **The fields for WFS,** before the first release. **Done.**
-6. **The release.** The page on the site and the changeset are there. `npm run version` and `npm run release` are left.
-7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
+6. **The release.** **Done,** as 0.5.0.
+7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it. **Done.**
 
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.
 

@@ -34,6 +34,7 @@ import { Images } from "./images.js";
 import type { Overlay } from "./overlay.js";
 import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
 import { LoadedFile } from "./loaded-file.js";
+import { type View, viewOf } from "./region.js";
 import { BOTH, importFetcher, Web } from "./web.js";
 
 type Found = KmlContract["info"]["application/geo+json"];
@@ -119,8 +120,11 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
     const file = this.#fileOf(request.layer);
-    const shapes = await this.#shapes(file, request, request.bbox, 0, signal);
-    const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH));
+    const view = viewOf(request);
+    // The image does not wait for them. It is drawn again when they are there.
+    file.loadIn(view);
+    const shapes = await this.#shapes(file, request, { bbox: request.bbox, view }, signal);
+    const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH), view);
     const stamps = await this.#stamps(file, shapes, request.pixelRatio);
     signal.throwIfAborted();
     // Icons are on top of all else, as in Google Earth.
@@ -146,7 +150,11 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     const [west, south, east, north] = bbox;
     const [x, y] = [(east - west) / width, (north - south) / height];
     const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = await this.#shapes(file, request, pixel, CLICK_TOLERANCE, signal);
+    const view = viewOf(request);
+    // The image can be from before what it shows was let go of.
+    file.loadIn(view);
+    const where = { bbox: pixel, more: CLICK_TOLERANCE, view };
+    const near = await this.#shapes(file, request, where, signal);
     const stamps = await this.#stamps(file, near, request.pixelRatio);
     const { icons, others } = split(near, file, stamps);
     const ids = [...iconsAt(icons, stamps, request, { i, j, count })];
@@ -242,13 +250,22 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
         }
       }
     };
-    const onLinks = (hasEnded: boolean): void => {
+    const onLinks = (hasEnded: boolean, area?: BoundingBox): void => {
       if (this.#files.get(file.name) === file) {
         if (hasEnded) {
           this.#seen.add(file);
-          this.#host.invalidate({ layer: file.name });
+          if (area === undefined) {
+            this.#host.invalidate({ layer: file.name });
+          } else {
+            this.#invalidate(file, area);
+          }
         }
         this.#sendLinks(file);
+      }
+    };
+    file.onLook = (area) => {
+      if (this.#files.get(file.name) === file) {
+        this.#invalidate(file, area);
       }
     };
     void file.load(onPiece, onLinks).then(() => {
@@ -302,11 +319,14 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   async #shapes(
     file: LoadedFile,
     request: RenderRequest,
-    bbox: BoundingBox,
-    more: number,
+    {
+      bbox,
+      more = 0,
+      view,
+    }: { readonly bbox: BoundingBox; readonly more?: number; readonly view: View },
     signal: AbortSignal,
   ): Promise<readonly Shape[]> {
-    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more), signal);
+    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more), signal, view);
   }
 
   /** A box of an image in degrees, with a margin in pixels of the page. */

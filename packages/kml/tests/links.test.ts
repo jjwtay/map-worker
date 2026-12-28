@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 
 import { LoadedFile } from "../src/internal/loaded-file.ts";
+import { allIn } from "../src/internal/tree.ts";
 import {
   A,
   at,
@@ -87,14 +88,6 @@ describe("network links", () => {
     await settled(file);
     expect(nodeOf(file, "b")).toMatchObject({ shown: "off", shapes: 1 });
     expect(await file.shapes(WORLD, signal)).toEqual([]);
-  });
-
-  it("wait with one that has a region, which can be one of thousands", async () => {
-    const asked = serve({ "https://a.example/b.kml": kml(point("p")) });
-    const region = `<Region><LatLonAltBox><north>1</north><south>0</south><east>1</east><west>0</west></LatLonAltBox></Region>`;
-    const file = await load(kml(link("b", "https://a.example/b.kml", region)));
-    expect(asked).toEqual([]);
-    expect(nodeOf(file, "b")).toMatchObject({ link: { type: "waiting" }, shown: "off" });
   });
 
   it("find other files of the same archive, with their styles and images", async () => {
@@ -248,12 +241,7 @@ describe("network links", () => {
     );
     for (const [index, href] of Object.keys(files).entries()) {
       const { node } = nodeOf(file, href);
-      expect(file.boxOf(file.tree.shapesIn(file.node(node)))).toEqual([
-        index * 10,
-        0,
-        index * 10,
-        0,
-      ]);
+      expect(file.boxOf(allIn(file.node(node)))).toEqual([index * 10, 0, index * 10, 0]);
     }
   });
 });

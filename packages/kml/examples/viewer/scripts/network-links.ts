@@ -13,6 +13,12 @@ const kml = (content: string): string => `<?xml version="1.0" encoding="UTF-8"?>
 const link = (name: string, href: string, isShown = true): string =>
   `<NetworkLink><name>${name}</name><visibility>${isShown ? 1 : 0}</visibility><open>1</open><Link><href>${href}</href></Link></NetworkLink>`;
 
+/** A link that is loaded once an area has some size on the map, in pixels. */
+const nearby = (name: string, href: string, box: string, pixels: number): string =>
+  `<NetworkLink><name>${name}</name><Region><LatLonAltBox>${box}</LatLonAltBox><Lod><minLodPixels>${pixels}</minLodPixels></Lod></Region><Link><href>${href}</href></Link></NetworkLink>`;
+
+const point = (name: string, coordinates: string): string =>
+  `<Placemark><name>${name}</name><Point><coordinates>${coordinates}</coordinates></Point></Placemark>`;
 const line = (name: string, coordinates: string): string =>
   `<Placemark><name>${name}</name><styleUrl>#line</styleUrl><LineString><coordinates>${coordinates}</coordinates></LineString></Placemark>`;
 const area = (name: string, coordinates: string): string =>
@@ -20,6 +26,12 @@ const area = (name: string, coordinates: string): string =>
 
 const START = kml(`<name>Links to other files</name>
 ${link("Canals", "files/canals.kml")}
+${nearby(
+  "Bridges, once the map is close",
+  "files/bridges.kml",
+  "<north>52.385</north><south>52.355</south><east>4.925</east><west>4.865</west>",
+  1000,
+)}
 ${link("A file that is not there", "files/nowhere.kml")}`);
 
 // The links of this file start from its own folder.
@@ -35,6 +47,10 @@ const PARKS =
 ${area("Vondelpark", "4.8790,52.3615 4.8810,52.3600 4.8640,52.3545 4.8570,52.3565 4.8600,52.3590 4.8790,52.3615")}
 ${area("Oosterpark", "4.9180,52.3615 4.9245,52.3600 4.9225,52.3575 4.9160,52.3595 4.9180,52.3615")}`);
 
+const BRIDGES = kml(`${point("Magere Brug", "4.9024,52.3636")}
+${point("Blauwbrug", "4.9005,52.3672")}
+${point("Torensluis", "4.8890,52.3746")}`);
+
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 writeFileSync(
@@ -43,5 +59,6 @@ writeFileSync(
     { path: "doc.kml", bytes: bytes(START) },
     { path: "files/canals.kml", bytes: bytes(CANALS) },
     { path: "files/parks.kml", bytes: bytes(PARKS) },
+    { path: "files/bridges.kml", bytes: bytes(BRIDGES) },
   ]),
 );
