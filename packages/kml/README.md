@@ -81,9 +81,37 @@ The [viewer](https://github.com/jjwtay/map-worker/tree/main/packages/kml/example
 
 ## What is at a pixel
 
-`getFeatureInfo` of WMS and WMTS gives the placemarks there as GeoJSON, the topmost first, for `application/geo+json`. Their property `node` is the number for the requests above. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) reads the placemarks too. They cannot be edited.
+`getFeatureInfo` of WMS and WMTS gives the placemarks there as GeoJSON, the topmost first, for `application/geo+json`. Their property `node` is the number for the requests above.
 
 A placemark with several kinds of geometry is several features, one for each kind, with the same `node`.
+
+## Queries with WFS
+
+[`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) reads the placemarks too. They cannot be edited.
+
+```ts
+const features = await worker.addProtocol(wfs());
+await features.addLayers(storms);
+const { features: high } = await features.getFeature({
+  typeName: "houses",
+  filter: { op: ">", field: "floors", value: 9 },
+});
+```
+
+| Field                                         | What it has                                                    |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| `node`, `name`, `description`                 | Every file has them                                            |
+| One for each value of the `ExtendedData`      | The value, under its own name                                  |
+| `kml.address`, `kml.phoneNumber`              | What the elements of the placemark with these names say        |
+| `kml.timestamp`, or `kml.begin` and `kml.end` | Its time as text, as it is in the file: `2025` or `2025-01-31` |
+| `kml.times`                                   | The times of the positions of a track, as JSON                 |
+
+- **The types are those of the `Schema`** in the file: integers, numbers and booleans. All else is text, so a postal code keeps its zeros. Two schemas with other types for one name give a type that has both.
+- **A value that does not fit its type** is `null`, and counts as one of the `problems` in the status.
+- **Data called `node`, `name` or `description`** has `data.` in front, as in `data.name`. So has data without a name, data whose name begins with `kml.`, and data with a name that every object has, such as `constructor`.
+- **The fields grow while a file loads,** since the last placemark can have a new one. All are there when the status is `loaded`. A field that is not known yet is an error in a filter.
+- **A file has up to 1000 of them** besides the first three. The values of any more are left out, and count as problems.
+- **Ground overlays are not in it.** They are images, not features.
 
 ## Files from other sites
 

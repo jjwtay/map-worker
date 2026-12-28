@@ -30,6 +30,8 @@ const MAX_KML_BYTES = 1_500_000_000;
 export interface KmlSink<Node> {
   /** The one that all others are in. */
   readonly root: Node;
+  /** Is called with the outermost feature of each piece, before all that is in it. */
+  readonly piece: (root: KmlFeature) => void;
   readonly container: (parent: Node, feature: KmlFeature, visible: boolean) => Node;
   readonly placemark: (
     parent: Node,
@@ -171,6 +173,7 @@ export class KmlReader<Node> {
     if (root === undefined) {
       return;
     }
+    this.#sink.piece(root);
     const contents = new Map<KmlFeature, { geometry: Geometry | null; properties: object }>();
     const { features } = toGeoJson(piece, {
       folders: false,

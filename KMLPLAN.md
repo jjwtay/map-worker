@@ -95,22 +95,18 @@ The plugin of the demo is 326 kB, or 79 kB with gzip, with all of them in it. On
 
 ## WFS
 
-The placemarks can only be read. This needs the most work, and is hard to change after a release. Now each feature has the fields `node`, `name`, `description` and `data`, where `data` is JSON with all other values, so WFS cannot filter by one of them.
+**Done:** each value of `ExtendedData` is a field of its own, and [the README](packages/kml/README.md) says which there are. The placemarks can only be read. This is hard to change after a release, so these are the reasons:
 
-**Suggested:** each value of `ExtendedData` is a field of its own.
-
-- **With a `Schema`,** its types are used: `int` is `integer`, `double` is `number`, `bool` is `boolean`.
-- **Without one,** the field is text. Guessing numbers would turn a postal code such as `01234` into 1234.
-- **`node`, `name` and `description` stay.** Data with one of these names needs another one, which is still to be chosen.
-- **A placemark with several kinds of geometry stays several features,** one for each kind, since the core has no `GeometryCollection`. They have the same `node`, and the documentation says so.
+- **The types are those of a `Schema`.** Without one the field is text, since guessing numbers would turn a postal code such as `01234` into 1234.
+- **It costs no time that can be seen:** San Francisco loads in 31.6 seconds, where it was 31.1.
+- **`node`, `name` and `description` are the same in every file.** Data with one of these names gets `data.` in front, whether the placemark has a name or not. So a name never depends on what else is in the file.
+- **What KML itself says has `kml.` in front,** such as `kml.address`. Files of cities often have data that is called `address`, and that keeps its name.
+- **The field `data` is gone,** which had all values as JSON.
+- **The type of a field never changes,** as a query can have used it. All schemas that are known when a field is added count for it. What does not fit later is `null`, and a problem in the status.
+- **Fields are added while the file loads,** so queries work from the start. A file of 500 MB is drawn long before it is read.
+- **There are up to 1000,** since each feature has a value for each of them. A file with another name in each placemark would fill the memory.
+- **A placemark with several kinds of geometry stays several features,** one for each kind, since the core has no `GeometryCollection`. They have the same `node`.
 - **Ground overlays are not in WFS.** They are images, not features.
-
-**The difficulty:** a file is read in pieces, and a field can first appear in the last one. The fields are only complete once the file is loaded. Two ways:
-
-1. Only the known fields are described while it loads, and more are added later. Queries work from the start.
-2. Queries wait for the whole file. That is simple, but a file of 500 MB is drawn long before it can be queried.
-
-The first is suggested. [The trial](#the-trial-of-the-store) shows what the store needs for it.
 
 ## Left out of the first version
 
@@ -128,7 +124,7 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done,** but for the page on the site and the changeset, which come with the release.
-5. **The fields for WFS,** before the first release.
+5. **The fields for WFS,** before the first release. **Done.**
 6. **The release.**
 7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
 
@@ -157,5 +153,4 @@ On December 28, 2026, in Node.js. The placemarks of each file went into a store 
 
 ## Open
 
-- What is the name of a value in `ExtendedData` that is called `name`, `description` or `node`? `@kml-ts/geojson` now leaves out one that has the name of another property.
 - One icon or overlay that arrives late makes images outdated. For icons, the demo drops those of the whole file. Is that good enough for files with many icons?
