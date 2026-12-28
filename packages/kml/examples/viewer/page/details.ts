@@ -19,17 +19,20 @@ function textOf(html: string): string {
 }
 
 export function showDetails(feature: WfsFeature | undefined): void {
-  const { name, description, data } = feature?.properties ?? {};
+  const { node: _node, name, description, ...values } = feature?.properties ?? {};
   find("#details", HTMLElement).hidden = feature === undefined;
   find("#details-name", HTMLElement).textContent = `${name ?? ""}`;
   find("#details-text", HTMLElement).textContent =
     typeof description === "string" ? textOf(description) : "";
-  const values: unknown = typeof data === "string" ? JSON.parse(data) : {};
   find("#details-data", HTMLElement).replaceChildren(
-    ...Object.entries(values ?? {}).flatMap(([key, value]) => {
+    ...Object.entries(values).flatMap(([key, value]) => {
+      // The other placemarks of the file have a value for it.
+      if (value === null) {
+        return [];
+      }
       const [term, detail] = [document.createElement("dt"), document.createElement("dd")];
       term.textContent = key;
-      detail.textContent = typeof value === "string" ? value : JSON.stringify(value);
+      detail.textContent = String(value);
       return [term, detail];
     }),
   );

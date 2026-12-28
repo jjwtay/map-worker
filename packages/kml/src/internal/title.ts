@@ -1,5 +1,9 @@
-/** Which data can stand in for the name that a placemark does not have, the best first. */
-const TITLES = [/^name$/i, /^(?!.*file).*(?:name|title|label)/i, /address|street|class/i];
+/** The fields whose value can stand in for the name that a placemark does not have, the best first. */
+const TITLES = [
+  /^(?:data\.)?name$/i,
+  /^(?!.*file).*(?:name|title|label)/i,
+  /address|street|class/i,
+];
 
 /**
  * The name of a placemark, or what is most like one in its data, with a number to tell it from

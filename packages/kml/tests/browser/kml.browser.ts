@@ -77,6 +77,12 @@ function pixelsOf(image: ImageBitmap) {
 const square = (name: string): string =>
   `<Placemark><name>${name}</name><styleUrl>#red</styleUrl><Polygon><outerBoundaryIs><LinearRing>
   <coordinates>-1,-1 1,-1 1,1 -1,1 -1,-1</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+const house = (name: string, floors: number): string =>
+  square(name).replace(
+    "<Polygon>",
+    `<ExtendedData><SchemaData schemaUrl="#s"><SimpleData name="floors">${floors}</SimpleData>
+    </SchemaData></ExtendedData><Polygon>`,
+  );
 const kmlOf = (content: string): string => `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
   <Style id="red"><PolyStyle><color>ff0000ff</color></PolyStyle></Style>${content}</Document></kml>`;
 
@@ -127,6 +133,17 @@ describe("the KML plugin", () => {
     expect((await maps.getFeatureInfo(click)).answers).toEqual([]);
     await plugin.request({ type: "show", file: "test", node: 0, shown: true });
     expect(await pixel()).toEqual(RED);
+  });
+
+  it("lets WFS look for a value of the extended data, with its type", async () => {
+    const { features, load } = await start();
+    const schema = `<Schema id="s" name="s"><SimpleField type="int" name="floors"/></Schema>`;
+    await load(kmlOf(schema + house("low", 9) + house("high", 10)));
+    const { features: found } = await features.getFeature({
+      typeName: "test",
+      filter: { op: ">", field: "floors", value: 9 },
+    });
+    expect(found.map(({ properties }) => properties)).toMatchObject([{ name: "high", floors: 10 }]);
   });
 
   it("begins with files, also from the address of the page", async () => {

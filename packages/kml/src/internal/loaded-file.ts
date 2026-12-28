@@ -1,15 +1,16 @@
 /** One file: its tree, its shapes, and how they look. */
-import type { BoundingBox, FeatureEdit, FeatureValue } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureEdit } from "@map-worker/core/plugin";
 import type { Look } from "@map-worker/features/drawing";
 import { MemoryStore, type Shape } from "@map-worker/features/store";
 
 import type { KmlFile, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
+import { Fields, FIRST_FIELDS } from "./fields.js";
 import { type Geometry, shapesOf, union } from "./geometry.js";
 import type { Icon } from "./icon.js";
 import { Images } from "./images.js";
 import { KmlReader, type KmlSink } from "./kml-reader.js";
 import { Looks } from "./looks.js";
-import { type GroundOverlay, type Overlay, overlayOf } from "./overlay.js";
+import { type GroundOverlay, type KmlFeature, type Overlay, overlayOf } from "./overlay.js";
 import { FileImages } from "./file-images.js";
 import { titleOf } from "./title.js";
 import { KmlTree, type TreeNode } from "./tree.js";
@@ -21,21 +22,19 @@ interface Drawn {
   readonly kind: "area" | "line" | "point";
 }
 
-const FIELDS = [
-  { name: "node", type: "integer" },
-  { name: "name", type: "string" },
-  { name: "description", type: "string" },
-  // The other data of the placemark, as JSON.
-  { name: "data", type: "string" },
-] as const;
-
-const text = (value: unknown): FeatureValue =>
-  value === undefined || value === null ? null : String(value);
+/** The times of the positions of a track. Data with the same name is no object that has them. */
+function timesOf(properties: object): unknown {
+  const track = "coordinateProperties" in properties ? properties.coordinateProperties : undefined;
+  return typeof track === "object" && track !== null && "times" in track ? track.times : undefined;
+}
 
 export class LoadedFile {
   readonly name: string;
   readonly tree: KmlTree;
   readonly store: MemoryStore;
+  readonly #fields: Fields;
+  /** What could not be read of the file. */
+  #problems = 0;
   /** The features of the piece that is being read. */
   #added: FeatureEdit[] = [];
   /** The box of each feature that is in the store, by the number in its id. */
@@ -64,11 +63,14 @@ export class LoadedFile {
   ) {
     const { name, title = name, data } = source;
     this.name = name;
+    this.#fields = new Fields(() => {
+      this.#problems += 1;
+    });
     this.tree = new KmlTree(title);
     this.#web = web;
     const base = typeof data === "string" ? data : undefined;
     this.#fileImages = new FileImages(web, images, base, this.#loading.signal);
-    this.store = new MemoryStore([{ name: this.name, fields: FIELDS, features: [] }]);
+    this.store = new MemoryStore([{ name: this.name, fields: FIRST_FIELDS, features: [] }]);
   }
 
   get status(): KmlStatus {
@@ -98,7 +100,7 @@ export class LoadedFile {
   async load(onPiece: () => void): Promise<void> {
     const { source } = this;
     const start = performance.now();
-    const counts = { problems: 0, missingStyles: 0, bytes: 0 };
+    const counts = { missingStyles: 0, bytes: 0 };
     let total: number | undefined = source.bytes;
     const progress = (): void => {
       this.#status = {
@@ -111,10 +113,11 @@ export class LoadedFile {
     let inArchive: Parameters<KmlSink<TreeNode>["archive"]>[0] | undefined;
     const sink: KmlSink<TreeNode> = {
       root: tree.root,
+      piece: (root) => this.#fields.addSchemas(root),
       container: (parent, { name = "", open = false }) =>
         tree.add(parent, { name: name.trim() || "Folder", kind: "folder", container: true, open }),
       placemark: (parent, feature, content, visible) =>
-        this.#placemark(parent, feature.name, content, visible),
+        this.#placemark(parent, feature, content, visible),
       overlay: (parent, feature, geometry, visible) =>
         this.#overlay(parent, feature, geometry, visible),
       archive: (lookup) => {
@@ -131,7 +134,7 @@ export class LoadedFile {
         }
       },
       problem: () => {
-        counts.problems += 1;
+        this.#problems += 1;
       },
       missingStyle: () => {
         counts.missingStyles += 1;
@@ -153,9 +156,9 @@ export class LoadedFile {
       this.#fileImages.loaded(inArchive);
       // The sort is stable, so of those with the same order the first in the file is the lowest.
       this.#overlays = new Map([...this.#overlays].toSorted(([, a], [, b]) => a.order - b.order));
-      const { problems, missingStyles } = counts;
       const milliseconds = performance.now() - start;
-      this.#status = { type: "loaded", milliseconds, problems, missingStyles };
+      const { missingStyles } = counts;
+      this.#status = { type: "loaded", milliseconds, problems: this.#problems, missingStyles };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.#status = { type: "failed", message };
@@ -252,6 +255,7 @@ export class LoadedFile {
   async #keep(): Promise<void> {
     const edits = this.#added;
     this.#added = [];
+    this.store.addFields(this.name, this.#fields.takeAdded());
     // Each of them has a geometry with positions, so there is one box for each, in their order.
     const { changed } = await this.store.edit(edits);
     for (const { bbox } of changed) {
@@ -293,37 +297,27 @@ export class LoadedFile {
 
   #placemark(
     parent: TreeNode,
-    name: string | undefined,
+    feature: KmlFeature,
     { geometry, properties }: Parameters<KmlSink<TreeNode>["placemark"]>[2],
     visible: boolean,
   ): TreeNode {
     const shapes = shapesOf(geometry);
     const kind = shapes[0]?.kind ?? "other";
-    const {
-      description,
-      name: _name,
-      visibility: _visibility,
-      open: _open,
-      ...data
-    } = properties as Readonly<Record<string, unknown>>;
-    const title = titleOf(name, data, this.tree.root.shapes + 1);
+    const data = this.#fields.read(feature, timesOf(properties));
+    const title = titleOf(feature.name, data, this.tree.root.shapes + 1);
     const node = this.tree.add(parent, { name: title, kind, shown: visible });
-    const values = {
-      node: node.id,
-      name: title,
-      description: text(description),
-      data: Object.keys(data).length === 0 ? null : JSON.stringify(data),
-    };
+    const { description = null } = feature;
+    const values = { ...data, node: node.id, name: title, description };
     for (const [index, shape] of shapes.entries()) {
-      const feature = this.#drawn.length;
+      const id = this.#drawn.length;
       if (index === 0) {
-        this.#firstOf.set(node.id, feature);
+        this.#firstOf.set(node.id, id);
       }
       this.#drawn.push({ node: node.id, kind: shape.kind });
       this.#added.push({
         type: "insert",
         layer: this.name,
-        feature: { id: `${feature}`, geometry: shape.geometry, properties: values },
+        feature: { id: `${id}`, geometry: shape.geometry, properties: values },
       });
     }
     return node;
