@@ -38,9 +38,9 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@kml-ts/geojson": "^0.10.1",
-    "@kml-ts/parser": "^0.10.1",
-    "@kml-ts/zip-adapter-fflate": "^0.10.1",
+    "@kml-ts/geojson": "^0.11.0",
+    "@kml-ts/parser": "^0.11.0",
+    "@kml-ts/zip-adapter-fflate": "^0.11.0",
     "@map-worker/features": "^0.4.0",
     "@xmlez/adapter-sax": "^0.18.0"
   },

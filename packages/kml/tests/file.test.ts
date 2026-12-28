@@ -270,6 +270,7 @@ describe("LoadedFile", () => {
       "doc.kml": strToU8(kml(point("p", "<styleUrl>styles/s.kml#i</styleUrl>"))),
       "styles/s.kml": strToU8(kml(styles)),
       "styles/i.png": strToU8("icon"),
+      "i.png": strToU8("another icon"),
     });
     const file = await load(new Uint8Array(archive));
     const [{ rule = -1 } = {}] = await file.shapes(WORLD, signal);

@@ -16,9 +16,6 @@ npm run build && npm run demo:kml:build   # writes dist/, which can be in any fo
 
 A site has to allow requests of the page (CORS). For those that do not, `npm run demo:kml` has a proxy at `/proxy?url={url}`, which is used unless the settings have another. It is for one person on one computer, so do not put it on the web. The built demo has none: enter the address of your own in the settings.
 
-## The packages in `vendor/`
+## The package in `vendor/`
 
-- `@kml-ts/parser` is a build that is newer than 0.10.1, although it has the same version. It reads styles from the other files of a KMZ, and several holes in one `<innerBoundaryIs>`. 0.11.0 replaces it, once all packages that it needs are published.
-- `@mapez/leaflet-wc` is not published.
-
-Once both are, replace the `file:` entries in the root `package.json`, and delete the folder.
+`@mapez/leaflet-wc` is not published. Once it is, replace the `file:` entry in the root `package.json`, and delete the folder.

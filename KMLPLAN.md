@@ -55,9 +55,7 @@ The features are in `MemoryStore` of `@map-worker/features/store`, which is publ
 
 ### A release of `kml-ts`
 
-`@kml-ts/parser` 0.11.0 has `kmzStyleResolver` and the option `severalHoles`, which the package needs. On December 28, 2026, it could not be installed yet, since npm was still processing `@kml-ts/kml23` 0.11.0, which it needs. Until the package uses it, there is a build of the parser in `packages/kml/examples/viewer/vendor/`.
-
-With 0.11.0, links of icons in styles of other files of a KMZ start from the main file. Then `archiveLookup` only needs the folder of the main file, so an icon with the same name in another folder is not taken for them, and `kmzStyleResolver` needs no `file`.
+**Done:** 0.11.0 has `kmzStyleResolver` and the option `severalHoles`, which the package needs. The build in `vendor/` is gone. Links of icons in styles of other files of a KMZ start from the main file now, so an icon with the same name in another folder is not taken for them.
 
 ## Dependencies
 
@@ -126,7 +124,7 @@ The first is suggested. [The trial](#the-trial-of-the-store) shows what the stor
 
 All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`. [The issue](https://github.com/jjwtay/map-worker/issues/19) has how far it is. Each step is a change of its own, with tests first.
 
-1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
+1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo. **Done.**
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done,** but for the page on the site and the changeset, which come with the release.

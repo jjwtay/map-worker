@@ -161,13 +161,9 @@ export class KmlReader<Node> {
       },
       // Its features are those of the version of the document, which the compiler cannot follow.
     } as KmlDocument;
-    return kmzStyleResolver(
-      { document: whole, path: main?.path ?? "doc.kml", files, file: () => undefined },
-      saxAdapter,
-      {
-        maxKmlBytes: MAX_KML_BYTES,
-      },
-    );
+    return kmzStyleResolver({ document: whole, path: main?.path ?? "doc.kml", files }, saxAdapter, {
+      maxKmlBytes: MAX_KML_BYTES,
+    });
   }
 
   #piece(piece: KmlDocument): void {

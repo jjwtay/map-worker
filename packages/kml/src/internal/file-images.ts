@@ -35,9 +35,8 @@ export function archiveLookup(
   main: string,
   entries: readonly ZipEntry[],
 ): (link: string) => ZipEntry | undefined {
-  // An icon can be of a style in another KML file. Its link starts there, but the style does not say so.
-  const others = entries.map(({ path }) => path).filter((path) => /\.kml$/i.test(path));
-  const bases = new Set([main, ...others].map((path) => new URL(".", new URL(path, HOST)).href));
+  // Icons of styles in other KML files have links that start from the main one, too.
+  const base = new URL(main, HOST).href;
   const byPath = new Map<string, ZipEntry>();
   for (const entry of entries) {
     const path = `/${entry.path.replaceAll("\\", "/").toLowerCase()}`;
@@ -45,15 +44,7 @@ export function archiveLookup(
       byPath.set(path, entry);
     }
   }
-  return (link) => {
-    for (const base of bases) {
-      const entry = byPath.get(pathOf(link, base));
-      if (entry !== undefined) {
-        return entry;
-      }
-    }
-    return undefined;
-  };
+  return (link) => byPath.get(pathOf(link, base));
 }
 
 export class FileImages {
