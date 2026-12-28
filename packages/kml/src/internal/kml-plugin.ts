@@ -28,6 +28,7 @@ import {
 import type { Shape } from "@map-worker/features/store";
 
 import type { KmlContract, KmlFile, KmlNodeRef, KmlStatus } from "../types.js";
+import { Arrivals } from "./arrivals.js";
 import { type Icon, reachOfIcon } from "./icon.js";
 import { drawIcons, iconsAt, type Stamp, stampOf } from "./icon-drawing.js";
 import { Images } from "./images.js";
@@ -71,6 +72,8 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   readonly #host: PluginHost<KmlContract>;
   readonly #options: KmlContract["options"];
   readonly #files = new Map<string, LoadedFile>();
+  /** What is new in each file since the map was drawn again. */
+  readonly #arrivals = new Map<LoadedFile, Arrivals>();
   /** The files of which the map has shown something. */
   readonly #seen = new WeakSet<LoadedFile>();
   readonly #images = new Images();
@@ -110,7 +113,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   /** Stops all that is still loading. */
   dispose(): void {
     for (const file of this.#files.values()) {
-      file.stop();
+      this.#stop(file);
     }
   }
 
@@ -254,20 +257,12 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
       if (this.#files.get(file.name) === file) {
         if (hasEnded) {
           this.#seen.add(file);
-          if (area === undefined) {
-            this.#host.invalidate({ layer: file.name });
-          } else {
-            this.#invalidate(file, area);
-          }
+          this.#arrived(file, area);
         }
         this.#sendLinks(file);
       }
     };
-    file.onLook = (area) => {
-      if (this.#files.get(file.name) === file) {
-        this.#invalidate(file, area);
-      }
-    };
+    file.onLook = (area) => this.#arrived(file, area);
     void file.load(onPiece, onLinks).then(() => {
       if (this.#files.get(file.name) === file) {
         this.#seen.add(file);
@@ -278,7 +273,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   }
 
   #remove(name: string): void {
-    this.#fileOf(name).stop();
+    this.#stop(this.#fileOf(name));
     this.#files.delete(name);
     this.#host.layersChanged();
   }
@@ -342,7 +337,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   ): Promise<ReadonlyMap<number, Stamp>> {
     const stamps = new Map<number, Stamp>();
     const onDone = (): void => {
-      this.#host.invalidate({ layer: file.name });
+      this.#arrived(file, undefined);
       this.#sendImages(file);
     };
     for (const rule of new Set(shapes.map(({ rule: number = -1 }) => number))) {
@@ -383,7 +378,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
         continue;
       }
       const onDone = (): void => {
-        this.#invalidate(file, bbox);
+        this.#arrived(file, bbox);
         this.#sendImages(file);
       };
       // The shapes do not wait for a download. The image is drawn again when it is there.
@@ -410,6 +405,28 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   #reach({ looks, icons }: LoadedFile): number {
     const most = looks.reduce((before, look) => Math.max(before, reachOf(look)), OUTLINE_REACH);
     return [...icons.values()].reduce((before, icon) => Math.max(before, reachOfIcon(icon)), most);
+  }
+
+  /** Something that was loaded is to be drawn. What a person does is drawn at once instead. */
+  #arrived(file: LoadedFile, area: BoundingBox | undefined): void {
+    if (this.#files.get(file.name) !== file) {
+      return;
+    }
+    const arrivals =
+      this.#arrivals.get(file) ??
+      new Arrivals((box) =>
+        box === undefined
+          ? this.#host.invalidate({ layer: file.name })
+          : this.#invalidate(file, box),
+      );
+    this.#arrivals.set(file, arrivals);
+    arrivals.add(area);
+  }
+
+  #stop(file: LoadedFile): void {
+    file.stop();
+    this.#arrivals.get(file)?.stop();
+    this.#arrivals.delete(file);
   }
 
   #invalidate(file: LoadedFile, box: BoundingBox): void {
