@@ -50,11 +50,11 @@ export const SMALL: readonly Suggestion[] = [
   {
     name: "Links to other files",
     about:
-      "A KMZ that loads another file in it, which has a hidden one. One link leads back, and one leads nowhere",
+      "A KMZ that loads another file in it, which has a hidden one, and another once the map is close. One link leads back, and one leads nowhere",
     credit: { text: "made for this demo", url: "https://github.com/jjwtay/map-worker" },
     url: "./network-links.kmz",
-    bytes: 1_260,
-    content: "4 links",
+    bytes: 1_690,
+    content: "5 links",
   },
   {
     name: "Storm outlooks of the USA",

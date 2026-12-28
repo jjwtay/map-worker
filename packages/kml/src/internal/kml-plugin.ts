@@ -28,12 +28,14 @@ import {
 import type { Shape } from "@map-worker/features/store";
 
 import type { KmlContract, KmlFile, KmlNodeRef, KmlStatus } from "../types.js";
+import { Arrivals } from "./arrivals.js";
 import { type Icon, reachOfIcon } from "./icon.js";
 import { drawIcons, iconsAt, type Stamp, stampOf } from "./icon-drawing.js";
 import { Images } from "./images.js";
 import type { Overlay } from "./overlay.js";
 import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
 import { LoadedFile } from "./loaded-file.js";
+import { type View, viewOf } from "./region.js";
 import { BOTH, importFetcher, Web } from "./web.js";
 
 type Found = KmlContract["info"]["application/geo+json"];
@@ -70,6 +72,8 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   readonly #host: PluginHost<KmlContract>;
   readonly #options: KmlContract["options"];
   readonly #files = new Map<string, LoadedFile>();
+  /** What is new in each file since the map was drawn again. */
+  readonly #arrivals = new Map<LoadedFile, Arrivals>();
   /** The files of which the map has shown something. */
   readonly #seen = new WeakSet<LoadedFile>();
   readonly #images = new Images();
@@ -109,18 +113,30 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   /** Stops all that is still loading. */
   dispose(): void {
     for (const file of this.#files.values()) {
-      file.stop();
+      this.#stop(file);
     }
   }
 
   /** Draws a file: its overlays, then its shapes, and the icons on top. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
+    const end = this.#arrivalsOf(this.#fileOf(request.layer)).drawing();
+    try {
+      return await this.#draw(request, signal);
+    } finally {
+      end();
+    }
+  }
+
+  async #draw(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     if (request.crs === WEB_MERCATOR) {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
     const file = this.#fileOf(request.layer);
-    const shapes = await this.#shapes(file, request, request.bbox, 0, signal);
-    const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH));
+    const view = viewOf(request);
+    // The image does not wait for them. It is drawn again when they are there.
+    file.loadIn(view);
+    const shapes = await this.#shapes(file, request, { bbox: request.bbox, view }, signal);
+    const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH), view);
     const stamps = await this.#stamps(file, shapes, request.pixelRatio);
     signal.throwIfAborted();
     // Icons are on top of all else, as in Google Earth.
@@ -146,7 +162,11 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     const [west, south, east, north] = bbox;
     const [x, y] = [(east - west) / width, (north - south) / height];
     const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = await this.#shapes(file, request, pixel, CLICK_TOLERANCE, signal);
+    const view = viewOf(request);
+    // The image can be from before what it shows was let go of.
+    file.loadIn(view);
+    const where = { bbox: pixel, more: CLICK_TOLERANCE, view };
+    const near = await this.#shapes(file, request, where, signal);
     const stamps = await this.#stamps(file, near, request.pixelRatio);
     const { icons, others } = split(near, file, stamps);
     const ids = [...iconsAt(icons, stamps, request, { i, j, count })];
@@ -242,15 +262,16 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
         }
       }
     };
-    const onLinks = (hasEnded: boolean): void => {
+    const onLinks = (hasEnded: boolean, area?: BoundingBox): void => {
       if (this.#files.get(file.name) === file) {
         if (hasEnded) {
           this.#seen.add(file);
-          this.#host.invalidate({ layer: file.name });
+          this.#arrived(file, area);
         }
         this.#sendLinks(file);
       }
     };
+    file.onLook = (area) => this.#arrived(file, area);
     void file.load(onPiece, onLinks).then(() => {
       if (this.#files.get(file.name) === file) {
         this.#seen.add(file);
@@ -261,7 +282,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   }
 
   #remove(name: string): void {
-    this.#fileOf(name).stop();
+    this.#stop(this.#fileOf(name));
     this.#files.delete(name);
     this.#host.layersChanged();
   }
@@ -302,11 +323,14 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   async #shapes(
     file: LoadedFile,
     request: RenderRequest,
-    bbox: BoundingBox,
-    more: number,
+    {
+      bbox,
+      more = 0,
+      view,
+    }: { readonly bbox: BoundingBox; readonly more?: number; readonly view: View },
     signal: AbortSignal,
   ): Promise<readonly Shape[]> {
-    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more), signal);
+    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more), signal, view);
   }
 
   /** A box of an image in degrees, with a margin in pixels of the page. */
@@ -322,7 +346,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   ): Promise<ReadonlyMap<number, Stamp>> {
     const stamps = new Map<number, Stamp>();
     const onDone = (): void => {
-      this.#host.invalidate({ layer: file.name });
+      this.#arrived(file, undefined);
       this.#sendImages(file);
     };
     for (const rule of new Set(shapes.map(({ rule: number = -1 }) => number))) {
@@ -363,7 +387,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
         continue;
       }
       const onDone = (): void => {
-        this.#invalidate(file, bbox);
+        this.#arrived(file, bbox);
         this.#sendImages(file);
       };
       // The shapes do not wait for a download. The image is drawn again when it is there.
@@ -390,6 +414,31 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   #reach({ looks, icons }: LoadedFile): number {
     const most = looks.reduce((before, look) => Math.max(before, reachOf(look)), OUTLINE_REACH);
     return [...icons.values()].reduce((before, icon) => Math.max(before, reachOfIcon(icon)), most);
+  }
+
+  /** Something that was loaded is to be drawn. What a person does is drawn at once instead. */
+  #arrived(file: LoadedFile, area: BoundingBox | undefined): void {
+    if (this.#files.get(file.name) === file) {
+      this.#arrivalsOf(file).add(area);
+    }
+  }
+
+  #arrivalsOf(file: LoadedFile): Arrivals {
+    const arrivals =
+      this.#arrivals.get(file) ??
+      new Arrivals((box) =>
+        box === undefined
+          ? this.#host.invalidate({ layer: file.name })
+          : this.#invalidate(file, box),
+      );
+    this.#arrivals.set(file, arrivals);
+    return arrivals;
+  }
+
+  #stop(file: LoadedFile): void {
+    file.stop();
+    this.#arrivals.get(file)?.stop();
+    this.#arrivals.delete(file);
   }
 
   #invalidate(file: LoadedFile, box: BoundingBox): void {

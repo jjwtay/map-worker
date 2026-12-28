@@ -4,6 +4,9 @@ import type { Archive } from "./archives.js";
 /** How many links there can be from the file to one that is loaded with it. */
 const MOST_LEVELS = 5;
 
+/** The same for links with a region. Files that are split have one for each few levels of zoom. */
+const MOST_REGION_LEVELS = 30;
+
 /** Why a link is not followed, which stays the same. */
 export class NotFollowed extends Error {}
 
@@ -44,7 +47,8 @@ export class Origin {
   }
 
   /** The address of a linked KML file. Throws, with a message for people, when it is not followed. */
-  follow(href: string): string {
+  follow(href: string, hasRegion = false): string {
+    const most = hasRegion ? MOST_REGION_LEVELS : MOST_LEVELS;
     const address = withoutHash(this.resolve(href));
     if (!URL.canParse(address)) {
       throw new NotFollowed(
@@ -57,8 +61,8 @@ export class Origin {
     if (this.#above.has(address)) {
       throw new NotFollowed("The link leads back to a file that it is in");
     }
-    if (this.level >= MOST_LEVELS) {
-      throw new NotFollowed(`The link is more than ${MOST_LEVELS} levels away from the file`);
+    if (this.level >= most) {
+      throw new NotFollowed(`The link is more than ${most} levels away from the file`);
     }
     return address;
   }

@@ -1,5 +1,6 @@
 /** The documents, folders and placemarks of a file, and which of them are shown. */
 import type { KmlNode } from "../types.js";
+import type { Region } from "./region.js";
 import { type Match, showAsBefore } from "./tree-match.js";
 
 export interface TreeNode {
@@ -23,6 +24,12 @@ export interface TreeNode {
   link: { isShown: boolean } | undefined;
   /** Whether it was shown when that was last chosen. It only says something when nothing is in it. */
   wasShown: boolean;
+  /** Whether it is a network link, loaded or not. */
+  readonly isLink: boolean;
+  /** Its own region. What is in it has the same, unless it has another one. */
+  region: Region | undefined;
+  /** For a file or a network link: the region of the document that is in it. */
+  documentRegion: Region | undefined;
 }
 
 type NewNode = Pick<TreeNode, "name" | "kind"> & {
@@ -31,6 +38,7 @@ type NewNode = Pick<TreeNode, "name" | "kind"> & {
   /** For a shape or a network link: whether it is shown. */
   readonly shown?: boolean;
   readonly isLink?: boolean;
+  readonly region?: Region | undefined;
 };
 
 const DRAWN: ReadonlySet<TreeNode["kind"]> = new Set(["area", "line", "point", "overlay"]);
@@ -38,7 +46,7 @@ const DRAWN: ReadonlySet<TreeNode["kind"]> = new Set(["area", "line", "point", "
 function make(
   id: number,
   parent: TreeNode | undefined,
-  { name, kind, container = false, open = false, shown = true, isLink = false }: NewNode,
+  { name, kind, container = false, open = false, shown = true, isLink = false, region }: NewNode,
 ): TreeNode {
   const shapes = DRAWN.has(kind) ? 1 : 0;
   return {
@@ -54,6 +62,9 @@ function make(
     linksShown: isLink && shown ? 1 : 0,
     link: isLink ? { isShown: shown } : undefined,
     wasShown: shown,
+    isLink,
+    region,
+    documentRegion: undefined,
   };
 }
 
@@ -65,6 +76,14 @@ export function isOn({ shapes, shown, links, linksShown, link, wasShown }: TreeN
 function shownOf({ shapes, shown, links, linksShown }: TreeNode): KmlNode["shown"] {
   const [all, now] = [shapes + links, shown + linksShown];
   return all === 0 ? "none" : now === 0 ? "off" : now === all ? "all" : "some";
+}
+
+/** A node, and all that is in it. */
+export function* allIn(node: TreeNode): Generator<TreeNode, void, undefined> {
+  yield node;
+  for (const child of node.children ?? []) {
+    yield* allIn(child);
+  }
 }
 
 /** The tree of one file. Its counts are kept up to date, so nobody has to go through all of it. */
@@ -98,7 +117,7 @@ export class KmlTree {
     this.#nodes.push(node);
     parent.children?.push(node);
     if (node.shapes > 0 || node.links > 0) {
-      this.#count(parent, node);
+      KmlTree.#count(parent, node);
     }
     return node;
   }
@@ -117,7 +136,8 @@ export class KmlTree {
       const siblings = parent?.children;
       siblings?.splice(siblings.indexOf(now), 1, link);
       link.parent = parent;
-      this.#count(parent, link, now);
+      link.region = now.region;
+      KmlTree.#count(parent, link, now);
     }
     this.forget(old);
     for (const [now, { id }] of before) {
@@ -128,7 +148,8 @@ export class KmlTree {
       }
     }
     KmlTree.linkLoaded(node);
-    this.#count(node, draft, { ...node });
+    node.documentRegion = draft.documentRegion;
+    KmlTree.#count(node, draft, { ...node });
     if (node.children !== undefined) {
       node.children.length = 0;
       for (const child of draft.children ?? []) {
@@ -146,7 +167,7 @@ export class KmlTree {
   }
 
   /** Counts `now` instead of `before` in a node, and in those that it is in. */
-  #count(parent: TreeNode | undefined, now: TreeNode, before?: TreeNode): void {
+  static #count(parent: TreeNode | undefined, now: TreeNode, before?: TreeNode): void {
     for (let at = parent; at !== undefined; at = at.parent) {
       at.shapes += now.shapes - (before?.shapes ?? 0);
       at.shown += now.shown - (before?.shown ?? 0);
@@ -166,6 +187,19 @@ export class KmlTree {
       at.links -= 1;
       at.linksShown -= link.isShown ? 1 : 0;
     }
+  }
+
+  /** Takes away all that is in a network link, which is then as before it was loaded. */
+  static unload(node: TreeNode): void {
+    const before = { ...node };
+    const isShown = isOn(node);
+    if (node.children !== undefined) {
+      node.children.length = 0;
+    }
+    [node.shapes, node.shown, node.links, node.linksShown] = [0, 0, 1, isShown ? 1 : 0];
+    node.link = { isShown };
+    node.documentRegion = undefined;
+    KmlTree.#count(node.parent, node, before);
   }
 
   /** Shows or hides all that is in a node. Gives the shapes and network links that have changed. */
@@ -193,18 +227,5 @@ export class KmlTree {
       at.linksShown += node.linksShown - before.linksShown;
     }
     return changed;
-  }
-
-  /** The shapes in a node, or the node itself. */
-  *shapesIn(node: TreeNode): Generator<TreeNode, void, undefined> {
-    if (node.children === undefined) {
-      if (node.shapes > 0) {
-        yield node;
-      }
-      return;
-    }
-    for (const child of node.children) {
-      yield* this.shapesIn(child);
-    }
   }
 }

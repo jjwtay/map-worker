@@ -93,6 +93,12 @@ const BLUE = [0, 0, 255, 255];
 const WHITE = [255, 255, 255, 255];
 const NOTHING = [0, 0, 0, 0];
 
+/** A link that is active once its region has some size on the map. */
+const linkFrom = (name: string, least: number): string =>
+  `<NetworkLink><name>${name}</name><Region><LatLonAltBox><north>1</north><south>-1</south>
+      <east>1</east><west>-1</west></LatLonAltBox><Lod><minLodPixels>${least}</minLodPixels></Lod>
+      </Region><Link><href>${name}.kml</href></Link></NetworkLink>`;
+
 describe("the KML plugin", () => {
   it("draws a file, hides what is not shown, and finds what is clicked", async () => {
     const { kml: plugin, maps, features, nodes, load, pixel, layers } = await start();
@@ -269,6 +275,45 @@ describe("the KML plugin", () => {
       type: "loaded",
       bbox: [-1, -1, 1, 1],
     });
+  });
+
+  it("loads and draws the files of links whose regions are large enough on the map", async () => {
+    const { kml: plugin, maps, nodes, load, picture } = await start();
+    const loaded = await load(
+      new Uint8Array(
+        zipSync({
+          "doc.kml": strToU8(kmlOf(linkFrom("far", 10))),
+          "far.kml": strToU8(kmlOf(square("one") + linkFrom("near", 40))),
+          "near.kml": strToU8(kmlOf(square("two")).replace("ff0000ff", "ffff0000")),
+        }),
+      ),
+    );
+    // The map can go there before anything is loaded.
+    expect(loaded).toMatchObject({ bbox: [-1, -1, 1, 1] });
+    const wide = near.map((side) => side * 10) as unknown as BoundingBox;
+    expect((await picture(wide))(10, 10)).toEqual(NOTHING);
+    expect((await nodes())[0]).toMatchObject({ link: { type: "waiting" }, shown: "all" });
+
+    let changes = 0;
+    maps.on("outdated", () => {
+      changes += 1;
+    });
+    // An image asks for the file, and the map hears when there is another one.
+    await picture(near);
+    await vi.waitFor(() => expect(changes).toBeGreaterThan(0));
+    await vi.waitFor(async () => expect((await picture(near))(10, 10)).toEqual(RED));
+    const [far] = await nodes();
+    const { nodes: inside } = await plugin.request({
+      type: "nodes",
+      file: "test",
+      node: far?.node ?? -1,
+      limit: 9,
+    });
+    expect(inside).toMatchObject([{ name: "one" }, { name: "near", link: { type: "waiting" } }]);
+
+    await vi.waitFor(async () => expect((await picture(near, 40))(20, 20)).toEqual(BLUE));
+    expect((await picture(near))(10, 10)).toEqual(RED);
+    expect((await picture(wide))(10, 10)).toEqual(NOTHING);
   });
 
   it("does not follow links when they are turned off", async () => {

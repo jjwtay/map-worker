@@ -4,12 +4,14 @@ import type { Look } from "@map-worker/features/drawing";
 import { MemoryStore, type Shape } from "@map-worker/features/store";
 
 import type { KmlFile, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
+import { Activity, regionFor } from "./activity.js";
 import { Fields, FIRST_FIELDS } from "./fields.js";
 import { type Geometry, shapesOf, union } from "./geometry.js";
 import type { Icon } from "./icon.js";
 import { Images } from "./images.js";
 import { KmlReader, type KmlSink } from "./kml-reader.js";
 import { Looks } from "./looks.js";
+import { boxOfRegion, type Region, regionOf, type View } from "./region.js";
 import { isSame, type Link, Links, type NewLink } from "./links.js";
 import { Origin } from "./origin.js";
 import {
@@ -24,7 +26,7 @@ import { FileImages } from "./file-images.js";
 import { type Control, linkOf, refreshOf } from "./refresh-times.js";
 import { titleOf } from "./title.js";
 import { match } from "./tree-match.js";
-import { KmlTree, type TreeNode } from "./tree.js";
+import { allIn, isOn, KmlTree, type TreeNode } from "./tree.js";
 import { Web } from "./web.js";
 
 /** One node can have an area, lines and points, each with a look of its own. */
@@ -62,14 +64,6 @@ interface Draft {
 
 type InsertedFeature = Extract<FeatureEdit, { readonly type: "insert" }>;
 
-/** A node, and all that is in it. */
-function* allIn(node: TreeNode): Generator<TreeNode, void, undefined> {
-  yield node;
-  for (const child of node.children ?? []) {
-    yield* allIn(child);
-  }
-}
-
 const hrefOf = (link: NetworkLink): string => linkOf(link)?.href?.trim() ?? "";
 
 /** The most bytes of a linked KML file in an archive, unpacked from it: 1.5 GB. */
@@ -90,7 +84,11 @@ export class LoadedFile {
   readonly #links: Links;
   readonly #followsLinks: boolean;
   #onPiece = (): void => {};
-  #onLinks: (hasEnded: boolean) => void = () => {};
+  #onLinks: (hasEnded: boolean, area?: BoundingBox) => void = () => {};
+  /** Is called when a new image of an area is needed to know whether links in it are to be loaded. */
+  onLook: (area: BoundingBox) => void = () => {};
+  /** Whether anything in it has a region. Most files have none, and need not look for them. */
+  #hasRegions = false;
   /** The features of the piece that is being read. */
   #added: InsertedFeature[] = [];
   /** The box of each feature that is in the store, by the number in its id. */
@@ -131,10 +129,21 @@ export class LoadedFile {
     const base = typeof data === "string" ? data : undefined;
     this.#fileImages = new FileImages(web, images, base, this.#loading.signal, this.#archives);
     this.#followsLinks = followsLinks;
-    this.#links = new Links(
-      async (link, stopping) => this.#follow(link, stopping),
-      (hasEnded) => this.#onLinks(hasEnded),
-    );
+    this.#links = new Links({
+      load: async (link, stopping) => this.#follow(link, stopping),
+      changed: (ended, isRefresh = false) => {
+        // What was there before a refresh can have been anywhere.
+        const area = ended && !isRefresh ? this.boxOf(allIn(ended.node)) : undefined;
+        this.#onLinks(ended !== undefined && (isRefresh || area !== undefined), area);
+      },
+      look: (links) => {
+        const area = this.#regionsOf(links.map(({ node }) => node));
+        if (area !== undefined) {
+          this.onLook(area);
+        }
+      },
+      drop: async (links) => this.#drop(links),
+    });
     this.store = new MemoryStore([{ name: this.name, fields: FIRST_FIELDS, features: [] }]);
   }
 
@@ -181,6 +190,13 @@ export class LoadedFile {
     return changed;
   }
 
+  /** Loads the links whose regions are active in an image. */
+  loadIn(view: View): void {
+    if (this.#hasRegions && this.#status.type === "loaded") {
+      this.#links.startIn(view, new Activity(view));
+    }
+  }
+
   /** Tries the links that failed again. Says whether there were any. */
   retryLinks(): boolean {
     return this.#links.retry();
@@ -190,9 +206,13 @@ export class LoadedFile {
    * Reads the file. A failure is in its `status`. It does not wait for the files that it links to.
    *
    * @param onPiece - Is called after each piece, also of files that are linked.
-   * @param onLinks - Is called when the state of a link is another one, and whether one has ended.
+   * @param onLinks - Is called when the state of a link is another one, whether there can be
+   * other things to draw, and where, when that is not everywhere.
    */
-  async load(onPiece: () => void, onLinks: (hasEnded: boolean) => void = () => {}): Promise<void> {
+  async load(
+    onPiece: () => void,
+    onLinks: (hasEnded: boolean, area?: BoundingBox) => void = () => {},
+  ): Promise<void> {
     this.#onPiece = onPiece;
     this.#onLinks = onLinks;
     const { source } = this;
@@ -233,7 +253,7 @@ export class LoadedFile {
   /** Reads what a link leads to into its node. */
   async #follow({ node, from, state }: Link, signal: AbortSignal): Promise<Control> {
     const { href, origin } = from;
-    const address = origin.follow(href);
+    const address = origin.follow(href, regionFor(node) !== undefined);
     let [data, next]: [Blob | string, Origin] = [address, origin.next(address)];
     if (Archives.has(address)) {
       const entry = this.#archives.find(address);
@@ -341,7 +361,6 @@ export class LoadedFile {
       this.#overlays.set(final, { ...overlay, node: final });
     }
     this.#sortOverlays();
-    this.#findBox();
     this.#setPart(node, draft);
     const kept = new Map(found.kept.map(({ now, before }) => [now, before]));
     for (const [now, link] of draft.links) {
@@ -352,12 +371,43 @@ export class LoadedFile {
         this.#links.renew(before, link);
       }
     }
+    this.#findBox();
     // An overlay often has the same address each time, as an image of the weather does.
     for (const { href } of draft.overlays) {
       if (href !== undefined && links.has(href)) {
         this.#fileImages.refresh(href, () => this.#onLinks(true));
       }
     }
+    this.#keepImages();
+  }
+
+  /** Takes away what was loaded for links, which wait again after it. */
+  async #drop(links: readonly Link[]): Promise<void> {
+    const dropping = this.#replacing.then(async () => {
+      // Some can be gone, with what they were in.
+      const nodes = links.map(({ node }) => node).filter((node) => this.#links.get(node));
+      const old = new Set(nodes.flatMap((node) => [...allIn(node)].slice(1)));
+      for (const node of old) {
+        this.#links.remove(node);
+      }
+      const gone = [...old].flatMap(({ id }) => this.#featuresOf(id));
+      await this.store.edit(
+        gone.map((id) => ({ type: "delete", layer: this.name, id: `${id}` }) as const),
+      );
+      this.#forget([...old]);
+      for (const node of nodes) {
+        this.#forgetPart(node);
+        KmlTree.unload(node);
+      }
+      this.#findBox();
+      this.#keepImages();
+    });
+    this.#replacing = dropping.catch(() => {});
+    await dropping;
+  }
+
+  /** Forgets the images that nothing needs any more. */
+  #keepImages(): void {
     const needed = [...this.#overlays.values(), ...this.icons.values()];
     this.#fileImages.keep(new Set(needed.flatMap(({ href }) => href ?? [])));
   }
@@ -385,13 +435,17 @@ export class LoadedFile {
       }
       this.#firstOf.delete(node.id);
       this.#overlays.delete(node.id);
-      const { archive } = this.#parts.get(node) ?? {};
-      if (archive !== undefined) {
-        this.#archives.delete(archive);
-      }
-      this.#parts.delete(node);
+      this.#forgetPart(node);
     }
     this.tree.forget(nodes);
+  }
+
+  #forgetPart(node: TreeNode): void {
+    const { archive } = this.#parts.get(node) ?? {};
+    if (archive !== undefined) {
+      this.#archives.delete(archive);
+    }
+    this.#parts.delete(node);
   }
 
   /** Finds the box around all that there is, which can be smaller than before. */
@@ -405,6 +459,27 @@ export class LoadedFile {
         this.#hiddenBox = union(this.#hiddenBox, bbox);
       }
     }
+    for (const { node } of this.#links.all()) {
+      this.#placeLink(node);
+    }
+  }
+
+  /** A map has to go to the region of a link before that is loaded, so it is a part of the box. */
+  #placeLink(node: TreeNode): void {
+    const box = this.#regionsOf([node]);
+    if (isOn(node)) {
+      this.#box = union(this.#box, box);
+    } else {
+      this.#hiddenBox = union(this.#hiddenBox, box);
+    }
+  }
+
+  /** The box around the regions of some links. */
+  #regionsOf(links: readonly TreeNode[]): BoundingBox | undefined {
+    return links.reduce<BoundingBox | undefined>((box, node) => {
+      const region = regionFor(node);
+      return region === undefined ? box : union(box, boxOfRegion(region));
+    }, undefined);
   }
 
   #sortOverlays(): void {
@@ -441,9 +516,16 @@ export class LoadedFile {
       piece: (outermost) => {
         this.#reading = part;
         this.#fields.addSchemas(outermost);
+        if (outermost.kind === "Document") {
+          root.documentRegion ??= this.#regionOf(outermost);
+        }
       },
-      container: (parent, { name = "", open = false }) =>
-        tree.add(parent, { name: name.trim() || "Folder", kind: "folder", container: true, open }),
+      container: (parent, feature) => {
+        const { name = "", open = false } = feature;
+        const region = this.#regionOf(feature);
+        const folder = { kind: "folder", container: true, open, region } as const;
+        return tree.add(parent, { name: name.trim() || "Folder", ...folder });
+      },
       placemark: (parent, feature, content, visible) =>
         this.#placemark(
           parent,
@@ -475,6 +557,7 @@ export class LoadedFile {
           const link = { href: hrefOf(feature), origin, refresh: refreshOf(feature) };
           if (draft === undefined) {
             this.#links.add(node, link);
+            this.#placeLink(node);
           } else {
             draft.links.set(node, link);
           }
@@ -520,28 +603,46 @@ export class LoadedFile {
     return { origin, control };
   }
 
-  /** What is to be drawn in a box, the lowest first, each with the number of its look. */
-  async shapes(box: BoundingBox, signal: AbortSignal): Promise<readonly Shape[]> {
+  /** Says what is active in an image. Without one, or without regions, all is. */
+  #activeIn(view: View | undefined): (node: TreeNode) => boolean {
+    if (view === undefined || !this.#hasRegions) {
+      return () => true;
+    }
+    const activity = new Activity(view);
+    return (node) => activity.isActive(node);
+  }
+
+  /**
+   * What is to be drawn in a box, the lowest first, each with the number of its look.
+   *
+   * @param view - The image, for what is only drawn at some scales.
+   */
+  async shapes(box: BoundingBox, signal: AbortSignal, view?: View): Promise<readonly Shape[]> {
     const [found = []] = await this.store.shapes(this.name, [box], signal);
+    const isActive = this.#activeIn(view);
     return found.flatMap(({ id, wkb }) => {
       const feature = Number(id);
-      const { node = -1 } = this.#drawn[feature] ?? {};
+      const node = this.tree.get(this.#drawn[feature]?.node ?? -1);
       const rule = this.#normal[feature];
-      return rule === undefined || this.tree.get(node)?.shown !== 1 ? [] : [{ id, wkb, rule }];
+      return rule === undefined || node?.shown !== 1 || !isActive(node) ? [] : [{ id, wkb, rule }];
     });
   }
 
   /** The overlays that are to be drawn in a box, the lowest first. */
-  overlays(box: BoundingBox): readonly Overlay[] {
+  overlays(box: BoundingBox, view?: View): readonly Overlay[] {
     const [west, south, east, north] = box;
-    return [...this.#overlays.values()].filter(
-      ({ node, bbox }) =>
-        this.tree.get(node)?.shown === 1 &&
+    const isActive = this.#activeIn(view);
+    return [...this.#overlays.values()].filter(({ node: id, bbox }) => {
+      const node = this.tree.get(id);
+      return (
+        node?.shown === 1 &&
         bbox[0] < east &&
         bbox[2] > west &&
         bbox[1] < north &&
-        bbox[3] > south,
-    );
+        bbox[3] > south &&
+        isActive(node)
+      );
+    });
   }
 
   /** What gets the images of the overlays and icons. */
@@ -575,11 +676,15 @@ export class LoadedFile {
     return href === undefined ? undefined : this.#fileImages.missing(href);
   }
 
-  /** The box around the shapes in a node. */
+  /** The box around some nodes: their shapes, and the regions of links that are not loaded. */
   boxOf(nodes: Iterable<TreeNode>): BoundingBox | undefined {
     let box: BoundingBox | undefined;
-    for (const { id } of nodes) {
+    for (const node of nodes) {
+      const { id } = node;
       box = union(box, this.#overlays.get(id)?.bbox);
+      if (node.link !== undefined) {
+        box = union(box, this.#regionsOf([node]));
+      }
       for (const feature of this.#featuresOf(id)) {
         box = union(box, this.#boxes[feature]);
       }
@@ -593,7 +698,7 @@ export class LoadedFile {
     const [normal = -1, highlight = -1] = [this.#normal[first], this.#highlight[first]];
     const look =
       normal === highlight || this.icons.has(highlight) ? undefined : this.looks[highlight];
-    const bbox = this.boxOf(this.tree.shapesIn(node));
+    const bbox = this.boxOf(allIn(node));
     return {
       ids: features.map(String),
       ...(bbox !== undefined && { bbox }),
@@ -637,6 +742,12 @@ export class LoadedFile {
     return found;
   }
 
+  #regionOf(feature: KmlFeature): Region | undefined {
+    const region = regionOf(feature);
+    this.#hasRegions ||= region !== undefined;
+    return region;
+  }
+
   #overlay(
     parent: TreeNode,
     feature: GroundOverlay,
@@ -650,7 +761,8 @@ export class LoadedFile {
       this.tree.add(parent, { name, kind: "other" });
       return undefined;
     }
-    this.tree.add(parent, { name, kind: "overlay", shown: visible });
+    const region = this.#regionOf(feature);
+    this.tree.add(parent, { name, kind: "overlay", shown: visible, region });
     return { ...found, href: found.href && resolve(found.href) };
   }
 
@@ -665,16 +777,15 @@ export class LoadedFile {
 
   /** Adds the node of a link, and gives it when the link is one that can be followed. */
   #link(parent: TreeNode, feature: NetworkLink, visible: boolean): TreeNode | undefined {
-    const { name = "", open = false, Region } = feature;
+    const { name = "", open = false } = feature;
     const title = name.trim() || "NetworkLink";
     if (!this.#followsLinks || hrefOf(feature) === "") {
       this.tree.add(parent, { name: title, kind: "other" });
       return undefined;
     }
-    // Files that are split into thousands say with regions which of them are needed.
-    const shown = visible && Region === undefined;
-    const link = { kind: "folder", container: true, isLink: true } as const;
-    return this.tree.add(parent, { ...link, name: title, open, shown });
+    const region = this.#regionOf(feature);
+    const link = { kind: "folder", container: true, isLink: true, region } as const;
+    return this.tree.add(parent, { ...link, name: title, open, shown: visible });
   }
 
   #placemark(
@@ -688,7 +799,12 @@ export class LoadedFile {
     const kind = shapes[0]?.kind ?? "other";
     const data = this.#fields.read(feature, timesOf(properties));
     const title = titleOf(feature.name, data, shapesBefore + 1);
-    const node = this.tree.add(parent, { name: title, kind, shown: visible });
+    const node = this.tree.add(parent, {
+      name: title,
+      kind,
+      shown: visible,
+      region: this.#regionOf(feature),
+    });
     const { description = null } = feature;
     const values = { ...data, node: node.id, name: title, description };
     for (const [index, shape] of shapes.entries()) {

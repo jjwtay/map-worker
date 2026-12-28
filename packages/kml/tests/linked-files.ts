@@ -58,9 +58,15 @@ export const settled = async (file: LoadedFile): Promise<void> =>
     timeout: 5000,
   });
 
+interface LoadOptions {
+  readonly followsLinks?: boolean;
+  readonly onLinks?: Parameters<LoadedFile["load"]>[1];
+  readonly web?: Web;
+}
+
 export async function load(
   data: string | Uint8Array<ArrayBuffer>,
-  { followsLinks = true, onLinks = () => {}, web = new Web() } = {},
+  { followsLinks = true, onLinks, web = new Web() }: LoadOptions = {},
 ): Promise<LoadedFile> {
   const isAddress = typeof data === "string" && data.startsWith("https:");
   const source = { name: "file", data: isAddress ? data : new Blob([data]) };

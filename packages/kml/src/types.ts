@@ -41,8 +41,8 @@ export type KmlStatus =
       /** How many placemarks link to a style that is not there. */
       readonly missingStyles: number;
       /**
-       * The box around all of it, in degrees. What is hidden only counts when there is nothing else,
-       * and a file without anything to draw has none.
+       * The box around all of it, in degrees, with the regions of its network links. What is hidden
+       * only counts when there is nothing else, and a file without anything to draw has none.
        */
       readonly bbox?: BoundingBox;
     }
@@ -79,7 +79,8 @@ export interface KmlNode {
   readonly open: boolean;
   /**
    * For a network link: how far the file is that it leads to. One that is hidden waits until it is
-   * shown, and so does one with a region. One that failed is tried again when it is shown again.
+   * shown, and one with a region until that is on the map and large enough there. It can wait again
+   * later, when there are too many others. One that failed is tried again when it is shown again.
    */
   readonly link?:
     | { readonly type: "waiting" | "loading" }
@@ -106,7 +107,10 @@ export interface KmlNodes {
 export interface KmlPlace {
   /** The ids of its features, for WFS. A folder has none. */
   readonly ids: readonly string[];
-  /** The box around all that is in it, in degrees, or nothing when it has no geometry. */
+  /**
+   * The box around all that is in it, in degrees, or nothing when it has no geometry. It has the
+   * regions of network links that are not loaded, too.
+   */
   readonly bbox?: BoundingBox;
   /** The highlighted style that the file has for it, when that is another one than usual. */
   readonly highlight?: FeatureStyle;
