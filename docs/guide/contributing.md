@@ -17,6 +17,7 @@ npm run format       # oxfmt
 npm run build        # tsc -> packages/*/dist
 npm run docs:dev     # this site, while editing
 npm run docs:build   # this site, into docs/.vitepress/dist
+npm run docs:demo    # the demos, into that site, after build and docs:build
 npm run check        # all of the above but test:browser
 ```
 

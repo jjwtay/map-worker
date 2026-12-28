@@ -1,6 +1,6 @@
 # KML in a web worker
 
-A map that shows KML and KMZ files. The worker reads the files, keeps them and draws them. The page only gets images, and the rows of the tree that can be seen. It is not published.
+A map that shows KML and KMZ files. The worker reads the files, keeps them and draws them. The page only gets images, and the rows of the tree that can be seen. It is not published to npm, but [the documentation has it](https://jjwtay.github.io/map-worker/demo/kml/).
 
 ```sh
 npm run demo:kml        # in the root of the repository, on the sources of the packages

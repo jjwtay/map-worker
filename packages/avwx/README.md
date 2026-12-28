@@ -8,7 +8,7 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 npm install @map-worker/core @map-worker/avwx @map-worker/wms
 ```
 
-[The demo](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map) is a map with all of its layers: `npm run demo:avwx` in the repository.
+[The demo](https://jjwtay.github.io/map-worker/demo/avwx/) is a map with all of its layers. Its [source](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map) is in the repository, where `npm run demo:avwx` starts it.
 
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
