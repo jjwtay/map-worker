@@ -118,7 +118,7 @@ export class MapServer {
     if (!this.#store.isOpen || this.#store.has(key)) {
       return;
     }
-    const parts = findLayers(this.#registry, request, offered);
+    const parts = findLayers(this.#registry, request, offered, true);
     const drawing = this.#current.get(key)?.drawing ?? this.#start(key, parts, request, true);
     drawing.join();
     const limit = new Limit(signal, undefined);

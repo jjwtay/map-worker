@@ -119,11 +119,13 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** Draws a file: its overlays, then its shapes, and the icons on top. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const end = this.#arrivalsOf(this.#fileOf(request.layer)).drawing();
+    const arrivals = this.#arrivalsOf(this.#fileOf(request.layer));
+    // The map does not wait for an image that is drawn ahead.
+    const end = request.isAhead === true ? undefined : arrivals.drawing();
     try {
       return await this.#draw(request, signal);
     } finally {
-      end();
+      end?.();
     }
   }
 
@@ -134,7 +136,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     const file = this.#fileOf(request.layer);
     const view = viewOf(request);
     // The image does not wait for them. It is drawn again when they are there.
-    file.loadIn(view);
+    file.loadIn(view, request.isAhead);
     const shapes = await this.#shapes(file, request, { bbox: request.bbox, view }, signal);
     const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH), view);
     const stamps = await this.#stamps(file, shapes, request.pixelRatio);

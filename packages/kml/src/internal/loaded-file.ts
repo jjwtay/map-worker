@@ -190,10 +190,14 @@ export class LoadedFile {
     return changed;
   }
 
-  /** Loads the links whose regions are active in an image. */
-  loadIn(view: View): void {
+  /**
+   * Loads the links whose regions are active in an image.
+   *
+   * @param isAhead - Whether nobody waits for the image, so that other links go first.
+   */
+  loadIn(view: View, isAhead = false): void {
     if (this.#hasRegions && this.#status.type === "loaded") {
-      this.#links.startIn(view, new Activity(view));
+      this.#links.startIn(view, new Activity(view), isAhead);
     }
   }
 

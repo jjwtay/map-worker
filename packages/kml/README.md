@@ -115,6 +115,7 @@ A link with the `refreshMode` `onInterval` or `onExpire` is loaded again and aga
 A `Region` says that something is only there while its area is on the map, and large enough. Files that are split into thousands have links with regions, so that only what is needed is loaded. The page has nothing to do for it: the worker knows which images it draws.
 
 - **A link is loaded when an image shows some of its area,** and that has from `minLodPixels` up to, but not, `maxLodPixels` on the map. This is the root of the area in pixels of the page, as in Google Earth. The image does not wait for the file, and is outdated once that is there.
+- **With `drawAhead` of XYZ or WMTS,** the files for the tiles around the screen are loaded as well, after those that the screen needs. The map is then complete almost at once when it is moved, but more files are loaded, and it can take somewhat longer until the first view is complete.
 - **Folders, placemarks and overlays can have regions, too.** They are drawn at the scales where their region has the right size. Whether it is in the image makes no difference, so that a shape which reaches out of its region is not cut.
 - **What is in something with a region has the same one,** unless it has its own. What comes from a link is only drawn while the region of the link has the right size.
 - **The `bbox` of the status has the regions of the links in it,** and so has the request `place`, also before anything is loaded. So the map can go there.

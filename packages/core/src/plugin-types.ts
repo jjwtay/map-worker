@@ -25,10 +25,18 @@ export interface RenderRequest extends Pick<
   readonly style?: string;
   /** How much larger than usual to draw icons and lines. */
   readonly pixelRatio: number;
+  /**
+   * Whether it is drawn ahead, so that nobody waits for it yet. What it needs can be loaded after
+   * what other images need. Somebody can still ask for the image while it is being drawn.
+   */
+  readonly isAhead?: boolean;
 }
 
 /** What a plugin is asked about a pixel of a map: one layer of it. */
-export interface InfoRequest<Format extends string = string> extends RenderRequest {
+export interface InfoRequest<Format extends string = string> extends Omit<
+  RenderRequest,
+  "isAhead"
+> {
   /** The format to answer in: one of the `infoFormats` of the plugin. */
   readonly infoFormat: Format;
   /** The column of the pixel, from 0 at the left. */

@@ -4,6 +4,8 @@ import type { PluginContract } from "@map-worker/core/plugin";
 export interface SlowEvent {
   readonly type: "begin" | "end" | "stopped";
   readonly square: number;
+  /** What the plugin was told when it began. */
+  readonly isAhead?: boolean;
 }
 
 export interface SlowContract extends PluginContract {

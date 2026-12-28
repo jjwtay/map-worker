@@ -162,6 +162,62 @@ describe("a link with a region", () => {
   });
 });
 
+/** Ten links beside each other, whose files are only answered when `answer` is called. */
+const startTen = async () => {
+  const asked: string[] = [];
+  const answers: (() => void)[] = [];
+  vi.stubGlobal("fetch", async (url: string | URL) => {
+    asked.push(`${url}`.replace(/.*\/(\d+)\.kml/, "$1"));
+    await new Promise<void>((resolve) => answers.push(resolve));
+    return new Response(kml(at("p", 5)));
+  });
+  const links = Array.from({ length: 10 }, (_, index) =>
+    link(`${index}`, `https://a.example/${index}.kml`, region(index * 10)),
+  );
+  const file = await load(kml(links.join("")));
+  const answer = async (): Promise<void> => {
+    for (const resolve of answers.splice(0)) resolve();
+    await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0));
+  };
+  return { file, asked, answer };
+};
+/** Images are told apart by their time. */
+const later = async (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+/** An image of the links from one up to another, where each has 128 pixels or more. */
+const linksOf = (first: number, last: number): View =>
+  viewOf({
+    crs: "EPSG:4326",
+    bbox: [first * 10 + 1, 1, last * 10 - 1, 9],
+    width: (last - first) * 256,
+    height: 256,
+    pixelRatio: 1,
+  });
+
+describe("links in an image that is drawn ahead", () => {
+  it("are loaded after those that somebody waits for", async () => {
+    const { file, asked, answer } = await startTen();
+    file.loadIn(linksOf(0, 6));
+    await later();
+    file.loadIn(linksOf(6, 10), true);
+    await vi.waitFor(() => expect(asked).toEqual(["0", "1", "2", "3"]));
+    await answer();
+    await vi.waitFor(() => expect(asked.slice(4)).toEqual(["4", "5", "6", "7"]));
+  });
+
+  it("go first as soon as the map shows them", async () => {
+    const { file, asked, answer } = await startTen();
+    file.loadIn(linksOf(0, 8), true);
+    await vi.waitFor(() => expect(asked).toHaveLength(4));
+    file.loadIn(linksOf(6, 8));
+    await later();
+    // What is drawn ahead after that does not put them back.
+    file.loadIn(linksOf(0, 10), true);
+    await answer();
+    await vi.waitFor(() => expect(asked).toHaveLength(8));
+    expect(asked.slice(4, 6)).toEqual(["6", "7"]);
+  });
+});
+
 describe("what has a region", () => {
   it("is drawn while that is large enough, wherever the image is", async () => {
     const own = at("own", 5).replace("<Point>", `${region(0, 256, 512)}<Point>`);
