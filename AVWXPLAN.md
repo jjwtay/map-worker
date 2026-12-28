@@ -79,7 +79,7 @@ export default (url, { signal }) =>
 
 - **`proxy`** is an address with `{url}` where the link goes, as in the demo with KML.
 - **`fetcher`** is the URL of an ES module, whose default export takes a URL and a signal and gives a `Response`. A function cannot be sent to a worker, but the worker can import a module, as the core does with plugins. The application does not have to build a plugin file of its own for it.
-- **Give the fetcher a whole URL.** The core makes the URL of a plugin absolute on the page, but not what is in its options, which would be relative to the worker.
+- **A relative URL of the fetcher** would be relative to the worker, since the core only makes the URL of the plugin itself absolute. So the package has a function `avwx()` for the page that makes it absolute, as `kml()` does. Those who call `addPlugin` themselves give a whole URL.
 - **The module runs in the worker,** so it has no `document` and no `localStorage`. A bundler has to keep it as a file of its own.
 - **One of them, not both.** Both, or a module without such an export, is an error when the plugin is added. Neither is allowed too, for a page whose own server has the files: then `base` is its address, as in `@avwx-ts/request`.
 - **Nothing goes through a proxy by default,** and the package names none. The demo has one for development only.
