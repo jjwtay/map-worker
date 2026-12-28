@@ -30,7 +30,7 @@ import type {
   WmtsEvent,
   WmtsRequest,
 } from "./messages.js";
-import { infoJob, tileRequest } from "./tile-request.js";
+import { infoJob, tileRequest, tilesToDrawAhead } from "./tile-request.js";
 
 /** The layers of a plugin that were added to WMTS. */
 export interface WmtsLayers<C extends PluginContract = AnyContract> {
@@ -66,16 +66,23 @@ export class WmtsClient {
   readonly #link: ProtocolLink;
   readonly #title: string;
   readonly #timeoutMs: number | undefined;
+  readonly #drawAhead: boolean;
   readonly #grids = new Grids();
   /** How to listen to each event. */
   readonly #listen: {
     readonly [K in keyof WmtsEvents]: (listener: (event: WmtsEvents[K]) => void) => () => void;
   };
 
-  constructor(link: ProtocolLink, title: string, timeoutMs: number | undefined) {
+  constructor(
+    link: ProtocolLink,
+    title: string,
+    timeoutMs: number | undefined,
+    drawAhead: boolean,
+  ) {
     this.#link = link;
     this.#title = title;
     this.#timeoutMs = timeoutMs;
+    this.#drawAhead = drawAhead;
     const onMessage = (listener: (event: WmtsEvent) => void) =>
       // The server only sends these.
       link.on("message", (event) => listener(event as WmtsEvent));
@@ -129,7 +136,11 @@ export class WmtsClient {
   async getTile(options: GetTileOptions): Promise<ImageBitmap | Blob> {
     const grid = this.#grids.find(options.grid);
     const map = tileRequest(grid, options);
-    const answer = await this.#ask({ type: "getTile", grid: grid.id, map }, options);
+    const around = this.#drawAhead ? tilesToDrawAhead(grid, options) : undefined;
+    const answer = await this.#ask(
+      { type: "getTile", grid: grid.id, map, ...(around !== undefined && { around }) },
+      options,
+    );
     // The server always answers this request so.
     return accepted(answer as TileAnswer).image;
   }

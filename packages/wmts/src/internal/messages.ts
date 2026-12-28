@@ -1,5 +1,6 @@
 /** What the two halves of WMTS say to each other. It is not public, and changes together. */
 import type {
+  BoundingBox,
   DrawAnswer,
   DrawOptions,
   ErrorData,
@@ -16,9 +17,21 @@ export interface LayerDetails extends Pick<AddLayersOptions, "capabilities"> {
   readonly grids: readonly TileGrid[];
 }
 
+/** The tiles around one, which are drawn ahead. */
+export interface Around {
+  /** The `id` of their level. */
+  readonly level: string;
+  readonly boxes: readonly BoundingBox[];
+}
+
 export type WmtsRequest =
   | { readonly type: "getOffered" }
-  | { readonly type: "getTile"; readonly grid: string; readonly map: DrawOptions }
+  | {
+      readonly type: "getTile";
+      readonly grid: string;
+      readonly map: DrawOptions;
+      readonly around?: Around;
+    }
   | { readonly type: "getFeatureInfo"; readonly grid: string; readonly job: InfoJob };
 
 /** What the page makes the capabilities of. */

@@ -17,6 +17,14 @@ export interface WmtsOptions {
    */
   readonly timeoutMs?: number;
   /**
+   * Whether to draw the tiles around those that are asked for into the cache, while there is
+   * nothing else to do. They are there at once when the map is moved. It takes processor time and
+   * battery for tiles that may never be seen.
+   *
+   * @defaultValue `false`
+   */
+  readonly drawAhead?: boolean;
+  /**
    * The URL of `@map-worker/wmts/server`, for a setup in which that file is not found by itself.
    *
    * @defaultValue The file beside this one.
@@ -39,11 +47,12 @@ export interface WmtsOptions {
 export function wmts({
   title = "WMTS in a web worker",
   timeoutMs,
+  drawAhead = false,
   url,
 }: WmtsOptions = {}): Protocol<WmtsClient> {
   return {
     // Bundlers look for just this form, so keep it as it is.
     url: url ?? new URL("../server.js", import.meta.url),
-    connect: (link) => new WmtsClient(link, title, timeoutMs),
+    connect: (link) => new WmtsClient(link, title, timeoutMs, drawAhead),
   };
 }
