@@ -31,13 +31,21 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(7);
+    expect(packages).toHaveLength(8);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.
     expect(importsOf("@map-worker/core")).toEqual([]);
     // Nor do the features.
     expect(importsOf("@map-worker/features")).toEqual(["@map-worker/core"]);
+    expect(importsOf("@map-worker/kml")).toEqual([
+      "@kml-ts/geojson",
+      "@kml-ts/parser",
+      "@kml-ts/zip-adapter-fflate",
+      "@map-worker/core",
+      "@map-worker/features",
+      "@xmlez/adapter-sax",
+    ]);
     expect(importsOf("@map-worker/wfs")).toEqual(["@map-worker/core"]);
     // Nor does the one for 3D know a globe.
     expect(importsOf("@map-worker/view")).toEqual(["@map-worker/core"]);

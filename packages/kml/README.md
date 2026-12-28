@@ -1,0 +1,109 @@
+# @map-worker/kml
+
+A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows KML and KMZ files. It reads them in the web worker and draws them as they are meant to look, so the page only gets images.
+
+**It is not published yet.** [The plan](https://github.com/jjwtay/map-worker/blob/main/KMLPLAN.md) says what is missing.
+
+The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
+
+```ts
+// src/kml.ts
+export { default } from "@map-worker/kml/plugin";
+```
+
+```ts
+import { MapWorker } from "@map-worker/core";
+import { kml } from "@map-worker/kml";
+import { wms } from "@map-worker/wms";
+
+const worker = new MapWorker();
+const storms = await worker.use(
+  kml({
+    url: "/kml.js",
+    files: [{ name: "ian", title: "Hurricane Ian", data: "/ian.kmz" }],
+  }),
+);
+
+const client = await worker.addProtocol(wms());
+await client.addLayers(storms);
+```
+
+**Each file is one layer,** with the `name` that you give it. It knows no protocol, so XYZ and WMTS work as well.
+
+## What it draws
+
+- Placemarks with polygons, lines and points, and their icons with scale, hot spot, heading and color.
+- Styles of the placemark, shared ones and style maps, also in other files of a KMZ.
+- Ground overlays, also turned, with four corners, or over the antimeridian.
+- What is hidden in the file is hidden at first, and can be shown.
+
+It does not draw labels, heights, 3D models, tours, and overlays of the screen, nor does it load network links. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+
+## Files
+
+`data` is the URL of a file, or a `File` or `Blob`, which only the worker reads. More files can come and go later:
+
+```ts
+await storms.request({ type: "load", file: { name: "mine", data: input.files[0] } });
+await storms.request({ type: "remove", file: "mine" });
+```
+
+- **A URL in `load` has to be a complete one,** such as `new URL("/ian.kmz", location.href).href`. In `files` of `kml()` it can be relative to the page.
+- **`load` does not wait for the file.** The events do, and the map shows what there is while a large file is loading:
+
+```ts
+storms.on("message", (event) => {
+  if (event.type === "status" && event.status.type === "loaded") {
+    zoomTo(event.status.bbox);
+  }
+});
+```
+
+The status is `loading` with the bytes so far, `loaded` with how many problems there were, or `failed` with a message. The request `status` gives it at any time.
+
+## What is in a file
+
+A file can have thousands of folders and placemarks, so the page asks for some of them:
+
+```ts
+const { parent, nodes } = await storms.request({ type: "nodes", file: "ian", node: 0, limit: 50 });
+```
+
+The file itself is the node 0. Each node says its name, its kind, how many `children` it has, and what is shown of it.
+
+| Request | What it does                                                                              |
+| ------- | ----------------------------------------------------------------------------------------- |
+| `nodes` | Gives what is directly in a node, from `offset`                                           |
+| `show`  | Shows or hides a node and all that is in it                                               |
+| `place` | Gives the box of a node, the ids of its features, and its highlighted style if it has one |
+
+The [viewer](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) makes a tree of it: `npm run demo:kml` in the repository starts it.
+
+## What is at a pixel
+
+`getFeatureInfo` of WMS and WMTS gives the placemarks there as GeoJSON, the topmost first, for `application/geo+json`. Their property `node` is the number for the requests above. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) reads the placemarks too. They cannot be edited.
+
+A placemark with several kinds of geometry is several features, one for each kind, with the same `node`.
+
+## Files from other sites
+
+A site has to allow requests of the page (CORS), and many of those that KML files link to do not. There are two ways around it, and you can use one of them:
+
+```ts
+kml({ url: "/kml.js", proxy: "https://example.com/proxy?url={url}" });
+kml({ url: "/kml.js", fetcher: "/my-fetcher.js" });
+```
+
+- **`proxy`** is an address with `{url}` where the link goes. The proxy sees every link that is loaded through it. The request `proxy` changes it later, and tries images again that could not be loaded.
+- **`fetcher`** is a module of yours, which the worker imports. It has no `document`, and a bundler has to keep it as a file of its own:
+
+```ts
+// my-fetcher.js
+export default (url, { signal }) =>
+  fetch(`/files?from=${encodeURIComponent(url)}`, { signal, headers: { "X-App": "map" } });
+```
+
+- **Nothing goes through a proxy by default.**
+- **An image that cannot be loaded is no error of the file.** An overlay is drawn as an outline, and a point as a circle. Its node has an `image` that says why, and an event with the type `images` says when that changes.
+
+**Mind files of strangers:** a KML file can make the browser load any link that is in it, for icons and overlays. Whoever made the file can see who looks at it.
