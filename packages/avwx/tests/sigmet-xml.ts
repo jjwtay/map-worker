@@ -3,6 +3,8 @@
 export interface TestSigmet {
   readonly series?: string;
   readonly hazard?: string;
+  /** In minutes from now. Without it, it began some time ago. */
+  readonly startsIn?: number;
   /** In minutes from now. */
   readonly endsIn?: number;
   readonly top?: number;
@@ -25,6 +27,7 @@ const START = "2026-12-28T00:00:00.000Z";
 function sigmet({
   series = "1",
   hazard = "TURB",
+  startsIn,
   endsIn = 60,
   top = 39_000,
   area = SQUARE,
@@ -32,9 +35,11 @@ function sigmet({
   const points = area
     .map(([x, y]) => `<point><longitude>${x}</longitude><latitude>${y}</latitude></point>`)
     .join("");
+  const start =
+    startsIn === undefined ? START : new Date(Date.now() + startsIn * MINUTE).toISOString();
   return `<SIGMET><raw_text>SIGMET ${series}</raw_text><fir>EHAA</fir>
     <fir_name>EHAA AMSTERDAM</fir_name><series_id>${series}</series_id>
-    <valid_time_from>${START}</valid_time_from>
+    <valid_time_from>${start}</valid_time_from>
     <valid_time_to>${new Date(Date.now() + endsIn * MINUTE).toISOString()}</valid_time_to>
     <altitude base_ft_msl="25000" top_ft_msl="${top}"/><hazard type="${hazard}" qualifier="SEV"/>
     <area num_points="${area.length}">${points}</area></SIGMET>`;

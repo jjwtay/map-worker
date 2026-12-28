@@ -6,7 +6,7 @@ import type { Size } from "./thinning.js";
 
 /** A report as a layer keeps it. */
 export interface Report {
-  /** The same for the same report in the next file. */
+  /** The same for the same report in the next file. Two can have it when one ends as the other begins. */
   readonly id: string;
   readonly geometry: FeatureGeometry;
   readonly properties: Readonly<Record<string, FeatureValue>>;

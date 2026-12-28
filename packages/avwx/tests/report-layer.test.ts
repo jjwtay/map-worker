@@ -79,4 +79,20 @@ describe("ReportLayer", () => {
     expect(await layer.update(now + 1000)).toBe(true);
     expect(await series()).toEqual(["1", "2"]);
   });
+
+  it("changes the look of a SIGMET when it begins, once, and keeps it when a file has it again", async () => {
+    const { layer, now, reports, series } = await start([{ series: "1", startsIn: 10 }]);
+    const looks = async () =>
+      (await layer.drawnIn(WORLD, signal)).map(({ report }) => report.style.dashes.length);
+    expect(await looks()).toEqual([2]);
+    expect(layer.size).toBe(1);
+    const begin = layer.nextChange ?? 0;
+    expect((begin - now) / 60_000).toBeCloseTo(10, 1);
+    expect(await layer.replace(reports, now)).toBe(false);
+    expect(await layer.update(begin)).toBe(true);
+    expect(await looks()).toEqual([0]);
+    expect(await series()).toEqual(["1"]);
+    expect(await layer.replace(reports, begin)).toBe(false);
+    expect(layer.nextChange).toBeGreaterThan(begin);
+  });
 });

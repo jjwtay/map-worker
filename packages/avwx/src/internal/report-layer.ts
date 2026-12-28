@@ -17,7 +17,7 @@ const isSame = (a: Report, b: Report): boolean =>
 export class ReportLayer<R extends Report> {
   readonly name: string;
   readonly store: MemoryStore;
-  /** Also those that are shown later. */
+  /** Also those that are shown later, which can be there as they are now as well. */
   #all: ReadonlyMap<string, R> = new Map();
   #shown: ReadonlyMap<string, R> = new Map();
 
@@ -39,7 +39,7 @@ export class ReportLayer<R extends Report> {
   /** When the next report begins or is over. */
   get nextChange(): number | undefined {
     const times = [...this.#all.values()].flatMap(
-      ({ id, startsAt, endsAt }) => (this.#shown.has(id) ? endsAt : startsAt) ?? [],
+      (report) => (this.#shown.get(report.id) === report ? report.endsAt : report.startsAt) ?? [],
     );
     return times.length === 0 ? undefined : Math.min(...times);
   }
@@ -50,12 +50,17 @@ export class ReportLayer<R extends Report> {
       reports
         .filter(({ endsAt = Infinity }) => endsAt > now)
         .map((report) => {
-          const before = this.#all.get(report.id);
-          return [report.id, before && isSame(before, report) ? before : report];
+          const key = `${report.id} ${report.startsAt ?? ""}`;
+          const before = this.#all.get(key) ?? this.#shown.get(report.id);
+          return [key, before && isSame(before, report) ? before : report];
         }),
     );
     return this.#show(
-      new Map([...this.#all].filter(([, { startsAt = -Infinity }]) => startsAt <= now)),
+      new Map(
+        [...this.#all.values()]
+          .filter(({ startsAt = -Infinity }) => startsAt <= now)
+          .map((report) => [report.id, report]),
+      ),
     );
   }
 

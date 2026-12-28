@@ -54,3 +54,24 @@ describe("readSigmets", () => {
     expect(readSigmets(sigmetXml([]))).toEqual({ reports: [], problems: 0 });
   });
 });
+
+describe("a SIGMET that begins later", () => {
+  const { reports } = readSigmets(sigmetXml([{ startsIn: 30, endsIn: 90 }]));
+  const [upcoming, active] = reports;
+
+  it("has a dotted edge and the time in its text until then", () => {
+    const from = String(upcoming?.properties["validFrom"]);
+    const [hours, minutes] = [from.slice(11, 13), from.slice(14, 16)];
+    expect(upcoming?.style.dashes).toEqual([1, 6]);
+    expect(upcoming?.style.text).toBe(`SEV TURB\n250-390\nFROM ${hours}${minutes}Z`);
+    expect(upcoming?.properties["label"]).toMatch(`, from ${hours}:${minutes} UTC`);
+    expect(upcoming?.endsAt).toBe(Date.parse(from));
+  });
+
+  it("is like the others from then on, and has the same id", () => {
+    expect(reports).toHaveLength(2);
+    expect(active?.style).toMatchObject({ dashes: [], text: "SEV TURB\n250-390" });
+    expect(active?.id).toBe(upcoming?.id);
+    expect(active?.startsAt).toBe(upcoming?.endsAt);
+  });
+});

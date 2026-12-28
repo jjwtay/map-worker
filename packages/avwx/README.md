@@ -87,7 +87,7 @@ A METAR is a station plot. **Not all have room:** those of stations that send TA
 
 **An area can be there without its text.** It is only drawn when it fits in the area and covers no other text of the layer, so zoom in, or click, to see what it says. Two layers do not know of each other, so their texts can cover each other.
 
-**SIGMETs that begin later are drawn as well.** `validFrom` says when.
+**A SIGMET that begins later has a dotted edge, and the time in its text,** such as `FROM 1800Z`, which is UTC. It changes by itself when it begins, and keeps its id. For WFS, `validFrom` says when that is.
 
 ## What is at a pixel
 

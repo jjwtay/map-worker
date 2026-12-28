@@ -136,6 +136,7 @@ There are 5,226 METARs, and a station plot is 160 pixels wide. Without a choice 
 The style of an area has dashes and a text, which the `Look` of `@map-worker/features/drawing` does not have. The package draws its areas itself, with `walkWkb` and the projections from there, so `features` is not changed for it.
 
 - **The text is in the area,** at a place that is worked out once for the whole area, not for the part in a tile. It is only drawn when it is not larger than the area.
+- **A SIGMET that begins later** has a dotted edge and the time in its text, until it begins.
 - **No text covers another of its layer.** Each area has several places for its text. For each scale, the texts of the whole layer are placed once, the smallest areas first, so they are the same in every image. One without room is left out until the map is closer. Texts of two layers can still cover each other.
 - **The dashes start at the first position of the ring,** also when that is far outside of the image, so that they fit from tile to tile.
 - **An area over the antimeridian** is already split by `@avwx-ts/geojson`. The edge along 180 degrees is not part of the hazard, and is not drawn.
@@ -184,7 +185,3 @@ Each step is a change of its own, with tests first. The tests use documents of A
 7. **A demo,** the documentation and the release. The demo is **done:** `npm run demo:avwx`. On December 28, 2026, it loaded all files of AWC through its proxy.
 
 Whether it comes before or after `@map-worker/kml` and OGC API is not decided.
-
-## Open
-
-- SIGMETs that begin later are drawn like the others. Should they look different, or not be there yet?

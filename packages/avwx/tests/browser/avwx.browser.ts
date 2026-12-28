@@ -61,7 +61,7 @@ function whites({ data }: ImageData): number {
 describe("SIGMETs", () => {
   it("are drawn with a light filling, an edge and a text", async () => {
     const { settled, picture } = await start();
-    expect(await settled()).toMatchObject({ type: "loaded", reports: 3, problems: 0 });
+    expect(await settled()).toMatchObject({ type: "loaded", reports: 4, problems: 0 });
     const image = await picture([-20, -20, 20, 20]);
     // The edge is at 50 and 150.
     expect(at(image, 50, 80)).toEqual([194, 65, 12, 255]);
@@ -73,6 +73,19 @@ describe("SIGMETs", () => {
     expect(whites(image)).toBeGreaterThan(20);
     // There is no room for a text.
     expect(whites(await picture([-180, -180, 180, 180]))).toBe(0);
+  });
+
+  it("have a dotted edge while they are still to begin", async () => {
+    const { settled, picture } = await start();
+    await settled();
+    /** How often the lower edge, which goes from 50 to 150, begins and ends. */
+    const changes = async (west: number) => {
+      const image = await picture([west, -20, west + 40, 20]);
+      const line = Array.from({ length: 80 }, (_, x) => (at(image, 60 + x, 150)[3] ?? 0) > 200);
+      return line.filter((isEdge, index) => index > 0 && isEdge !== line[index - 1]).length;
+    };
+    expect(await changes(-20)).toBe(0);
+    expect(await changes(90)).toBeGreaterThan(15);
   });
 
   it("look the same in the images beside each other", async () => {
@@ -134,7 +147,7 @@ describe("SIGMETs", () => {
       async () => expect(at(await picture([35, -20, 65, 20]), 100, 60)).toEqual(NOTHING),
       { timeout: 12_000, interval: 500 },
     );
-    expect((await features.getFeature({ typeName: "sigmet" })).features).toHaveLength(2);
+    expect((await features.getFeature({ typeName: "sigmet" })).features).toHaveLength(3);
   }, 20_000);
 
   it("say why they cannot be loaded, and the map still works", async () => {
