@@ -91,7 +91,6 @@ The plugin of the demo is 326 kB, or 79 kB with gzip, with all of them in it. On
 - **`status` is one event and one request** for how far a file is, so a page that listens too late can still ask.
 - **`nodes` is enough for the tree,** so its rows stay in the viewer. It shows a folder with 20,000 placemarks by asking for the 20 or so that can be seen.
 - **`proxy` and `fetcher` are the ways to load from other sites,** and not a plugin file with a function, as this plan had it. The plugin for weather that is planned takes the same two. `fetcher` is the URL of a module that the worker imports, so an application needs no plugin file for it.
-- **It stays `private`** until its release, so the site does not have its page and API reference yet, and there is no changeset.
 
 ## WFS
 
@@ -123,9 +122,9 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo. **Done.**
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
-4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done,** but for the page on the site and the changeset, which come with the release.
+4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done.**
 5. **The fields for WFS,** before the first release. **Done.**
-6. **The release.**
+6. **The release.** The page on the site and the changeset are there. `npm run version` and `npm run release` are left.
 7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
 
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.

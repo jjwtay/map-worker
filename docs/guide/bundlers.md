@@ -18,6 +18,9 @@ build drops the export, since a worker has none. The plugin is then an empty fil
 A plugin can also come from elsewhere, such as another server. It runs with the rights of the page,
 so only load one that you trust.
 
+The `fetcher` of [`kml()`](/packages/kml#files-from-other-sites) is the URL of a module as well, so the same
+goes for it.
+
 ## When a file of a package is not found
 
 Give its URL yourself, such as that of a copy:
