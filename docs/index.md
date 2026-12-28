@@ -5,6 +5,9 @@ hero:
   name: map-worker
   text: A map server in a web worker
   tagline: Your plugins draw the map off the main thread, and what was drawn once comes from a cache.
+  image:
+    src: /logo.svg
+    alt: A map pin in a hard hat, painting a stack of map layers
   actions:
     - theme: brand
       text: Get started

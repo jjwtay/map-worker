@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 38 500 500" role="img" aria-labelledby="title">
+  <title id="title">map-worker: a map pin in a hard hat, painting a stack of map layers</title>
+  <defs>
+    <clipPath id="tile"><path d="M256 314 446 394 256 474 66 394Z" /></clipPath>
+    <clipPath id="pin"><path d="M256 408C236 352 150 316 150 226a106 106 0 0 1 212 0C362 316 276 352 256 408Z" /></clipPath>
+  </defs>
+  <g stroke="#1e2a4a" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <!-- The layers -->
+    <path d="M256 362 446 442 256 522 66 442Z" fill="#7c5cff" />
+    <path d="M256 338 446 418 256 498 66 418Z" fill="#ffb11f" />
+    <g clip-path="url(#tile)" stroke="none">
+      <path d="M66 314h380v160H66Z" fill="#7bd88f" />
+      <path d="M250 300C292 352 350 356 330 394S360 440 380 480H470V300Z" fill="#4db8ff" />
+      <path d="M110 372C170 398 176 430 236 474" fill="none" stroke="#fff6dc" stroke-width="12" />
+    </g>
+    <path d="M256 314 446 394 256 474 66 394Z" fill="none" />
+    <ellipse cx="256" cy="408" rx="34" ry="11" fill="#1e2a4a" opacity=".3" stroke="none" />
+    <!-- The arm on the hip -->
+    <path d="M160 268C108 272 112 324 178 318" fill="none" stroke-width="26" />
+    <path d="M160 268C108 272 112 324 178 318" fill="none" stroke="#ff5a4f" stroke-width="10" />
+    <!-- The brush, and the arm that holds it -->
+    <path d="M422 268 422 176" stroke-width="22" />
+    <path d="M422 268 422 176" stroke="#d98e4a" stroke-width="8" />
+    <path d="M404 176V150H440V176Z" fill="#dfe6f2" />
+    <path d="M404 150C396 122 418 112 424 88 438 108 450 124 440 150Z" fill="#4db8ff" />
+    <path d="M352 268C378 296 408 280 420 242" fill="none" stroke-width="26" />
+    <path d="M352 268C378 296 408 280 420 242" fill="none" stroke="#ff5a4f" stroke-width="10" />
+    <circle cx="422" cy="236" r="15" fill="#ff5a4f" />
+    <!-- The pin -->
+    <path d="M256 408C236 352 150 316 150 226a106 106 0 0 1 212 0C362 316 276 352 256 408Z" fill="#ff5a4f" />
+    <path d="M340 170C356 270 290 320 250 420H380V170Z" fill="#d93a3f" clip-path="url(#pin)" stroke="none" />
+    <!-- The face -->
+    <g stroke="none">
+      <ellipse cx="220" cy="238" rx="19" ry="22" fill="#fff" />
+      <ellipse cx="292" cy="238" rx="19" ry="22" fill="#fff" />
+      <circle cx="226" cy="240" r="11" fill="#1e2a4a" />
+      <circle cx="298" cy="240" r="11" fill="#1e2a4a" />
+      <circle cx="230" cy="235" r="4" fill="#fff" />
+      <circle cx="302" cy="235" r="4" fill="#fff" />
+    </g>
+    <path d="M226 274Q256 312 286 274Z" fill="#fff" stroke-width="8" />
+    <!-- The hard hat -->
+    <path d="M150 188C150 40 362 40 362 188Z" fill="#ffcb2e" />
+    <path d="M232 188V72Q232 58 256 58T280 72V188Z" fill="#ffe07a" />
+    <rect x="124" y="180" width="264" height="28" rx="14" fill="#ffcb2e" />
+  </g>
+</svg>

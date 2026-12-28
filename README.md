@@ -1,5 +1,7 @@
 # map-worker
 
+<img src="docs/public/logo.svg" alt="A map pin in a hard hat, painting a stack of map layers" width="200" />
+
 A map server that runs in a web worker. Drawing thousands of shapes does not block the page, and what was drawn once comes from a cache.
 
 **[Documentation](https://jjwtay.github.io/map-worker/)**, with a [first example](https://jjwtay.github.io/map-worker/guide/getting-started). The [plan](PLAN.md) has what comes next.
