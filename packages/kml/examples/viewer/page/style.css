@@ -138,6 +138,18 @@ summary {
   padding: 5px 8px;
   font: inherit;
 }
+.copy {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.copy code {
+  flex: 1 1 auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 #tree {
   position: relative;
   flex: 1 1 0;
