@@ -8,6 +8,9 @@
       "path": "packages/features/tsconfig.build.json"
     },
     {
+      "path": "packages/avwx/tsconfig.build.json"
+    },
+    {
       "path": "packages/wms/tsconfig.build.json"
     },
     {

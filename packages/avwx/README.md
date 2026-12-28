@@ -1,0 +1,86 @@
+# @map-worker/avwx
+
+A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows the weather for aviation. It loads the latest reports of the [Aviation Weather Center](https://aviationweather.gov/data/api/) in the web worker, keeps them up to date, and draws them with [avwx-ts](https://github.com/jjwtay/avwx-ts).
+
+**It is not published yet, and it only has SIGMETs.** [The plan](https://github.com/jjwtay/map-worker/blob/main/AVWXPLAN.md) says what comes next.
+
+**It is not official, and it does not replace a weather briefing.** Reports can be missing, late or old.
+
+The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
+
+```ts
+// src/avwx.ts
+export { default } from "@map-worker/avwx/plugin";
+```
+
+```ts
+import { MapWorker } from "@map-worker/core";
+import { avwx } from "@map-worker/avwx";
+import { wms } from "@map-worker/wms";
+
+const worker = new MapWorker();
+const weather = await worker.use(
+  avwx({ url: "/avwx.js", layers: ["sigmet"], proxy: "/proxy?url={url}" }),
+);
+
+const client = await worker.addProtocol(wms());
+await client.addLayers(weather);
+```
+
+`layers` has the names of products, or objects for another name or title: `{ product: "sigmet", name: "hazards", title: "Hazards" }`. It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+
+## Loading
+
+The Aviation Weather Center does not allow requests of a page (CORS). There are three ways around it:
+
+- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`.
+- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own:
+
+```ts
+// my-fetcher.js
+export default (url, { signal }) =>
+  fetch(`/weather?file=${encodeURIComponent(url)}`, { signal, headers: { "X-App": "map" } });
+```
+
+- **`base`** is a server of yours that has the files under the same paths, such as `/data/cache/sigmets.cache.xml.gz`.
+
+It loads the file with all current reports every 5 minutes. `refreshMinutes` changes that, to 1 at the least.
+
+## Old weather
+
+- **A SIGMET goes away when it is over,** also when nothing can be loaded.
+- **When loading fails, the reports from before stay,** and it tries again after 1 minute, then 2 and so on, but never later than usual. **Show that to your users,** since new reports are missing then:
+
+```ts
+weather.on("message", ({ layer, status }) => {
+  if (status.type === "failed") {
+    warn(`${layer}: ${status.message}. From ${status.loadedAt ?? "never"}`);
+  }
+});
+```
+
+| Request   | What it does                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `status`  | Gives the status of a layer: `loading`, `loaded` or `failed`, with how many reports there are |
+| `refresh` | Loads a layer now, or all without a `layer`, unless that was less than a minute ago           |
+
+`problems` of a status is how many reports, or parts of them, could not be read.
+
+## What is drawn
+
+A SIGMET is an area in the color of its hazard, with its hazard and heights as text, such as `SEV TURB` over `250-390`, in hundreds of feet. The text is only there when it has room, so zoom in to see it. Where areas cover each other, their texts can too.
+
+**SIGMETs that begin later are drawn as well.** `validFrom` says when.
+
+## What is at a pixel
+
+`getFeatureInfo` of WMS and WMTS gives the reports there as GeoJSON, the topmost first, for `application/geo+json`. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) finds them too:
+
+```ts
+await features.getFeature({
+  typeName: "sigmet",
+  filter: { op: "=", field: "hazard", value: "TURB" },
+});
+```
+
+The properties are those of `SigmetProperties` of [`@avwx-ts/geojson`](https://jjwtay.github.io/avwx-ts/packages/geojson), such as `topFtMsl` and `rawText`, and a `label` in English.

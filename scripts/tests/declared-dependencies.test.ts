@@ -31,7 +31,7 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(7);
+    expect(packages).toHaveLength(8);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.

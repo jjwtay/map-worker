@@ -1,6 +1,6 @@
 # Plan: aviation weather
 
-A draft from a discussion on December 28, 2026. Nothing of it is built yet. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
+A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
 
 ## Goal
 
@@ -94,11 +94,7 @@ export default (url, { signal }) =>
 - **When loading fails, the old reports stay,** and it tries again, waiting longer each time. Old weather must not look like new weather, so an event says so.
 - **It never makes the plugin fail to load.** `init` does not wait for the weather, so the map is there at once, and the reports come when they are loaded.
 
-| Message        | Kind    | What it has                                                         |
-| -------------- | ------- | ------------------------------------------------------------------- |
-| `avwx:loaded`  | Event   | The layer, when it was loaded, how many reports, how many left out  |
-| `avwx:failed`  | Event   | The layer, why, since when its reports are old, when it tries again |
-| `avwx:refresh` | Request | Loads one layer or all of them now, but not more than once a minute |
+The messages are those of KML: an event and a request `status`, which say `loading`, `loaded` or `failed`, and a request `refresh`. A failure says since when the reports are old, and when it tries again.
 
 ## Drawing
 
@@ -138,7 +134,8 @@ There are 5,226 METARs, and a station plot is 160 pixels wide. Without a choice 
 
 The style of an area has dashes and a text, which the `Look` of `@map-worker/features/drawing` does not have. The package draws its areas itself, with `walkWkb` and the projections from there, so `features` is not changed for it.
 
-- **The text is in the area,** at a place that is worked out once for the whole area, not for the part in a tile. Images consider how far a text can reach.
+- **The text is in the area,** at a place that is worked out once for the whole area, not for the part in a tile. It is only drawn when it is not larger than the area.
+- **Texts can cover each other** where areas do: on December 28, 2026, two SIGMETs for mountain waves with other heights were in nearly the same place. It needs a choice that is the same in every image, as for stations, and has to be solved before the release.
 - **The dashes start at the first position of the ring,** also when that is far outside of the image, so that they fit from tile to tile.
 - **An area over the antimeridian** is already split by `@avwx-ts/geojson`. The edge along 180 degrees is not part of the hazard, and is not drawn.
 
@@ -179,7 +176,7 @@ Each step is a change of its own, with tests first. The tests use documents of A
 
 1. **This plan.**
 2. **`avwx-ts`: the drawing of a symbol as data,** and a release.
-3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. It needs `@map-worker/features/drawing`, which is being built for KML.
+3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. **Done,** but for texts that cover each other.
 4. **`pirep`,** the first symbols.
 5. **`metar`,** with the choice of stations.
 6. **`gairmet`.**
