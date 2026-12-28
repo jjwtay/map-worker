@@ -133,4 +133,4 @@ The protocols of the worker come in this order:
 1. **WMS**, which works already, so it shows that the new core loses nothing.
 2. **XYZ**, which is small and needs only `@wmts-ts/grid`, so it is the first test that the core knows no protocol.
 3. **WMTS**, once `wmts-ts` has its types and tile grids. **Done,** without a change to the core.
-4. **OGC API – Tiles and – Maps**, with `ogcapi-ts`.
+4. **OGC API – Tiles and – Maps**, with `ogcapi-ts`. The layer plugin for KML and its network links come before it: see [KMLPLAN.md](KMLPLAN.md).

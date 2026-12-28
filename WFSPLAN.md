@@ -238,7 +238,7 @@ An image of 1024 by 1024 pixels with 100,000 polygons, drawn without the cache, 
 7. **[Rules for styles](#rules-for-styles).** **Done.**
 8. **On hold, only when it is asked for:** [the kenro store](https://github.com/jjwtay/map-worker/issues/15), and then **the PGlite store,** which is for those who need all of PostGIS.
 
-All of this but the stores on hold comes before OGC API – Tiles and – Maps, which are next in `PLAN.md`: OGC API – Features needs the same methods of the core.
+All of this but the stores on hold comes before OGC API – Tiles and – Maps, which come after [KML](KMLPLAN.md): OGC API – Features needs the same methods of the core.
 
 Later: several tabs on one saved store, real WFS requests with XML, and syncing with a server.
 
