@@ -1,5 +1,13 @@
 # @map-worker/view
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [a7d56dd]
+- Updated dependencies [9402c9e]
+  - @map-worker/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

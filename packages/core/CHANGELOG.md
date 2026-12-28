@@ -1,5 +1,12 @@
 # @map-worker/core
 
+## 0.10.0
+
+### Minor Changes
+
+- a7d56dd: Server plugins can draw images ahead with `host.drawLater`: into the cache, while the page asks for nothing. The option `maxAheadBytes` of the cache says how much memory these can take, and `isAhead` tells a cache of your own which they are.
+- 9402c9e: Layer plugins get `isAhead` in what `render` is given when nobody waits for the image yet. The KML plugin then loads the files that the map needs before those for the tiles around it.
+
 ## 0.9.0
 
 No changes in this release.

@@ -1,5 +1,17 @@
 # @map-worker/xyz
 
+## 0.10.0
+
+### Minor Changes
+
+- a9e9a65: `xyz({ drawAhead: true })` and `wmts({ drawAhead: true })` draw the tiles around those that are asked for into the cache, while there is nothing else to do. They are there at once when the map is moved.
+
+### Patch Changes
+
+- Updated dependencies [a7d56dd]
+- Updated dependencies [9402c9e]
+  - @map-worker/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
