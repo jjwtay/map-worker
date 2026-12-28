@@ -6,6 +6,8 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 npm install @map-worker/core @map-worker/kml @map-worker/wms
 ```
 
+[The demo](https://jjwtay.github.io/map-worker/demo/kml/) shows KML and KMZ files on a map and in a tree, your own too. Its [source](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) is in the repository, where `npm run demo:kml` starts it.
+
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
 ```ts
@@ -79,7 +81,7 @@ The file itself is the node 0. Each node says its name, its kind, how many `chil
 | `show`  | Shows or hides a node and all that is in it                                               |
 | `place` | Gives the box of a node, the ids of its features, and its highlighted style if it has one |
 
-The [demo](https://jjwtay.github.io/map-worker/demo/kml/) makes a tree of it, for your own files too. Its [source](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) is in the repository, where `npm run demo:kml` starts it.
+The [demo](https://jjwtay.github.io/map-worker/demo/kml/) makes a tree of it.
 
 ## Network links
 
