@@ -1,5 +1,15 @@
 # @map-worker/features
 
+## 0.5.0
+
+### Minor Changes
+
+- c80b165: `@map-worker/features/drawing` is a new entry point for layer plugins of your own that draw shapes: it has `drawShapes`, `shapesAt`, the looks and the projections. `MemoryStore` has `addFields`, for data whose fields are only known while it is read.
+
+### Patch Changes
+
+- @map-worker/core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
