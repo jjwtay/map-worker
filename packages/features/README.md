@@ -152,3 +152,5 @@ const [shapes] = await store.shapes("towns", [[4, 50, 6, 52]], signal);
 ```
 
 `FeatureStore` is its interface. A store belongs to one plugin: others go through the core.
+
+The [example with KML files](https://github.com/jjwtay/map-worker/tree/main/packages/features/examples/kml) is a layer plugin of its own that draws KML and KMZ: `npm run demo:kml` in the repository starts it.

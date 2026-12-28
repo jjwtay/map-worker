@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>KML in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="KML files">
+      <header>
+        <h1>KML in a web worker</h1>
+        <p>
+          The worker reads the files, keeps them and draws them. This page only gets images, and the
+          rows of the tree that you see.
+        </p>
+        <button id="load" type="button">Load KML or KMZ…</button>
+        <input id="files" type="file" accept=".kml,.kmz" multiple hidden />
+        <span class="hint">or drop files on the map</span>
+      </header>
+
+      <details id="suggestions" open>
+        <summary>Try one of these</summary>
+        <ul id="small" class="suggestions"></ul>
+        <h2>Stress tests</h2>
+        <p class="warning">
+          These are large downloads, and stay in the memory of this tab until you remove them. Avoid
+          the largest on a phone.
+        </p>
+        <ul id="large" class="suggestions"></ul>
+      </details>
+
+      <details id="settings">
+        <summary>Settings</summary>
+        <form id="proxy-form">
+          <label for="proxy">Proxy address</label>
+          <input
+            id="proxy"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://example.com/proxy?url={url}"
+            aria-describedby="proxy-hint"
+          />
+          <p id="proxy-hint" class="hint">
+            Loads files and images from sites that do not allow it from this page. The link goes
+            where <code>{url}</code> is. The proxy sees every link that is loaded through it. Leave
+            it empty to load directly. It is kept in this browser only.
+          </p>
+        </form>
+      </details>
+
+      <div id="tree" role="tree" aria-label="Loaded files"></div>
+
+      <section id="details" aria-live="polite" hidden>
+        <h2 id="details-name"></h2>
+        <p id="details-text"></p>
+        <dl id="details-data"></dl>
+      </section>
+
+      <footer>
+        <output id="error" role="alert"></output>
+        <p id="stats" class="hint">Nothing is drawn yet.</p>
+      </footer>
+    </aside>
+
+    <main id="drop">
+      <leaflet-map id="map" center="30, -40" zoom="3" min-zoom="2" max-zoom="19">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="kml">
+          <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
+        </leaflet-pane>
+        <leaflet-pane id="selection" name="selection"></leaflet-pane>
+      </leaflet-map>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

@@ -12,6 +12,9 @@ export default defineConfig({
     // The plugins of the examples import these in a worker, where Vite finds them too late: it
     // would then reload the page in the middle of a test.
     include: [
+      "@kml-ts/geojson",
+      "@kml-ts/parser",
+      "@kml-ts/zip-adapter-fflate",
       "@wms-ts/parser",
       "@wms-ts/request",
       "@wmts-ts/grid",
