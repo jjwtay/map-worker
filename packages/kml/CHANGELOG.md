@@ -1,5 +1,16 @@
 # @map-worker/kml
 
+## 0.6.0
+
+### Minor Changes
+
+- bd970ee: `@map-worker/kml` loads the files that the network links of a KML file lead to, from the web or from the same KMZ. Hidden ones are loaded once they are shown. The nodes of links have a `link` that says how far they are, and there is an event `links`. **Files can load more than before:** `networkLinks: false` turns it off.
+
+### Patch Changes
+
+- @map-worker/core@0.6.0
+  - @map-worker/features@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
