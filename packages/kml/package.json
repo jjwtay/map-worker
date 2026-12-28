@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/kml",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "KML and KMZ files for @map-worker/core: a layer plugin that reads, draws and finds them in a web worker.",
   "license": "MIT",
   "repository": {
@@ -40,11 +40,11 @@
     "@kml-ts/geojson": "^0.11.0",
     "@kml-ts/parser": "^0.11.0",
     "@kml-ts/zip-adapter-fflate": "^0.11.0",
-    "@map-worker/features": "^0.9.0",
+    "@map-worker/features": "^0.10.0",
     "@xmlez/adapter-sax": "^0.18.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.9.0"
+    "@map-worker/core": "^0.10.0"
   },
   "engines": {
     "node": ">=20"
