@@ -23,12 +23,21 @@ export interface ProductReader<R extends Report> {
   readonly title: string;
   readonly fields: readonly FeatureField[];
   /** Throws when it is not a file of this product. */
-  readonly read: (xml: string) => ReadReports<R>;
-  readonly painter: () => Painter<R>;
+  readonly read: (xml: string, signal: AbortSignal) => ReadReports<R> | Promise<ReadReports<R>>;
+  readonly painter: Painter<R>;
+  /**
+   * Another file, which says which reports go first when there is no room for all. When it cannot be
+   * loaded, none do, and the layer works as well.
+   */
+  readonly preferred?: {
+    readonly product: Product;
+    readonly everyMs: number;
+    readonly read: (xml: string) => ReadonlySet<string>;
+  };
 }
 
 export interface WeatherLayerOptions {
-  readonly product: Product;
+  readonly product: Exclude<Product, "taf" | "station">;
   readonly name: string;
   readonly title: string | undefined;
   readonly download: Download;
@@ -70,6 +79,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   readonly #url: string;
   readonly #reader: ProductReader<R>;
   readonly #options: WeatherLayerOptions;
+  readonly #feeds: readonly Feed[];
   readonly #feed: Feed;
   readonly #next = new Alarm();
   #status: AvwxStatus = { type: "loading" };
@@ -78,13 +88,13 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   #problems = 0;
 
   constructor(reader: ProductReader<R>, options: WeatherLayerOptions) {
-    const { product, name, title = reader.title, base, everyMs } = options;
+    const { product, name, title = reader.title, everyMs } = options;
     this.#reader = reader;
-    this.#painter = reader.painter();
+    this.#options = options;
+    this.#painter = reader.painter;
     this.title = title;
     this.#reports = new ReportLayer(name, reader.fields);
-    this.#url = getCacheUrl(product, base === undefined ? {} : { base });
-    this.#options = options;
+    this.#url = this.#urlOf(product);
     this.#feed = new Feed({
       everyMs,
       load: async (signal) => this.#load(signal),
@@ -99,6 +109,18 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
         });
       },
     });
+    const { preferred } = reader;
+    this.#feeds =
+      preferred === undefined
+        ? [this.#feed]
+        : [
+            this.#feed,
+            new Feed({
+              everyMs: preferred.everyMs,
+              load: async (signal) => this.#loadPreferred(preferred, signal),
+              onFailed: () => {},
+            }),
+          ];
   }
 
   get status(): AvwxStatus {
@@ -125,7 +147,9 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   }
 
   start(): void {
-    this.#feed.start();
+    for (const feed of this.#feeds) {
+      feed.start();
+    }
   }
 
   async refresh(): Promise<void> {
@@ -133,8 +157,26 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   }
 
   stop(): void {
-    this.#feed.stop();
+    for (const feed of this.#feeds) {
+      feed.stop();
+    }
     this.#next.clear();
+  }
+
+  #urlOf(product: Product): string {
+    const { base } = this.#options;
+    return getCacheUrl(product, base === undefined ? {} : { base });
+  }
+
+  async #loadPreferred(
+    { product, read }: NonNullable<ProductReader<R>["preferred"]>,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const xml = await textOf(await this.#options.download(this.#urlOf(product), signal));
+    await yieldToMessages();
+    signal.throwIfAborted();
+    this.#painter.prefer?.(read(xml));
+    this.#options.onChanged();
   }
 
   async #load(signal: AbortSignal): Promise<void> {
@@ -145,7 +187,8 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
       // Reading it is one step, so let images that wait go first.
       await yieldToMessages();
       signal.throwIfAborted();
-      const { reports, problems } = this.#reader.read(xml);
+      const { reports, problems } = await this.#reader.read(xml, signal);
+      signal.throwIfAborted();
       const changed = await this.#reports.replace(reports, Date.now());
       this.#file = file;
       this.#problems = problems;

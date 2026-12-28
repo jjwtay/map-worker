@@ -13,8 +13,10 @@ export default defineConfig({
     // would then reload the page in the middle of a test.
     include: [
       "@avwx-ts/awc-parser/gairmet",
+      "@avwx-ts/awc-parser/metar",
       "@avwx-ts/awc-parser/pirep",
       "@avwx-ts/awc-parser/sigmet",
+      "@avwx-ts/awc-parser/station",
       "@avwx-ts/geojson/awc",
       "@avwx-ts/request",
       "@avwx-ts/symbols",

@@ -1,43 +1,50 @@
-import type { AvwxProduct } from "../types.js";
+import type { AvwxLayer, AvwxProduct } from "../types.js";
 import { areaPainter } from "./area-painter.js";
 import { GAIRMET_FIELDS, readGairmets } from "./gairmets.js";
+import { METAR_FIELDS, readMetars, readTafStations, STATION_ROOM } from "./metars.js";
 import { PIREP_FIELDS, readPireps } from "./pireps.js";
-import type { Report } from "./report.js";
 import { readSigmets, SIGMET_FIELDS } from "./sigmets.js";
 import { symbolPainter } from "./symbol-painter.js";
-import {
-  type ProductReader,
-  WeatherLayer,
-  type WeatherLayerOptions,
-  type WeatherSource,
-} from "./weather-layer.js";
-
-type OpenLayer = (options: WeatherLayerOptions) => WeatherSource;
-
-/** Hides the type of the reports of a product, which only its layer has to know. */
-const product =
-  <R extends Report>(reader: ProductReader<R>): OpenLayer =>
-  (options) =>
-    new WeatherLayer(reader, options);
+import { WeatherLayer, type WeatherLayerOptions, type WeatherSource } from "./weather-layer.js";
 
 /** All that the plugin can show. */
-export const PRODUCTS: Readonly<Record<AvwxProduct, OpenLayer>> = {
-  gairmet: product({
-    title: "G-AIRMETs",
-    fields: GAIRMET_FIELDS,
-    read: readGairmets,
-    painter: areaPainter,
-  }),
-  pirep: product({
-    title: "PIREPs",
-    fields: PIREP_FIELDS,
-    read: readPireps,
-    painter: symbolPainter,
-  }),
-  sigmet: product({
-    title: "SIGMETs",
-    fields: SIGMET_FIELDS,
-    read: readSigmets,
-    painter: areaPainter,
-  }),
-};
+export const PRODUCTS: readonly AvwxProduct[] = ["gairmet", "metar", "pirep", "sigmet"];
+
+const DAY = 24 * 3_600_000;
+
+/** Makes the layer of a product. */
+export function openLayer(layer: AvwxLayer, options: WeatherLayerOptions): WeatherSource {
+  switch (layer.product) {
+    case "gairmet":
+      return new WeatherLayer(
+        { title: "G-AIRMETs", fields: GAIRMET_FIELDS, read: readGairmets, painter: areaPainter() },
+        options,
+      );
+    case "metar":
+      return new WeatherLayer(
+        {
+          title: "METARs",
+          fields: METAR_FIELDS,
+          read: async (xml, signal) => readMetars(xml, signal, layer),
+          painter: symbolPainter(STATION_ROOM),
+          preferred: { product: "station", everyMs: DAY, read: readTafStations },
+        },
+        options,
+      );
+    case "pirep":
+      return new WeatherLayer(
+        {
+          title: "PIREPs",
+          fields: PIREP_FIELDS,
+          read: (xml) => readPireps(xml, layer),
+          painter: symbolPainter(),
+        },
+        options,
+      );
+    case "sigmet":
+      return new WeatherLayer(
+        { title: "SIGMETs", fields: SIGMET_FIELDS, read: readSigmets, painter: areaPainter() },
+        options,
+      );
+  }
+}

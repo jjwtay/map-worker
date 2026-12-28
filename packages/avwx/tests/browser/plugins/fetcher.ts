@@ -1,6 +1,7 @@
 import type { AvwxFetcher } from "@map-worker/avwx";
 
 import { gairmetXml } from "../../gairmet-xml.ts";
+import { metarXml, stationXml } from "../../metar-xml.ts";
 import { pirepXml } from "../../pirep-xml.ts";
 import { sigmetXml } from "../../sigmet-xml.ts";
 
@@ -41,6 +42,20 @@ const fetcher: AvwxFetcher = async (url) => {
         { aircraft: "OLD", at: [-10, 0], age: 121 },
       ]),
     );
+  }
+  if (url === "https://aviationweather.gov/data/cache/metars.cache.xml.gz") {
+    // Two in the same place, and one alone.
+    return new Response(
+      metarXml([
+        { station: "AAAA" },
+        { station: "TAFS", at: [1, 0] },
+        { station: "EAST", at: [60, 0] },
+        { station: "GONE", at: [-60, 0], age: 121 },
+      ]),
+    );
+  }
+  if (url === "https://aviationweather.gov/data/cache/stations.cache.xml.gz") {
+    return new Response(stationXml({ AAAA: false, EAST: false, TAFS: true }));
   }
   return url === "https://aviationweather.gov/data/cache/sigmets.cache.xml.gz"
     ? new Response(

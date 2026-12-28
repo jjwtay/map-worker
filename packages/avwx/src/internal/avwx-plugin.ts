@@ -15,7 +15,7 @@ import type { FoundFeature } from "@map-worker/features";
 import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
 
 import type { AvwxContract, AvwxLayer, AvwxProduct } from "../types.js";
-import { PRODUCTS } from "./products.js";
+import { openLayer, PRODUCTS } from "./products.js";
 import { downloader, importFetcher } from "./web.js";
 import type { WeatherSource } from "./weather-layer.js";
 
@@ -24,12 +24,13 @@ type Found = AvwxContract["info"]["application/geo+json"];
 const MINUTE = 60_000;
 
 function layerOf(layer: AvwxProduct | AvwxLayer): AvwxLayer {
-  const { product, ...more } = typeof layer === "string" ? { product: layer } : layer;
-  if (!Object.hasOwn(PRODUCTS, product)) {
-    const known = Object.keys(PRODUCTS).join(", ");
-    throw new TypeError(`There is no product "${product}". There are: ${known}`);
+  const whole: AvwxLayer = typeof layer === "string" ? { product: layer } : layer;
+  if (!PRODUCTS.includes(whole.product)) {
+    throw new TypeError(
+      `There is no product "${whole.product}". There are: ${PRODUCTS.join(", ")}`,
+    );
   }
-  return { product, ...more };
+  return whole;
 }
 
 /** The plugin: loads the weather, keeps it up to date, draws it, and lets protocols query it. */
@@ -56,8 +57,9 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
       fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
     });
     this.#layers = new Map(
-      layers.map(layerOf).map(({ product, name = product, title }) => {
-        const weather = PRODUCTS[product]({
+      layers.map(layerOf).map((layer) => {
+        const { product, name = product, title } = layer;
+        const weather = openLayer(layer, {
           product,
           name,
           title,

@@ -4,7 +4,7 @@ import { PIREP_FIELDS, readPireps } from "../src/internal/pireps.ts";
 import { pirepXml, type TestPirep } from "./pirep-xml.ts";
 
 const read = (pireps: readonly TestPirep[]) => {
-  const { reports, problems } = readPireps(pirepXml(pireps));
+  const { reports, problems } = readPireps(pirepXml(pireps), { plainReports: true });
   expect(problems).toBe(0);
   return reports;
 };
@@ -23,9 +23,15 @@ describe("readPireps", () => {
         rawText: "UA /TP B738",
         label: "Moderate turbulence, light icing",
       },
-      symbol: { width: 64, height: 32, anchor: [32, 16] },
+      size: { width: 64, height: 32 },
     });
-    expect(report?.symbol.marks.length).toBeGreaterThan(0);
+    expect(report?.symbol()).toMatchObject({ width: 64, height: 32, anchor: [32, 16] });
+  });
+
+  it("leaves out those of neither turbulence nor icing, unless they are asked for", () => {
+    const xml = pirepXml([{}, { turbulence: "NEG" }, { isUrgent: true }, { icing: "LGT" }]);
+    expect(readPireps(xml, {}).reports).toHaveLength(3);
+    expect(readPireps(xml, { plainReports: true }).reports).toHaveLength(4);
   });
 
   it("has lists as JSON, since a field has no lists", () => {

@@ -1,6 +1,6 @@
 # Plan: aviation weather
 
-A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs, G-AIRMETs and PIREPs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
+A draft from a discussion on December 28, 2026. The package has the four products of the first version, and is not released. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
 
 ## Goal
 
@@ -90,7 +90,7 @@ export default (url, { signal }) =>
 
 - **Every 5 minutes by default,** with an option, and never more than once a minute: AWC writes the files that often. A file that was loaded is only parsed when its bytes are not the same as before.
 - **Only what changed is drawn again.** New reports are compared with the old ones by their ids. When any is different, all images of the layer are drawn again, since the texts of other reports can move.
-- **What is over goes away without a download:** a timer removes a SIGMET at its `validTo`, and changes to the next G-AIRMET. METARs and PIREPs fade out of the files themselves, but when loading fails they have to go too. A PIREP goes two hours after it was seen: the file of December 28, 2026, had those of the last 90 minutes.
+- **What is over goes away without a download:** a timer removes a SIGMET at its `validTo`, and changes to the next G-AIRMET. METARs and PIREPs fade out of the files themselves, but when loading fails they have to go too. Both go two hours after they were seen: the files of December 28, 2026, had those of the last 90 minutes.
 - **When loading fails, the old reports stay,** and it tries again, waiting longer each time. Old weather must not look like new weather, so an event says so.
 - **It never makes the plugin fail to load.** `init` does not wait for the weather, so the map is there at once, and the reports come when they are loaded.
 
@@ -125,9 +125,10 @@ There are 5,226 METARs, and a station plot is 160 pixels wide. Without a choice 
 | 9    | 3,742      | 4,697     |
 
 - **The choice must not depend on the image.** Otherwise a plot at the edge of a tile is in one and not in the one beside it. So it is made once for the whole earth, for each scale, and kept until the reports change.
+- **Each plot has a room of 110 by 80 pixels,** a bit more than its texts. Its wind barb can reach further.
 - **It goes by a fixed order of the stations,** and not by the order in the file, so that a refresh does not show others. Stations that send TAFs come first, since those are mostly the larger airports, and then all go by their name.
 - **The file of stations of AWC says which ones send TAFs.** It is only loaded for the layer `metar`, and once a day, as AWC writes it. Until it is there, or when it cannot be loaded, the order is that of the names.
-- **PIREPs are not thinned at first:** a severe one that is not shown is worse than two that overlap. The more severe ones are drawn on top. Of the 1,597 in the file, 1,300 have neither turbulence nor icing, and are an aircraft.
+- **PIREPs are not thinned at first:** a severe one that is not shown is worse than two that overlap. The more severe ones are drawn on top. Of the 1,597 in the file, 1,300 have neither turbulence nor icing. Those are left out, unless they are urgent or `plainReports` asks for them.
 - **Clicks only find what is drawn,** as in `features`.
 
 ### Areas
@@ -178,7 +179,7 @@ Each step is a change of its own, with tests first. The tests use documents of A
 2. **`avwx-ts`: the drawing of a symbol as data,** and a release. **Done,** as 0.2.0.
 3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. **Done.**
 4. **`pirep`,** the first symbols. **Done.**
-5. **`metar`,** with the choice of stations.
+5. **`metar`,** with the choice of stations. **Done.**
 6. **`gairmet`.** **Done,** before the others, since it needs no symbols.
 7. **A demo,** the documentation and the release.
 
@@ -186,4 +187,4 @@ Whether it comes before or after `@map-worker/kml` and OGC API is not decided.
 
 ## Open
 
-- How old may METARs get when loading fails, before they are removed? PIREPs go after two hours.
+- SIGMETs that begin later are drawn like the others. Should they look different, or not be there yet?

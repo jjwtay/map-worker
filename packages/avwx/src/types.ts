@@ -4,13 +4,13 @@ import type { FoundFeature } from "@map-worker/features";
 
 /**
  * What the plugin can show: `sigmet` is all SIGMETs of the world, `gairmet` the G-AIRMETs of the
- * contiguous United States, as they are now, and `pirep` the reports of aircraft.
+ * contiguous United States, as they are now, `pirep` the reports of aircraft, and `metar` the weather
+ * at airports.
  */
-export type AvwxProduct = "sigmet" | "gairmet" | "pirep";
+export type AvwxProduct = "sigmet" | "gairmet" | "pirep" | "metar";
 
-/** A layer with the reports of a product. */
-export interface AvwxLayer {
-  readonly product: AvwxProduct;
+/** What the layers of all products have. */
+export interface AvwxLayerNames {
   /**
    * The name of the layer. No two layers in a worker have the same.
    *
@@ -24,6 +24,39 @@ export interface AvwxLayer {
    */
   readonly title?: string;
 }
+
+/** A layer of areas. */
+export interface AvwxAreaLayer extends AvwxLayerNames {
+  readonly product: "sigmet" | "gairmet";
+}
+
+/** A layer of reports of aircraft. */
+export interface AvwxPirepLayer extends AvwxLayerNames {
+  readonly product: "pirep";
+  /**
+   * Whether it also has those of neither turbulence nor icing. Most are of airliners over the oceans,
+   * and only have wind and temperature. Urgent ones are always there.
+   *
+   * @defaultValue `false`
+   */
+  readonly plainReports?: boolean;
+}
+
+/** A layer of station plots. */
+export interface AvwxMetarLayer extends AvwxLayerNames {
+  readonly product: "metar";
+  /**
+   * The units of the plots: `us` has Fahrenheit, miles and inches, `aviation` has Celsius, miles and
+   * inches, and `metric` has Celsius, kilometers and hectopascals. The properties always have those of
+   * their names.
+   *
+   * @defaultValue `us`
+   */
+  readonly units?: "us" | "aviation" | "metric";
+}
+
+/** A layer with the reports of a product. */
+export type AvwxLayer = AvwxAreaLayer | AvwxPirepLayer | AvwxMetarLayer;
 
 /** How the loading of a layer goes. */
 export type AvwxStatus =

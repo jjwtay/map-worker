@@ -5,6 +5,7 @@ import { pirepSymbol } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
+import type { AvwxPirepLayer } from "../types.js";
 import { uniqueIds } from "./ids.js";
 import type { ReadReports, SymbolReport } from "./report.js";
 
@@ -72,18 +73,23 @@ function rankOf({ turbulence = [], icing = [], isUrgent }: PirepProperties): num
 }
 
 /**
- * Reads the reports of aircraft of a file of the Aviation Weather Center.
+ * Reads the reports of aircraft of a file of the Aviation Weather Center. Without `plainReports`,
+ * those of neither turbulence nor icing are left out, unless they are urgent.
  *
  * @throws Error when it is another document.
  */
-export function readPireps(xml: string): ReadReports<SymbolReport> {
+export function readPireps(
+  xml: string,
+  { plainReports = false }: Pick<AvwxPirepLayer, "plainReports">,
+): ReadReports<SymbolReport> {
   let problems = 0;
   const onReport = (): void => {
     problems += 1;
   };
   const { features } = pirepsToGeoJson(parsePireps(xml, saxAdapter, { onReport }), { onReport });
   const idOf = uniqueIds();
-  const reports = features.map(({ geometry, properties }): SymbolReport => {
+  const shown = features.filter(({ properties }) => plainReports || rankOf(properties) > 0);
+  const reports = shown.map(({ geometry, properties }): SymbolReport => {
     const { turbulence, icing, clouds, ...own } = properties;
     const { observedAt = "", aircraftType = "" } = own;
     const time = Date.parse(observedAt);
@@ -98,7 +104,9 @@ export function readPireps(xml: string): ReadReports<SymbolReport> {
         ...(clouds !== undefined && { clouds: JSON.stringify(clouds) }),
         label: symbol.label,
       },
-      symbol,
+      size: { width: symbol.width, height: symbol.height },
+      symbol: () => symbol,
+      imageKey: symbol.key,
       rank: rankOf(properties),
       time: Number.isNaN(time) ? 0 : time,
       ...(!Number.isNaN(time) && { endsAt: time + LONGEST }),

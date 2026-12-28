@@ -168,7 +168,10 @@ describe("G-AIRMETs", () => {
 
 describe("PIREPs", () => {
   const SEVERE = [185, 28, 28, 255];
-  const pireps = { fetcher: plugin("fetcher"), layers: ["pirep"] } as const;
+  const pireps = {
+    fetcher: plugin("fetcher"),
+    layers: [{ product: "pirep", plainReports: true }],
+  } as const;
 
   it("are drawn as symbols of their size, without those that are old", async () => {
     const { settled, picture } = await start(pireps);
@@ -184,6 +187,11 @@ describe("PIREPs", () => {
     expect(Math.min(...columns)).toBeGreaterThanOrEqual(84);
     expect(Math.max(...columns)).toBeGreaterThan(140);
     expect(Math.max(...columns)).toBeLessThanOrEqual(166);
+  });
+
+  it("are only those of turbulence and icing, unless the others are asked for", async () => {
+    const { settled } = await start({ ...pireps, layers: ["pirep"] });
+    expect(await settled("pirep")).toMatchObject({ type: "loaded", reports: 2 });
   });
 
   it("fit from image to image", async () => {
@@ -255,6 +263,44 @@ describe("PIREPs", () => {
   });
 });
 
+/** What a click on these stations answers. */
+const stations = (...ids: readonly string[]) => [
+  { features: ids.map((stationId) => ({ properties: { stationId } })) },
+];
+
+describe("METARs", () => {
+  const metars = { fetcher: plugin("fetcher"), layers: ["metar"] } as const;
+
+  it("are drawn as station plots that do not cover each other, those with TAFs first", async () => {
+    const { settled, picture, maps, features } = await start(metars);
+    expect(await settled("metar")).toMatchObject({ type: "loaded", reports: 3, problems: 0 });
+    const click = async (longitude: number, degrees: number) => {
+      const { answers } = await maps.getFeatureInfo({
+        layers: ["metar"],
+        crs: "EPSG:4326",
+        bbox: [longitude - degrees, -degrees, longitude + degrees, degrees],
+        width: 200,
+        height: 200,
+        i: 100,
+        j: 100,
+        infoFormat: "application/geo+json",
+        featureCount: 5,
+      });
+      return answers.map(({ content }) => content);
+    };
+    // The file of the stations can come after that of the METARs.
+    await vi.waitFor(async () => expect(await click(0, 40)).toMatchObject(stations("TAFS")));
+    expect(await click(60, 40)).toMatchObject(stations("EAST"));
+    // With more room, both are there.
+    expect(await click(0, 0.4)).toMatchObject(stations("AAAA"));
+    expect(await click(1, 0.4)).toMatchObject(stations("TAFS"));
+    // The circle has the color of IFR.
+    expect(has(await picture([-1, -1, 1, 1], 200, "metar"), [220, 38, 38, 255])).toBe(true);
+    // WFS has all of them, at every scale.
+    expect((await features.getFeature({ typeName: "metar" })).features).toHaveLength(3);
+  });
+});
+
 describe("the options", () => {
   it("can give a layer another name and title", async () => {
     const { features } = await start({
@@ -264,11 +310,12 @@ describe("the options", () => {
     expect(await features.getFeatureTypes()).toMatchObject([{ name: "hazards", title: "Hazards" }]);
   });
 
-  it.each([
+  it.each<[Partial<AvwxOptions>, RegExp]>([
     [{ fetcher: plugin("no-fetcher") }, /not a function/],
     [{ fetcher: plugin("fetcher"), proxy: "/p?{url}" }, /not both/],
     [{ proxy: "/p" }, /needs \{url\}/],
     [{ refreshMinutes: 0.5 }, /refreshMinutes/],
+    [{ layers: ["sigmet", { product: "gairmet", name: "sigmet" }] }, /the same name/],
   ])("are refused: %o", async (options, message) => {
     await expect(start(options)).rejects.toThrow(message);
   });

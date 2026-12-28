@@ -14,6 +14,8 @@ export interface Pixel {
 export interface Painter<R extends Report> {
   /** Has these reports from now on: all that are shown, and not only those in an image. */
   readonly show: (reports: Iterable<R>) => void;
+  /** Has reports that go first when there is no room for all, by their ids. */
+  readonly prefer?: (ids: ReadonlySet<string>) => void;
   /** How far reports reach past their geometry, in pixels of the page. */
   readonly reach: () => number;
   /** Draws the reports that an image can have. */

@@ -1,18 +1,10 @@
 /** Chooses which texts are drawn, and where, so that none covers another. */
-import { type DrawingView, projectionOf } from "@map-worker/features/drawing";
+import { projectionOf } from "@map-worker/features/drawing";
 
 import type { Position } from "./label-place.js";
 import type { AreaReport } from "./report.js";
-
-interface Size {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface Scale extends Pick<DrawingView, "crs"> {
-  /** How many units of the map a pixel of the page has. */
-  readonly resolution: number;
-}
+import type { Scale } from "./scales.js";
+import type { Size } from "./thinning.js";
 
 /** Where texts go, in degrees, by the ids of their reports. One without room is not there. */
 export type Labels = ReadonlyMap<string, Position>;

@@ -2,6 +2,7 @@ import type { AreaStyle, MapSymbol } from "@avwx-ts/symbols";
 import type { FeatureGeometry, FeatureValue } from "@map-worker/core/plugin";
 
 import type { LabelPlace } from "./label-place.js";
+import type { Size } from "./thinning.js";
 
 /** A report as a layer keeps it. */
 export interface Report {
@@ -24,7 +25,11 @@ export interface AreaReport extends Report {
 /** A report that is a symbol at a place. */
 export interface SymbolReport extends Report {
   readonly geometry: Extract<FeatureGeometry, { readonly type: "Point" }>;
-  readonly symbol: MapSymbol;
+  /** The size of the symbol, whose middle is at the place. */
+  readonly size: Size;
+  readonly symbol: () => MapSymbol;
+  /** The same for the same image. Without it, the image is of no other report, and is not kept. */
+  readonly imageKey?: string;
   /** The higher one is drawn over the lower one. */
   readonly rank: number;
   /** When it was seen, in milliseconds. Of the same rank, the later one is on top. */
