@@ -44,6 +44,14 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     entry: "src/store.ts",
     description: "For layer plugins of your own that keep features, which run in the worker.",
   },
+  { name: "@map-worker/kml", slug: "kml", dir: "packages/kml" },
+  {
+    name: "@map-worker/kml/plugin",
+    slug: "kml-plugin",
+    dir: "packages/kml",
+    entry: "src/plugin.ts",
+    description: "For the module of the plugin, which runs in the worker.",
+  },
   { name: "@map-worker/view", slug: "view", dir: "packages/view" },
   {
     name: "@map-worker/view/plugin",

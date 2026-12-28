@@ -2,7 +2,9 @@
 
 A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows KML and KMZ files. It reads them in the web worker and draws them as they are meant to look, so the page only gets images.
 
-**It is not published yet.** [The plan](https://github.com/jjwtay/map-worker/blob/main/KMLPLAN.md) says what is missing.
+```sh
+npm install @map-worker/core @map-worker/kml @map-worker/wms
+```
 
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
@@ -37,7 +39,7 @@ await client.addLayers(storms);
 - Ground overlays, also turned, with four corners, or over the antimeridian.
 - What is hidden in the file is hidden at first, and can be shown.
 
-It does not draw labels, heights, 3D models, tours, and overlays of the screen, nor does it load network links. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+It does not draw labels, heights, 3D models, tours, and overlays of the screen, nor does it load [network links](https://github.com/jjwtay/map-worker/issues/20) yet. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
 
 ## Files
 
@@ -90,11 +92,13 @@ A placemark with several kinds of geometry is several features, one for each kin
 [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) reads the placemarks too. They cannot be edited.
 
 ```ts
+import { wfs } from "@map-worker/wfs";
+
 const features = await worker.addProtocol(wfs());
 await features.addLayers(storms);
-const { features: high } = await features.getFeature({
-  typeName: "houses",
-  filter: { op: ">", field: "floors", value: 9 },
+const { features: landfall } = await features.getFeature({
+  typeName: "ian",
+  filter: { op: "like", field: "name", pattern: "%SEP 28" },
 });
 ```
 
@@ -106,7 +110,7 @@ const { features: high } = await features.getFeature({
 | `kml.timestamp`, or `kml.begin` and `kml.end` | Its time as text, as it is in the file: `2025` or `2025-01-31` |
 | `kml.times`                                   | The times of the positions of a track, as JSON                 |
 
-- **The types are those of the `Schema`** in the file: integers, numbers and booleans. All else is text, so a postal code keeps its zeros. Two schemas with other types for one name give a type that has both.
+- **The types are those of the `Schema`** in the file: integers, numbers and booleans. All else is text, so a postal code keeps its zeros. Two schemas with other types for one name give a type that has both. A field of a `Schema` is there even when no placemark has a value for it.
 - **A value that does not fit its type** is `null`, and counts as one of the `problems` in the status.
 - **Data called `node`, `name` or `description`** has `data.` in front, as in `data.name`. So has data without a name, data whose name begins with `kml.`, and data with a name that every object has, such as `constructor`.
 - **The fields grow while a file loads,** since the last placemark can have a new one. All are there when the status is `loaded`. A field that is not known yet is an error in a filter.

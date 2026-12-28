@@ -4,15 +4,16 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 
 **[Documentation](https://jjwtay.github.io/map-worker/)**, with a [first example](https://jjwtay.github.io/map-worker/guide/getting-started). The [plan](PLAN.md) has what comes next.
 
-| Package                                     | What it is                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------------- |
-| [`@map-worker/core`](packages/core)         | The worker, with its plugins, drawing and cache. It knows no protocol  |
-| [`@map-worker/xyz`](packages/xyz)           | XYZ tiles, in any tile grid                                            |
-| [`@map-worker/wmts`](packages/wmts)         | WMTS: tiles in several grids, capabilities, and what is at a pixel     |
-| [`@map-worker/wms`](packages/wms)           | WMS: capabilities, maps, and what is at a pixel                        |
-| [`@map-worker/view`](packages/view)         | Images of a whole 3D view, for the camera of any globe                 |
-| [`@map-worker/wfs`](packages/wfs)           | WFS: the features of layers, by box, condition and page, and edits     |
-| [`@map-worker/features`](packages/features) | A layer plugin for GeoJSON: it stores, draws, finds and edits features |
+| Package                                     | What it is                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| [`@map-worker/core`](packages/core)         | The worker, with its plugins, drawing and cache. It knows no protocol           |
+| [`@map-worker/xyz`](packages/xyz)           | XYZ tiles, in any tile grid                                                     |
+| [`@map-worker/wmts`](packages/wmts)         | WMTS: tiles in several grids, capabilities, and what is at a pixel              |
+| [`@map-worker/wms`](packages/wms)           | WMS: capabilities, maps, and what is at a pixel                                 |
+| [`@map-worker/view`](packages/view)         | Images of a whole 3D view, for the camera of any globe                          |
+| [`@map-worker/wfs`](packages/wfs)           | WFS: the features of layers, by box, condition and page, and edits              |
+| [`@map-worker/features`](packages/features) | A layer plugin for GeoJSON: it stores, draws, finds and edits features          |
+| [`@map-worker/kml`](packages/kml)           | A layer plugin for KML and KMZ files: it reads, draws and finds what is in them |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 
@@ -31,7 +32,7 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo` starts a map whose parcels can be edited, with WFS and WMS.
 
-`npm run demo:kml` starts a map that shows KML and KMZ files, with [`@map-worker/kml`](packages/kml), which is not published yet.
+`npm run demo:kml` starts a map that shows KML and KMZ files with [`@map-worker/kml`](packages/kml).
 
 `npm run docs:dev` shows the documentation while you edit it.
 

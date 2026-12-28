@@ -11,7 +11,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
 - **`@map-worker/wfs`** (`packages/wfs`): WFS on the core: the features of layers, as typed objects without XML. It has no dependencies.
 - **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features. It has no dependencies. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
-- **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts). It is `private` until its release: [KMLPLAN.md](KMLPLAN.md) has its plan.
+- **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts). [KMLPLAN.md](KMLPLAN.md) has its plan.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
