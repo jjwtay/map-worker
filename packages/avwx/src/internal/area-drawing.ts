@@ -4,11 +4,11 @@ import {
   CLICK_TOLERANCE,
   type DrawingView,
   projectionOf,
-  resolutionOf,
   walkWkb,
 } from "@map-worker/features/drawing";
 
 import { drawLabel, labelSize } from "./label.js";
+import type { Labels } from "./label-layout.js";
 import { isAreaGeometry } from "./label-place.js";
 import type { DrawnReport } from "./report-layer.js";
 import type { Report } from "./report.js";
@@ -80,20 +80,11 @@ export function reachOf(reports: Iterable<Report>): number {
   return reach + 1;
 }
 
-/** Whether the text of a report has room at the scale of the map, whatever part of it is drawn. */
-function hasRoom({ style, label, geometry }: Report, view: DrawingView): boolean {
-  const { x, y } = projectionOf(view.crs);
-  const [west, south, east, north] = label.box;
-  const resolution = resolutionOf(view);
-  const [across, up] = [(x(east) - x(west)) / resolution, (y(north) - y(south)) / resolution];
-  const { width, height } = labelSize(style.text);
-  return isAreaGeometry(geometry) ? width <= across && height <= up : width <= Math.max(across, up);
-}
-
-/** Draws reports, the first at the bottom, and all of their texts over them. */
+/** Draws reports, the first at the bottom, and over them the texts that have a place. */
 export async function drawAreas(
   reports: readonly DrawnReport[],
   view: DrawingView,
+  labels: Labels,
   signal: AbortSignal,
 ): Promise<OffscreenCanvas> {
   const { width, height, pixelRatio } = view;
@@ -119,8 +110,9 @@ export async function drawAreas(
   context.setLineDash([]);
   const { toX, toY } = pixelsOf(view);
   for (const { report } of reports) {
-    if (hasRoom(report, view)) {
-      const [longitude, latitude] = report.label.at;
+    const place = labels.get(report.id);
+    if (place !== undefined) {
+      const [longitude, latitude] = place;
       drawLabel(context, report.style, [toX(longitude), toY(latitude)], pixelRatio);
     }
   }
@@ -142,7 +134,9 @@ export function areasAt(
       const { inside, edge } = pathsOf(drawn, view);
       context.lineWidth = (style.width + 2 * CLICK_TOLERANCE) * view.pixelRatio;
       return (
-        (isAreaGeometry(geometry) && context.isPointInPath(inside, x, y, "evenodd")) ||
+        (style.fillOpacity > 0 &&
+          isAreaGeometry(geometry) &&
+          context.isPointInPath(inside, x, y, "evenodd")) ||
         context.isPointInStroke(edge, x, y)
       );
     })

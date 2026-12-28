@@ -19,19 +19,19 @@ async function start(more: Partial<AvwxOptions> = { fetcher: plugin("fetcher") }
   const features = await worker.addProtocol(wfs());
   await maps.addLayers(weather);
   await features.addLayers(weather);
-  const settled = async () => {
+  const settled = async (layer = "sigmet") => {
     let status: AvwxStatus = { type: "loading" };
     await vi.waitFor(
       async () => {
-        status = await weather.request({ type: "status", layer: "sigmet" });
+        status = await weather.request({ type: "status", layer });
         expect(status.type).not.toBe("loading");
       },
       { timeout: 10_000 },
     );
     return status;
   };
-  const picture = async (bbox: BoundingBox, size = 200, crs = "EPSG:4326") => {
-    const map = { layers: ["sigmet"], crs, bbox, width: size, height: size };
+  const picture = async (bbox: BoundingBox, size = 200, layer = "sigmet") => {
+    const map = { layers: [layer], crs: "EPSG:4326", bbox, width: size, height: size };
     const { image } = await maps.getMap(map);
     const context = new OffscreenCanvas(size, size).getContext("2d");
     context?.drawImage(image, 0, 0);
@@ -140,6 +140,23 @@ describe("SIGMETs", () => {
     // It was tried less than a minute ago.
     await weather.request({ type: "refresh" });
     expect(statuses.length).toBeLessThan(2);
+  });
+});
+
+describe("G-AIRMETs", () => {
+  it("are drawn dashed, and only those of now", async () => {
+    const { settled, picture, features } = await start({
+      fetcher: plugin("fetcher"),
+      layers: ["sigmet", "gairmet"],
+    });
+    expect(await settled("gairmet")).toMatchObject({ type: "loaded", reports: 1 });
+    // The lower edge, which goes from 50 to 150.
+    const image = await picture([-115, 25, -95, 45], 200, "gairmet");
+    const edge = Array.from({ length: 80 }, (_, index) => at(image, 60 + index, 150)[3] ?? 0);
+    expect(edge.filter((alpha) => alpha > 200).length).toBeGreaterThan(30);
+    expect(edge.filter((alpha) => alpha < 100).length).toBeGreaterThan(10);
+    const { features: found } = await features.getFeature({ typeName: "gairmet" });
+    expect(found.map(({ properties }) => properties?.["hazard"])).toEqual(["TURB-LO"]);
   });
 });
 

@@ -12,6 +12,7 @@ export default defineConfig({
     // The plugins of the examples import these in a worker, where Vite finds them too late: it
     // would then reload the page in the middle of a test.
     include: [
+      "@avwx-ts/awc-parser/gairmet",
       "@avwx-ts/awc-parser/sigmet",
       "@avwx-ts/geojson/awc",
       "@avwx-ts/request",

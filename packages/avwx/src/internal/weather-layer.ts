@@ -1,9 +1,11 @@
 import { getCacheUrl } from "@avwx-ts/request";
-import { type BoundingBox, yieldToMessages } from "@map-worker/core/plugin";
+import { yieldToMessages } from "@map-worker/core/plugin";
 
 import type { AvwxLayer, AvwxStatus } from "../types.js";
 import { Alarm } from "./alarm.js";
 import { Feed } from "./feed.js";
+import { labelSize } from "./label.js";
+import { type Labels, placeLabels } from "./label-layout.js";
 import { PRODUCTS } from "./products.js";
 import { ReportLayer } from "./report-layer.js";
 import type { ProductReader } from "./report.js";
@@ -14,13 +16,16 @@ interface WeatherLayerOptions {
   readonly download: Download;
   readonly base: string | undefined;
   readonly everyMs: number;
-  /** Is told in which boxes, in degrees, the layer is different. */
-  readonly onChanged: (boxes: readonly BoundingBox[]) => void;
+  /** Is told when other reports are shown. */
+  readonly onChanged: () => void;
   readonly onStatus: (status: AvwxStatus) => void;
 }
 
 const isSameFile = (a: Uint8Array, b: Uint8Array | undefined): boolean =>
   a.length === b?.length && a.every((byte, index) => byte === b[index]);
+
+/** For how many scales the places of the texts are kept. */
+const MOST_SCALES = 40;
 
 const iso = (time: number): string => new Date(time).toISOString();
 
@@ -32,7 +37,8 @@ export class WeatherLayer {
   readonly #reader: ProductReader;
   readonly #options: WeatherLayerOptions;
   readonly #feed: Feed;
-  readonly #ends = new Alarm();
+  readonly #next = new Alarm();
+  readonly #labels = new Map<string, Labels>();
   #status: AvwxStatus = { type: "loading" };
   #file: Uint8Array | undefined;
   #loadedAt: number | undefined;
@@ -65,6 +71,22 @@ export class WeatherLayer {
     return this.#status;
   }
 
+  /** Where the texts go at a scale: the same for all images that have it. */
+  labels(crs: string, resolution: number): Labels {
+    // The images beside each other can differ in the last digits.
+    const rounded = Number(resolution.toPrecision(6));
+    const key = `${crs} ${rounded}`;
+    let labels = this.#labels.get(key);
+    if (labels === undefined) {
+      if (this.#labels.size >= MOST_SCALES) {
+        this.#labels.clear();
+      }
+      labels = placeLabels(this.reports.reports, { crs, resolution: rounded }, labelSize);
+      this.#labels.set(key, labels);
+    }
+    return labels;
+  }
+
   start(): void {
     this.#feed.start();
   }
@@ -75,7 +97,7 @@ export class WeatherLayer {
 
   stop(): void {
     this.#feed.stop();
-    this.#ends.clear();
+    this.#next.clear();
   }
 
   async #load(signal: AbortSignal): Promise<void> {
@@ -106,20 +128,21 @@ export class WeatherLayer {
     this.#options.onStatus(status);
   }
 
-  #changed(boxes: readonly BoundingBox[]): void {
-    if (boxes.length > 0) {
-      this.#options.onChanged(boxes);
+  #changed(isChanged: boolean): void {
+    if (isChanged) {
+      this.#labels.clear();
+      this.#options.onChanged();
     }
-    const { nextEnd } = this.reports;
-    if (nextEnd === undefined) {
-      this.#ends.clear();
+    const { nextChange } = this.reports;
+    if (nextChange === undefined) {
+      this.#next.clear();
     } else {
-      this.#ends.set(nextEnd, () => void this.#removeOver());
+      this.#next.set(nextChange, () => void this.#update());
     }
   }
 
-  async #removeOver(): Promise<void> {
-    this.#changed(await this.reports.removeOver(Date.now()));
+  async #update(): Promise<void> {
+    this.#changed(await this.reports.update(Date.now()));
     if (this.#status.type !== "loading") {
       this.#tell({ ...this.#status, reports: this.reports.size });
     }

@@ -17,57 +17,64 @@ const isSame = (a: Report, b: Report): boolean =>
 export class ReportLayer {
   readonly name: string;
   readonly store: MemoryStore;
-  #reports: ReadonlyMap<string, Report> = new Map();
+  /** Also those that are shown later. */
+  #all: ReadonlyMap<string, Report> = new Map();
+  #shown: ReadonlyMap<string, Report> = new Map();
 
   constructor(name: string, fields: readonly FeatureField[]) {
     this.name = name;
     this.store = new MemoryStore([{ name, fields, features: [] }]);
   }
 
+  /** How many are shown. */
   get size(): number {
-    return this.#reports.size;
+    return this.#shown.size;
   }
 
+  /** Those that are shown. */
   get reports(): Iterable<Report> {
-    return this.#reports.values();
+    return this.#shown.values();
   }
 
-  /** When the next report is over. */
-  get nextEnd(): number | undefined {
-    const ends = [...this.#reports.values()].flatMap(({ endsAt }) => endsAt ?? []);
-    return ends.length === 0 ? undefined : Math.min(...ends);
+  /** When the next report begins or is over. */
+  get nextChange(): number | undefined {
+    const times = [...this.#all.values()].flatMap(
+      ({ id, startsAt, endsAt }) => (this.#shown.has(id) ? endsAt : startsAt) ?? [],
+    );
+    return times.length === 0 ? undefined : Math.min(...times);
   }
 
-  /** Has `reports` from now on, without those that are over. Gives the boxes in which it is different. */
-  async replace(reports: readonly Report[], now: number): Promise<readonly BoundingBox[]> {
-    return this.#change(
-      new Map(
-        reports
-          .filter(({ endsAt = Infinity }) => endsAt > now)
-          .map((report) => {
-            const before = this.#reports.get(report.id);
-            return [report.id, before && isSame(before, report) ? before : report];
-          }),
-      ),
+  /** Has `reports` from now on, without those that are over. Says whether others are shown. */
+  async replace(reports: readonly Report[], now: number): Promise<boolean> {
+    this.#all = new Map(
+      reports
+        .filter(({ endsAt = Infinity }) => endsAt > now)
+        .map((report) => {
+          const before = this.#all.get(report.id);
+          return [report.id, before && isSame(before, report) ? before : report];
+        }),
+    );
+    return this.#show(
+      new Map([...this.#all].filter(([, { startsAt = -Infinity }]) => startsAt <= now)),
     );
   }
 
-  /** Takes away what is over. Gives the boxes in which it was. */
-  async removeOver(now: number): Promise<readonly BoundingBox[]> {
-    return this.replace([...this.#reports.values()], now);
+  /** Shows what begins, and takes away what is over. Says whether others are shown. */
+  async update(now: number): Promise<boolean> {
+    return this.replace([...this.#all.values()], now);
   }
 
   /** The reports in a box in degrees, the lowest first. */
   async drawnIn(box: BoundingBox, signal: AbortSignal): Promise<readonly DrawnReport[]> {
     const [shapes = []] = await this.store.shapes(this.name, [box], signal);
     return shapes.flatMap(({ id, wkb }) => {
-      const report = this.#reports.get(id);
+      const report = this.#shown.get(id);
       return report === undefined ? [] : [{ wkb, report }];
     });
   }
 
-  async #change(next: ReadonlyMap<string, Report>): Promise<readonly BoundingBox[]> {
-    const before = this.#reports;
+  async #show(next: ReadonlyMap<string, Report>): Promise<boolean> {
+    const before = this.#shown;
     const layer = this.name;
     const edits: readonly FeatureEdit[] = [
       ...[...before.values()]
@@ -81,15 +88,16 @@ export class ReportLayer {
         }),
     ];
     if (edits.length === 0) {
-      return [];
+      return false;
     }
     // The store changes before it gives its promise, so the two are never different for others.
     const answer = this.store.edit(edits);
-    this.#reports = next;
+    this.#shown = next;
     try {
-      return (await answer).changed.map(({ bbox }) => bbox);
+      await answer;
+      return true;
     } catch (error) {
-      this.#reports = before;
+      this.#shown = before;
       throw error;
     }
   }

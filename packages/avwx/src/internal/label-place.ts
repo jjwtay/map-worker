@@ -1,18 +1,25 @@
 /** Finds where the text of an area goes: once for all of it, so that it is the same in every image. */
 import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
-type Position = readonly [x: number, y: number];
+export type Position = readonly [x: number, y: number];
 type Line = readonly Position[];
 
-/** Where a text goes, in degrees. */
+/** Where a text can go, in degrees. */
 export interface LabelPlace {
-  readonly at: Position;
+  /** The best one first. All are in the area, or on the line. */
+  readonly places: readonly Position[];
   /** The box around the part that it is in. A text that is larger has no room. */
   readonly box: BoundingBox;
+  /** Whether the text is on a line, which it can reach past. */
+  readonly isLine: boolean;
 }
 
 /** How many lines from west to east are looked at. */
 const ROWS = 15;
+/** Where to look between two edges on such a line. */
+const COLUMNS = [1 / 2, 1 / 4, 3 / 4] as const;
+/** Where to look on a line, as shares of its length. */
+const SHARES = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 7 / 8, 3 / 8, 5 / 8] as const;
 
 const lineOf = (positions: readonly (readonly number[])[]): Line =>
   positions.map(([x = 0, y = 0]) => [x, y]);
@@ -46,10 +53,10 @@ function distance([x, y]: Position, [[ax, ay], [bx, by]]: readonly [Position, Po
   return Math.hypot(x - ax - near * dx, y - ay - near * dy);
 }
 
-/** The place that is the furthest from every edge, of the middles of what is inside on some lines. */
-function insideOf(ring: Line, [, south, , north]: BoundingBox): Position | undefined {
+/** Places inside on some lines, the one that is the furthest from every edge first. */
+function insideOf(ring: Line, [, south, , north]: BoundingBox): readonly Position[] {
   const edges = edgesOf(ring);
-  const middles = Array.from({ length: ROWS }, (_, row) => {
+  const places = Array.from({ length: ROWS }, (_, row) => {
     const y = south + ((north - south) * (row + 0.5)) / ROWS;
     const crossings = edges
       .filter(([[, from], [, to]]) => from > y !== to > y)
@@ -57,30 +64,27 @@ function insideOf(ring: Line, [, south, , north]: BoundingBox): Position | undef
       .toSorted((a, b) => a - b);
     return crossings.flatMap((x, index): Position[] => {
       const next = crossings[index + 1];
-      return index % 2 === 1 || next === undefined ? [] : [[(x + next) / 2, y]];
+      return index % 2 === 1 || next === undefined
+        ? []
+        : COLUMNS.map((share) => [x + (next - x) * share, y]);
     });
   }).flat();
-  let best: Position | undefined;
-  let furthest = 0;
-  for (const middle of middles) {
-    const nearest = Math.min(...edges.map((edge) => distance(middle, edge)));
-    if (nearest > furthest) {
-      [best, furthest] = [middle, nearest];
-    }
-  }
-  return best;
+  return places
+    .map((place) => ({ place, room: Math.min(...edges.map((edge) => distance(place, edge))) }))
+    .toSorted((one, other) => other.room - one.room)
+    .map(({ place }) => place);
 }
 
-/** The place after half of the length of a line. */
-function halfOf(line: Line): Position {
+/** The place after a share of the length of a line. */
+function placeOn(line: Line, share: number): Position {
   const edges = edgesOf(line);
   const lengths = edges.map(([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay));
-  let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
+  let left = lengths.reduce((sum, length) => sum + length, 0) * share;
   for (const [index, [[ax, ay], [bx, by]]] of edges.entries()) {
     const length = lengths[index] ?? 0;
     if (length > 0 && left <= length) {
-      const share = left / length;
-      return [ax + (bx - ax) * share, ay + (by - ay) * share];
+      const part = left / length;
+      return [ax + (bx - ax) * part, ay + (by - ay) * part];
     }
     left -= length;
   }
@@ -107,11 +111,16 @@ function partsOf(geometry: FeatureGeometry): readonly Line[] {
 export const isAreaGeometry = ({ type }: FeatureGeometry): boolean =>
   type === "Polygon" || type === "MultiPolygon";
 
-export function labelPlace(geometry: FeatureGeometry): LabelPlace {
+/** Finds the places for a text: in an area that is filled, and otherwise on the line. */
+export function labelPlace(
+  geometry: FeatureGeometry,
+  isFilled: boolean = isAreaGeometry(geometry),
+): LabelPlace {
   const [largest = { line: [], box: [0, 0, 0, 0] as const }] = partsOf(geometry)
     .map((line) => ({ line, box: boxOf(line) }))
     .toSorted((a, b) => sizeOf(b.box) - sizeOf(a.box));
   const { line, box } = largest;
-  const inside = isAreaGeometry(geometry) ? insideOf(line, box) : undefined;
-  return { at: inside ?? halfOf(line), box };
+  const inside = isFilled && isAreaGeometry(geometry) ? insideOf(line, box) : [];
+  const isLine = inside.length === 0;
+  return { places: isLine ? SHARES.map((share) => placeOn(line, share)) : inside, box, isLine };
 }

@@ -16,11 +16,9 @@ import type { FoundFeature } from "@map-worker/features";
 import {
   CLICK_TOLERANCE,
   DRAWABLE_CRSS,
-  fromDegrees,
   projectionOf,
   resolutionOf,
   toDegrees,
-  WEB_MERCATOR,
 } from "@map-worker/features/drawing";
 
 import type { AvwxContract, AvwxLayer, AvwxProduct } from "../types.js";
@@ -33,8 +31,6 @@ import { WeatherLayer } from "./weather-layer.js";
 type Found = AvwxContract["info"]["application/geo+json"];
 
 const MINUTE = 60_000;
-/** With more changes than this, all images of the layer are drawn again. */
-const MOST_AREAS = 50;
 
 function layerOf(layer: AvwxProduct | AvwxLayer): AvwxLayer {
   const { product, ...more } = typeof layer === "string" ? { product: layer } : layer;
@@ -52,8 +48,6 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
   readonly #host: PluginHost<AvwxContract>;
   readonly #options: AvwxContract["options"];
   #layers: ReadonlyMap<string, WeatherLayer> = new Map();
-  /** The most units of web mercator that a pixel had in any image. */
-  #coarsest = 0;
 
   constructor(host: PluginHost<AvwxContract>, options: AvwxContract["options"]) {
     this.#host = host;
@@ -77,7 +71,8 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
           download,
           base,
           everyMs: refreshMinutes * MINUTE,
-          onChanged: (boxes) => this.#invalidate(weather, boxes),
+          // A change can move the texts of other reports, so it is not only where the change is.
+          onChanged: () => this.#host.invalidate({ layer: name }),
           onStatus: (status) => this.#host.send({ type: "status", layer: name, status }),
         });
         return [name, weather];
@@ -110,12 +105,11 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
 
   /** Draws the reports of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    if (request.crs === WEB_MERCATOR) {
-      this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
-    }
     const layer = this.#layerOf(request.layer);
     const margin = reachOf(layer.reports.reports);
-    return drawAreas(await this.#drawnIn(request, request.bbox, margin, signal), request, signal);
+    const drawn = await this.#drawnIn(request, request.bbox, margin, signal);
+    const labels = layer.labels(request.crs, resolutionOf(request));
+    return drawAreas(drawn, request, labels, signal);
   }
 
   /** Gives the reports at a pixel. */
@@ -182,25 +176,5 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
   ): Promise<readonly DrawnReport[]> {
     const box = toDegrees(projectionOf(request.crs), bbox, margin * resolutionOf(request));
     return this.#layerOf(request.layer).reports.drawnIn(box, signal);
-  }
-
-  #invalidate({ reports }: WeatherLayer, boxes: readonly BoundingBox[]): void {
-    const layer = reports.name;
-    if (boxes.length > MOST_AREAS) {
-      this.#host.invalidate({ layer });
-      return;
-    }
-    const projection = projectionOf(WEB_MERCATOR);
-    for (const bbox of boxes) {
-      // A text can reach past its area, the furthest in the coarsest image. It only has room there
-      // when it is not larger than the area, so the size of that is enough.
-      const [west, south, east, north] = fromDegrees(projection, bbox, 0);
-      const margin = Math.max(east - west, north - south) / 2 + 4 * this.#coarsest;
-      this.#host.invalidate({
-        layer,
-        crs: WEB_MERCATOR,
-        bbox: fromDegrees(projection, bbox, margin),
-      });
-    }
   }
 }

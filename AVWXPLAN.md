@@ -1,6 +1,6 @@
 # Plan: aviation weather
 
-A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
+A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs and G-AIRMETs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
 
 ## Goal
 
@@ -37,7 +37,7 @@ Each product of the Aviation Weather Center (AWC) is one layer, and only those t
 | IWXXM     | The international charts                          | `icaoSymbol`, `icaoStyle` | Later   |
 
 - **Names are unique in a worker,** so an option can change them.
-- **G-AIRMETs are snapshots,** each for one moment: five of them, three hours apart. The first version draws the latest one that is not after now. Drawn together, they would cover each other.
+- **G-AIRMETs are snapshots,** each for one moment: five of them, three hours apart. The first version draws the latest one that is not after now, and the first of an issue at once. One is over after three hours, also when the next has no such hazard. Drawn together, they would cover each other.
 - **TAFs come with a choice of the time.** They have periods, and one that is `TEMPO` or `BECMG` only has what changes. A request has a `time` already, so the core does not stand in the way.
 
 ## Loading
@@ -89,7 +89,7 @@ export default (url, { signal }) =>
 ### Keeping it up to date
 
 - **Every 5 minutes by default,** with an option, and never more than once a minute: AWC writes the files that often. A file that was loaded is only parsed when its bytes are not the same as before.
-- **Only what changed is drawn again.** New reports are compared with the old ones by their ids. `invalidate` gets the boxes of the changes in web mercator, or the whole layer when there are many.
+- **Only what changed is drawn again.** New reports are compared with the old ones by their ids. When any is different, all images of the layer are drawn again, since the texts of other reports can move.
 - **What is over goes away without a download:** a timer removes a SIGMET at its `validTo`, and changes to the next G-AIRMET. METARs and PIREPs fade out of the files themselves, but when loading fails they have to go too, after a limit that is an option.
 - **When loading fails, the old reports stay,** and it tries again, waiting longer each time. Old weather must not look like new weather, so an event says so.
 - **It never makes the plugin fail to load.** `init` does not wait for the weather, so the map is there at once, and the reports come when they are loaded.
@@ -135,7 +135,7 @@ There are 5,226 METARs, and a station plot is 160 pixels wide. Without a choice 
 The style of an area has dashes and a text, which the `Look` of `@map-worker/features/drawing` does not have. The package draws its areas itself, with `walkWkb` and the projections from there, so `features` is not changed for it.
 
 - **The text is in the area,** at a place that is worked out once for the whole area, not for the part in a tile. It is only drawn when it is not larger than the area.
-- **Texts can cover each other** where areas do: on December 28, 2026, two SIGMETs for mountain waves with other heights were in nearly the same place. It needs a choice that is the same in every image, as for stations, and has to be solved before the release.
+- **No text covers another of its layer.** Each area has several places for its text. For each scale, the texts of the whole layer are placed once, the smallest areas first, so they are the same in every image. One without room is left out until the map is closer. Texts of two layers can still cover each other.
 - **The dashes start at the first position of the ring,** also when that is far outside of the image, so that they fit from tile to tile.
 - **An area over the antimeridian** is already split by `@avwx-ts/geojson`. The edge along 180 degrees is not part of the hazard, and is not drawn.
 
@@ -176,10 +176,10 @@ Each step is a change of its own, with tests first. The tests use documents of A
 
 1. **This plan.**
 2. **`avwx-ts`: the drawing of a symbol as data,** and a release.
-3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. **Done,** but for texts that cover each other.
+3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. **Done.**
 4. **`pirep`,** the first symbols.
 5. **`metar`,** with the choice of stations.
-6. **`gairmet`.**
+6. **`gairmet`.** **Done,** before the others, since it needs no symbols.
 7. **A demo,** the documentation and the release.
 
 Whether it comes before or after `@map-worker/kml` and OGC API is not decided.

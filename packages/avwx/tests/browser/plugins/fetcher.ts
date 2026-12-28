@@ -1,5 +1,6 @@
 import type { AvwxFetcher } from "@map-worker/avwx";
 
+import { gairmetXml } from "../../gairmet-xml.ts";
 import { sigmetXml } from "../../sigmet-xml.ts";
 
 const EAST = [
@@ -10,7 +11,8 @@ const EAST = [
   [170, -10],
 ] as const;
 
-/** Answers without the network: a square, a SIGMET over the antimeridian, and one that ends soon. */
+/** Answers without the network: a square, a SIGMET over the antimeridian, and one that ends soon.
+ * The G-AIRMETs are a snapshot of one moment. */
 const fetcher: AvwxFetcher = async (url) => {
   const soon = [
     [40, -10],
@@ -19,6 +21,15 @@ const fetcher: AvwxFetcher = async (url) => {
     [40, 10],
     [40, -10],
   ] as const;
+  if (url === "https://aviationweather.gov/data/cache/gairmets.cache.xml.gz") {
+    const [now, later] = [0, 3].map((hours) => new Date(Date.now() + hours * 3_600_000));
+    return new Response(
+      gairmetXml([
+        { hazard: "TURB-LO", validAt: now },
+        { hazard: "IFR", series: "SIERRA", validAt: later },
+      ]),
+    );
+  }
   return url === "https://aviationweather.gov/data/cache/sigmets.cache.xml.gz"
     ? new Response(
         sigmetXml([

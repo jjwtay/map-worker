@@ -2,7 +2,7 @@
 
 A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows the weather for aviation. It loads the latest reports of the [Aviation Weather Center](https://aviationweather.gov/data/api/) in the web worker, keeps them up to date, and draws them with [avwx-ts](https://github.com/jjwtay/avwx-ts).
 
-**It is not published yet, and it only has SIGMETs.** [The plan](https://github.com/jjwtay/map-worker/blob/main/AVWXPLAN.md) says what comes next.
+**It is not published yet, and it only has SIGMETs and G-AIRMETs.** [The plan](https://github.com/jjwtay/map-worker/blob/main/AVWXPLAN.md) says what comes next.
 
 **It is not official, and it does not replace a weather briefing.** Reports can be missing, late or old.
 
@@ -20,12 +20,17 @@ import { wms } from "@map-worker/wms";
 
 const worker = new MapWorker();
 const weather = await worker.use(
-  avwx({ url: "/avwx.js", layers: ["sigmet"], proxy: "/proxy?url={url}" }),
+  avwx({ url: "/avwx.js", layers: ["gairmet", "sigmet"], proxy: "/proxy?url={url}" }),
 );
 
 const client = await worker.addProtocol(wms());
 await client.addLayers(weather);
 ```
+
+| Product   | What it shows                                                                       |
+| --------- | ----------------------------------------------------------------------------------- |
+| `sigmet`  | All SIGMETs of the world                                                            |
+| `gairmet` | The G-AIRMETs of the contiguous United States, as they are now, and freezing levels |
 
 `layers` has the names of products, or objects for another name or title: `{ product: "sigmet", name: "hazards", title: "Hazards" }`. It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
 
@@ -44,11 +49,12 @@ export default (url, { signal }) =>
 
 - **`base`** is a server of yours that has the files under the same paths, such as `/data/cache/sigmets.cache.xml.gz`.
 
-It loads the file with all current reports every 5 minutes. `refreshMinutes` changes that, to 1 at the least.
+It loads the files with all current reports every 5 minutes. `refreshMinutes` changes that, to 1 at the least.
 
 ## Old weather
 
 - **A SIGMET goes away when it is over,** also when nothing can be loaded.
+- **G-AIRMETs change to those of the next moment** by themselves, every three hours. The files have them for 12 hours.
 - **When loading fails, the reports from before stay,** and it tries again after 1 minute, then 2 and so on, but never later than usual. **Show that to your users,** since new reports are missing then:
 
 ```ts
@@ -68,7 +74,9 @@ weather.on("message", ({ layer, status }) => {
 
 ## What is drawn
 
-A SIGMET is an area in the color of its hazard, with its hazard and heights as text, such as `SEV TURB` over `250-390`, in hundreds of feet. The text is only there when it has room, so zoom in to see it. Where areas cover each other, their texts can too.
+A SIGMET is an area in the color of its hazard, with its hazard and heights as text, such as `SEV TURB` over `250-390`, in hundreds of feet. A G-AIRMET is lighter, with a dashed edge. A freezing level is a dotted line with its height.
+
+**An area can be there without its text.** It is only drawn when it fits in the area and covers no other text of the layer, so zoom in, or click, to see what it says. Two layers do not know of each other, so their texts can cover each other.
 
 **SIGMETs that begin later are drawn as well.** `validFrom` says when.
 
@@ -83,4 +91,4 @@ await features.getFeature({
 });
 ```
 
-The properties are those of `SigmetProperties` of [`@avwx-ts/geojson`](https://jjwtay.github.io/avwx-ts/packages/geojson), such as `topFtMsl` and `rawText`, and a `label` in English.
+The properties are those of `SigmetProperties` and `GairmetProperties` of [`@avwx-ts/geojson`](https://jjwtay.github.io/avwx-ts/packages/geojson), such as `topFtMsl` and `rawText`, and a `label` in English. The heights of G-AIRMETs are numbers here, with 0 for the surface. Where the base is the freezing level, `baseIsFreezingLevel` is `true` in place of `baseFtMsl`.

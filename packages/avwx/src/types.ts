@@ -2,8 +2,11 @@
 import type { PluginContract } from "@map-worker/core/plugin";
 import type { FoundFeature } from "@map-worker/features";
 
-/** What the plugin can show: `sigmet` is all SIGMETs of the world. */
-export type AvwxProduct = "sigmet";
+/**
+ * What the plugin can show: `sigmet` is all SIGMETs of the world, and `gairmet` the G-AIRMETs of the
+ * contiguous United States, as they are now.
+ */
+export type AvwxProduct = "sigmet" | "gairmet";
 
 /** A layer with the reports of a product. */
 export interface AvwxLayer {
@@ -32,7 +35,7 @@ export type AvwxStatus =
       readonly type: "loaded";
       /** When it was loaded, as in `2026-12-28T12:00:00.000Z`. */
       readonly loadedAt: string;
-      /** How many reports the layer has. */
+      /** How many reports the layer shows. */
       readonly reports: number;
       /** How many reports, or parts of them, could not be read. */
       readonly problems: number;
@@ -44,7 +47,7 @@ export type AvwxStatus =
       readonly message: string;
       /** When the reports were loaded that the layer still has. Not there when that never worked. */
       readonly loadedAt?: string;
-      /** How many reports the layer still has. */
+      /** How many reports the layer still shows. */
       readonly reports: number;
       /** When it is tried again. */
       readonly retryAt: string;
@@ -85,7 +88,7 @@ export interface AvwxContract extends PluginContract {
     readonly refresh: { readonly message: { readonly layer?: string }; readonly answer: void };
   };
   readonly events: {
-    /** A layer was loaded, could not be loaded, or has fewer reports since some are over. */
+    /** A layer was loaded, could not be loaded, or shows others since some began or are over. */
     readonly type: "status";
     readonly layer: string;
     readonly status: AvwxStatus;

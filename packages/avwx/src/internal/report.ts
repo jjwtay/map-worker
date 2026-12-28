@@ -11,6 +11,8 @@ export interface Report {
   readonly properties: Readonly<Record<string, FeatureValue>>;
   readonly style: AreaStyle;
   readonly label: LabelPlace;
+  /** From when it is shown, in milliseconds. Without it, at once. */
+  readonly startsAt?: number;
   /** When it is over, in milliseconds. Without it, it stays as long as the files have it. */
   readonly endsAt?: number;
 }
