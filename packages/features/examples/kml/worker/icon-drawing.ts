@@ -1,15 +1,16 @@
 /** Draws the icons of points, and finds those at a pixel. */
-import { type RenderRequest, yieldToMessages } from "@map-worker/core/plugin";
+import { yieldToMessages } from "@map-worker/core/plugin";
+import {
+  CLICK_TOLERANCE,
+  type DrawingView,
+  projectionOf,
+  walkWkb,
+} from "@map-worker/features/drawing";
+import type { Shape } from "@map-worker/features/store";
 
-import { projectionOf } from "../../../src/internal/projection.js";
-import { NEAR } from "../../../src/internal/renderer.js";
-import { walkWkb } from "../../../src/internal/wkb.js";
-import type { Shape } from "../../../src/store.js";
 import type { Icon } from "./icon.js";
 import type { Picture } from "./images.js";
 import { canvasOf, type Context } from "./overlay-drawing.js";
-
-type View = Pick<RenderRequest, "crs" | "bbox" | "width" | "height" | "pixelRatio">;
 
 /** How many icons to draw before looking whether anybody still waits for them. */
 const CHUNK = 1000;
@@ -80,7 +81,7 @@ export function stampOf(icon: Icon, picture: Picture, pixelRatio: number): Stamp
 }
 
 /** Goes through the points of a shape, in pixels of the image. */
-function eachPoint({ wkb }: Shape, view: View, visit: (x: number, y: number) => void): void {
+function eachPoint({ wkb }: Shape, view: DrawingView, visit: (x: number, y: number) => void): void {
   const { crs, bbox, width, height } = view;
   const [west, south, east, north] = bbox;
   const projection = projectionOf(crs);
@@ -99,7 +100,7 @@ function eachPoint({ wkb }: Shape, view: View, visit: (x: number, y: number) => 
 /** Draws the points that have a stamp, by the numbers of their looks. */
 export async function drawIcons(
   context: Context,
-  view: View,
+  view: DrawingView,
   points: readonly Shape[],
   stamps: ReadonlyMap<number, Stamp>,
   signal: AbortSignal,
@@ -123,10 +124,10 @@ export async function drawIcons(
 export function iconsAt(
   points: readonly Shape[],
   stamps: ReadonlyMap<number, Stamp>,
-  view: View,
+  view: DrawingView,
   { i, j, count }: { readonly i: number; readonly j: number; readonly count: number },
 ): readonly string[] {
-  const near = Math.ceil(NEAR * view.pixelRatio);
+  const near = Math.ceil(CLICK_TOLERANCE * view.pixelRatio);
   const size = 2 * near + 1;
   const context = canvasOf(size, size, { willReadFrequently: true });
   const found: string[] = [];

@@ -24,6 +24,13 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
   },
   { name: "@map-worker/features", slug: "features", dir: "packages/features" },
   {
+    name: "@map-worker/features/drawing",
+    slug: "features-drawing",
+    dir: "packages/features",
+    entry: "src/drawing.ts",
+    description: "For layer plugins of your own that draw shapes, which run in the worker.",
+  },
+  {
     name: "@map-worker/features/plugin",
     slug: "features-plugin",
     dir: "packages/features",

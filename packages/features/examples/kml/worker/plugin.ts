@@ -13,17 +13,20 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
-
-import { reachOf } from "../../../src/internal/look.js";
 import {
-  CRSS,
+  CLICK_TOLERANCE,
+  DRAWABLE_CRSS,
+  drawShapes,
   fromDegrees,
   projectionOf,
+  reachOf,
+  resolutionOf,
+  shapesAt,
   toDegrees,
   WEB_MERCATOR,
-} from "../../../src/internal/projection.js";
-import { drawShapes, NEAR, resolutionOf, shapesAt } from "../../../src/internal/renderer.js";
-import type { Shape } from "../../../src/store.js";
+} from "@map-worker/features/drawing";
+import type { Shape } from "@map-worker/features/store";
+
 import type { KmlContract, KmlOptions, KmlSource, NodeRef, TreeRow } from "../contract.js";
 import { KmlFile } from "./kml-file.js";
 import { type Icon, reachOfIcon } from "./icon.js";
@@ -85,7 +88,7 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
     return [...this.#files.values()].map(({ layer, tree }) => ({
       name: layer,
       title: tree.root.name,
-      crs: CRSS,
+      crs: DRAWABLE_CRSS,
       queryable: true,
     }));
   }
@@ -105,7 +108,7 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
     const file = this.#fileOf(request.layer);
-    const shapes = this.#shapes(file, request, request.bbox, 0);
+    const shapes = await this.#shapes(file, request, request.bbox, 0, signal);
     const overlays = file.overlays(this.#degrees(request, request.bbox, OUTLINE_REACH));
     const stamps = await this.#stamps(file, shapes, request.pixelRatio);
     signal.throwIfAborted();
@@ -124,13 +127,16 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
     return image;
   }
 
-  async featureInfo(request: InfoRequest<"application/geo+json">): Promise<Found | undefined> {
+  async featureInfo(
+    request: InfoRequest<"application/geo+json">,
+    signal: AbortSignal,
+  ): Promise<Found | undefined> {
     const { layer, bbox, width, height, i, j, featureCount: count } = request;
     const file = this.#fileOf(layer);
     const [west, south, east, north] = bbox;
     const [x, y] = [(east - west) / width, (north - south) / height];
     const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = this.#shapes(file, request, pixel, NEAR);
+    const near = await this.#shapes(file, request, pixel, CLICK_TOLERANCE, signal);
     const stamps = await this.#stamps(file, near, request.pixelRatio);
     const { icons, others } = split(near, file, stamps);
     const ids = [...iconsAt(icons, stamps, request, { i, j, count })];
@@ -138,7 +144,10 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
     if (ids.length === 0) {
       return undefined;
     }
-    const { features } = file.tables.query({ layer, ids, limit: ids.length, geometry: false });
+    const { features } = await file.store.query(
+      { layer, ids, limit: ids.length, geometry: false },
+      signal,
+    );
     return {
       type: "FeatureCollection",
       features: features
@@ -149,9 +158,10 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** The placemarks, for WFS. They can only be read. */
   readonly features: FeatureSource = {
-    describe: (layer) => this.#fileOf(layer).tables.describe(layer),
-    query: async (query) => this.#fileOf(query.layer).tables.query(query),
-    count: async (selection) => this.#fileOf(selection.layer).tables.count(selection),
+    describe: (layer) => this.#fileOf(layer).store.describe(layer),
+    query: async (query, signal) => this.#fileOf(query.layer).store.query(query, signal),
+    count: async (selection, signal) =>
+      this.#fileOf(selection.layer).store.count(selection, signal),
   };
 
   onRequest(
@@ -280,13 +290,14 @@ class KmlPlugin implements LayerPlugin<KmlContract> {
     throw new MapWorkerError("LayerNotDefined", `There is no layer "${layer}"`, layer);
   }
 
-  #shapes(
+  async #shapes(
     file: KmlFile,
     request: RenderRequest,
     bbox: BoundingBox,
     more: number,
-  ): readonly Shape[] {
-    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more));
+    signal: AbortSignal,
+  ): Promise<readonly Shape[]> {
+    return file.shapes(this.#degrees(request, bbox, this.#reach(file) + more), signal);
   }
 
   /** A box of an image in degrees, with a margin in pixels of the page. */

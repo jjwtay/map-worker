@@ -3,14 +3,18 @@
  * towards the poles. So the image is first drawn on a canvas that is even in degrees, and from
  * there row by row to where each row belongs.
  */
-import type { BoundingBox, RenderRequest } from "@map-worker/core/plugin";
+import type { BoundingBox } from "@map-worker/core/plugin";
+import {
+  type DrawingView,
+  type Projection,
+  projectionOf,
+  toDegrees,
+} from "@map-worker/features/drawing";
 
-import { type Projection, projectionOf, toDegrees } from "../../../src/internal/projection.js";
 import type { Picture } from "./images.js";
 import type { Corner, Overlay } from "./overlay.js";
 
 export type Context = OffscreenCanvasRenderingContext2D;
-type View = Pick<RenderRequest, "crs" | "bbox" | "width" | "height" | "pixelRatio">;
 type Point = readonly [x: number, y: number];
 
 /** The most parts in each direction that an image is cut into when its area is no parallelogram. */
@@ -42,7 +46,7 @@ interface Part {
 const clamp = (value: number, most: number): number => Math.max(0, Math.min(most, value));
 
 function partOf(
-  { bbox, width, height }: View,
+  { bbox, width, height }: DrawingView,
   { x: projectX, y: projectY, latitude }: Projection,
   corners: readonly Corner[],
 ): Part | undefined {
@@ -137,7 +141,7 @@ function drawBetween(
 }
 
 /** The corners in all places of the map where they can be seen: once more around the world. */
-function copiesOf({ corners }: Overlay, view: View): readonly (readonly Corner[])[] {
+function copiesOf({ corners }: Overlay, view: DrawingView): readonly (readonly Corner[])[] {
   const [west, , east]: BoundingBox = toDegrees(projectionOf(view.crs), view.bbox, 0);
   const x = corners.map(([longitude]) => longitude);
   return [-360, 0, 360]
@@ -148,7 +152,7 @@ function copiesOf({ corners }: Overlay, view: View): readonly (readonly Corner[]
 /** Draws an overlay with its image, or with its color when it has none. */
 export function drawOverlay(
   context: Context,
-  view: View,
+  view: DrawingView,
   overlay: Overlay,
   picture: Picture | undefined,
 ): void {
@@ -193,7 +197,7 @@ export function drawOverlay(
 export const OUTLINE_REACH = 3;
 
 /** Draws where an overlay is whose image cannot be had. */
-export function drawOutline(context: Context, view: View, overlay: Overlay): void {
+export function drawOutline(context: Context, view: DrawingView, overlay: Overlay): void {
   const { x: toX, y: toY } = projectionOf(view.crs);
   const [west, south, east, north] = view.bbox;
   const { width, height, pixelRatio } = view;

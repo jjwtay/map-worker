@@ -53,7 +53,7 @@ export function boxOf(row: Row | undefined): BoundingBox | undefined {
 
 export class MemoryLayer {
   readonly name: string;
-  readonly fields: readonly FeatureField[];
+  #fields: readonly FeatureField[];
   readonly #rows = new Map<string, Row>();
   readonly #index = new BoxIndex<Placed>();
   #nextOrder = 0;
@@ -61,7 +61,7 @@ export class MemoryLayer {
 
   private constructor({ name, fields, nextId }: SavedLayer) {
     this.name = name;
-    this.fields = fields;
+    this.#fields = fields;
     this.#nextId = nextId;
   }
 
@@ -83,6 +83,25 @@ export class MemoryLayer {
       layer.#nextOrder = Math.max(layer.#nextOrder, row.order + 1);
     }
     return layer;
+  }
+
+  get fields(): readonly FeatureField[] {
+    return this.#fields;
+  }
+
+  /** Adds all of the fields, or none and throws. The rows are not changed, so they lack them. */
+  addFields(fields: readonly FeatureField[]): void {
+    const names = new Set(this.#fields.map(({ name }) => name));
+    for (const { name, required = false } of fields) {
+      if (names.has(name)) {
+        throw new TypeError(`The field "${name}" is there already`);
+      }
+      if (required) {
+        throw new TypeError(`The field "${name}" is new, so it cannot be required`);
+      }
+      names.add(name);
+    }
+    this.#fields = [...this.#fields, ...fields];
   }
 
   /** The number for the next feature without an id. */
@@ -187,14 +206,12 @@ export class MemoryLayer {
   }
 
   read(row: Row, { fields, geometry = true }: FeatureQuery): MapFeature {
+    const names = fields ?? this.#fields.map(({ name }) => name);
     const { id, wkb, properties } = row;
     return {
       id,
       geometry: geometry && wkb !== undefined ? readWkb(wkb) : null,
-      properties:
-        fields === undefined
-          ? properties
-          : Object.fromEntries(fields.map((name) => [name, properties[name] ?? null])),
+      properties: Object.fromEntries(names.map((name) => [name, properties[name] ?? null])),
     };
   }
 

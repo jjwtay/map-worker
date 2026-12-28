@@ -21,6 +21,12 @@ const KINDS: Readonly<Record<FeatureGeometry["type"], ShapeKind>> = {
 /** Areas come first, so that lines and points of the same placemark are on top of them. */
 const ORDER: readonly ShapeKind[] = ["area", "line", "point"];
 
+/** Whether there is anything in the coordinates: a geometry can have no parts. */
+function hasPosition(coordinates: unknown): boolean {
+  return Array.isArray(coordinates) ? coordinates.some(hasPosition) : true;
+}
+
+/** The shapes of a geometry. All of them are somewhere. */
 export function shapesOf(geometry: Geometry | null): readonly KmlShape[] {
   if (geometry === null) {
     return [];
@@ -30,7 +36,7 @@ export function shapesOf(geometry: Geometry | null): readonly KmlShape[] {
       .flatMap(shapesOf)
       .toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   }
-  return [{ kind: KINDS[geometry.type], geometry }];
+  return hasPosition(geometry.coordinates) ? [{ kind: KINDS[geometry.type], geometry }] : [];
 }
 
 /** The box around both. */

@@ -12,9 +12,9 @@ import type { FeatureStore, Shape } from "../store-types.js";
 import type { FeatureLayer, FeaturesContract, FoundFeature } from "../types.js";
 import { checkRules, farthest, LayerStyle, type ScaleStyle } from "./layer-style.js";
 import { MemoryStore } from "./memory-store.js";
-import { CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
+import { DRAWABLE_CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
 import { readLayer } from "./read-data.js";
-import { drawShapes, NEAR, resolutionOf, shapesAt } from "./renderer.js";
+import { drawShapes, CLICK_TOLERANCE, resolutionOf, shapesAt } from "./renderer.js";
 import { SavedStore } from "./saved-store.js";
 
 type Found = FeaturesContract["info"]["application/geo+json"];
@@ -62,7 +62,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     return this.#options.layers.map(({ name, title = name }) => ({
       name,
       title,
-      crs: CRSS,
+      crs: DRAWABLE_CRSS,
       queryable: true,
     }));
   }
@@ -95,7 +95,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       west + (i + 1) * width,
       north - j * height,
     ] as const;
-    const near = await this.#shapes(request, bbox, NEAR, style, signal);
+    const near = await this.#shapes(request, bbox, CLICK_TOLERANCE, style, signal);
     const ids = shapesAt(near, style.looks, request, { i, j, count });
     if (ids.length === 0) {
       return undefined;

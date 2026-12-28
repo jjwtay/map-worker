@@ -52,7 +52,7 @@ export interface KmlSink<Node> {
   readonly problem: () => void;
   readonly missingStyle: () => void;
   /** Is called after each piece. */
-  readonly pieceDone: () => void;
+  readonly pieceDone: () => Promise<void>;
   readonly total: (bytes: number | undefined) => void;
   readonly bytes: (count: number) => void;
 }
@@ -116,7 +116,7 @@ export class KmlReader<Node> {
       signal.throwIfAborted();
       last = piece;
       this.#piece(piece);
-      this.#sink.pieceDone();
+      await this.#sink.pieceDone();
       // Images are drawn, and other files are loaded, between the pieces.
       await yieldToMessages();
     }
