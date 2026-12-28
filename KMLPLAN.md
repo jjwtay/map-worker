@@ -147,14 +147,14 @@ The first is suggested, if the store can add fields.
 ## Left out of the first version
 
 - **Editing and writing KML.** An edit would have to keep all that the plugin does not know.
-- **`NetworkLink` and `Region`,** which load more files by what is on the map. They are the most likely to come next.
+- **`NetworkLink`,** which loads other files. It comes [right after the first version](https://github.com/jjwtay/map-worker/issues/20), and whether `Region` is part of it is decided there.
 - **Labels** of placemarks. `features` has none either, and both should get them together.
 - **Heights, 3D models, tours, and screen and photo overlays.** The images of `@map-worker/view` would need the heights.
 - **Saving in IndexedDB.** The application can keep the file.
 
 ## Order
 
-Each step is a change of its own, with tests first.
+All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`. [The issue](https://github.com/jjwtay/map-worker/issues/19) has how far it is. Each step is a change of its own, with tests first.
 
 1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. This decides what the entry point of `features` needs.
@@ -162,12 +162,12 @@ Each step is a change of its own, with tests first.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it.
 5. **The fields for WFS,** before the first release.
 6. **The release.**
+7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
 
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.
 
 ## Open
 
-- Does this come before OGC API – Tiles and – Maps, which are next in `PLAN.md`?
 - What is the name of a value in `ExtendedData` that is called `name`, `description` or `node`? `@kml-ts/geojson` now leaves out one that has the name of another property.
 - XYZ and WMTS should work without a change, but nothing tests that yet.
 - One icon or overlay that arrives late makes images outdated. For icons, the demo drops those of the whole file. Is that good enough for files with many icons?
