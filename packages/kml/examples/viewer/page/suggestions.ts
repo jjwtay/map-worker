@@ -48,6 +48,36 @@ export const SMALL: readonly Suggestion[] = [
     content: "5 shapes",
   },
   {
+    name: "Links to other files",
+    about:
+      "A KMZ that loads another file in it, which has a hidden one. One link leads back, and one leads nowhere",
+    credit: { text: "made for this demo", url: "https://github.com/jjwtay/map-worker" },
+    url: "./network-links.kmz",
+    bytes: 1_260,
+    content: "4 links",
+  },
+  {
+    name: "Storm outlooks of the USA",
+    about:
+      "Where storms are expected in the next 8 days, each day in a file of its own. All but the first are hidden at first",
+    credit: { text: "NOAA Storm Prediction Center", url: "https://www.spc.noaa.gov/gis/" },
+    url: "https://www.spc.noaa.gov/products/outlook/SPC_outlooks.kml",
+    bytes: 2_988,
+    content: "8 links",
+  },
+  {
+    name: "Earthquakes of this week",
+    about:
+      "Of magnitude 2.5 and more, from a link. A hidden one has the tectonic plates, which need a proxy",
+    credit: {
+      text: "USGS",
+      url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/kml.php",
+    },
+    url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week_age_link.kml",
+    bytes: 889,
+    content: "2 links",
+  },
+  {
     name: "Hurricane Ian",
     about: "The track of 2022, with folders for each kind of data",
     credit: { text: "NOAA National Hurricane Center", url: "https://www.nhc.noaa.gov/gis/" },

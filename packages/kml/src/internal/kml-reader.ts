@@ -15,8 +15,8 @@ import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { KmlFile } from "../types.js";
 import type { KmlStyle } from "./looks.js";
-import type { GroundOverlay, KmlFeature } from "./overlay.js";
-import { archiveLookup } from "./file-images.js";
+import type { GroundOverlay, KmlFeature, NetworkLink } from "./overlay.js";
+import type { Archive } from "./archives.js";
 import { bytesOf, openSource } from "./source.js";
 import type { Web } from "./web.js";
 import type { Geometry } from "./geometry.js";
@@ -45,8 +45,9 @@ export interface KmlSink<Node> {
     geometry: Geometry | null,
     visible: boolean,
   ) => void;
-  /** Finds the other files of an archive, such as the images of overlays, by a link. */
-  readonly archive: (lookup: (link: string) => ZipEntry | undefined) => void;
+  /** The file is an archive. This is called before all that is in it. */
+  readonly archive: (archive: Archive) => void;
+  readonly link: (parent: Node, feature: NetworkLink, visible: boolean) => void;
   /** What is not drawn, such as an overlay of the screen. */
   readonly other: (parent: Node, feature: KmlFeature) => void;
   /** The styles of a placemark, which can come long after it. */
@@ -95,7 +96,8 @@ export class KmlReader<Node> {
     this.#web = web;
   }
 
-  async read(source: KmlFile, signal: AbortSignal): Promise<void> {
+  /** @param within - The archive that the file is from, when it is not the archive itself. */
+  async read(source: KmlFile, signal: AbortSignal, within?: Archive): Promise<void> {
     const { chunks, isKmz, total } = await openSource(source, this.#web, this.#sink.bytes, signal);
     this.#sink.total(total);
     const options = {
@@ -109,6 +111,15 @@ export class KmlReader<Node> {
       maxKmlBytes: MAX_KML_BYTES,
     } as const;
     const archive = isKmz ? await bytesOf(chunks) : undefined;
+    // Only the table of contents is read here, and a file when it is needed.
+    const own = archive === undefined ? undefined : await fflateAdapter.read(archive);
+    const entries = own ?? within?.entries;
+    const main = entries?.find(({ path }) =>
+      own === undefined ? path === within?.path : /\.kml$/i.test(path),
+    );
+    if (own !== undefined) {
+      this.#sink.archive({ path: main?.path ?? "doc.kml", entries: own });
+    }
     const pieces =
       archive === undefined
         ? parseKmlStream(chunks, saxAdapter, options)
@@ -121,12 +132,6 @@ export class KmlReader<Node> {
       await this.#sink.pieceDone();
       // Images are drawn, and other files are loaded, between the pieces.
       await yieldToMessages();
-    }
-    // Only the table of contents is read here, and a file when it is needed.
-    const entries = archive === undefined ? undefined : await fflateAdapter.read(archive);
-    const main = entries?.find(({ path }) => /\.kml$/i.test(path));
-    if (entries !== undefined) {
-      this.#sink.archive(archiveLookup(main?.path ?? "doc.kml", entries));
     }
     if (last !== undefined && this.#waiting.length > 0) {
       const styleOf =
@@ -200,6 +205,8 @@ export class KmlReader<Node> {
           if (!this.#style(node, feature, styleOf)) {
             this.#later(node, feature);
           }
+        } else if (feature.kind === "NetworkLink") {
+          this.#sink.link(parent, feature, shown);
         } else if (feature.kind === "GroundOverlay") {
           this.#sink.overlay(parent, feature, content?.geometry ?? null, shown);
         } else {

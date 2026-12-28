@@ -2,6 +2,7 @@
 import type { ZipEntry } from "@kml-ts/parser";
 
 import type { Images } from "./images.js";
+import { Archives } from "./archives.js";
 import type { Web } from "./web.js";
 
 /** The most bytes of one image in an archive, unpacked from it: 300 MB. */
@@ -12,57 +13,35 @@ type Found =
   | { readonly type: "ready"; readonly blob: Blob }
   | { readonly type: "failed"; readonly message: string };
 
-/** Stands for an archive, so that its paths can be those of a URL. */
-const HOST = "http://archive/";
-
 const LOADING: Found = { type: "loading" };
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-// A URL has all rules for `..`, `\` and escapes, and the archive is the server.
-const pathOf = (link: string, base: string): string => {
-  const { pathname } = new URL(link, base);
-  try {
-    return decodeURIComponent(pathname).toLowerCase();
-  } catch {
-    return pathname.toLowerCase();
-  }
-};
-
-/** Finds files of an archive by the links in its main KML file. */
-export function archiveLookup(
-  main: string,
-  entries: readonly ZipEntry[],
-): (link: string) => ZipEntry | undefined {
-  // Icons of styles in other KML files have links that start from the main one, too.
-  const base = new URL(main, HOST).href;
-  const byPath = new Map<string, ZipEntry>();
-  for (const entry of entries) {
-    const path = `/${entry.path.replaceAll("\\", "/").toLowerCase()}`;
-    if (!byPath.has(path)) {
-      byPath.set(path, entry);
-    }
-  }
-  return (link) => byPath.get(pathOf(link, base));
-}
 
 export class FileImages {
   readonly #found = new Map<string, Found>();
   readonly #web: Web;
   readonly #images: Images;
   readonly #signal: AbortSignal;
+  readonly #archives: Archives;
   /** The address of the KML file, when it is from the web. */
   readonly #base: string | undefined;
   /** Not there while the file is loading, since the archive is looked at after that. */
   #inArchive: ((link: string) => ZipEntry | undefined) | undefined;
   #isLoaded = false;
 
-  constructor(web: Web, images: Images, base: string | undefined, signal: AbortSignal) {
+  constructor(
+    web: Web,
+    images: Images,
+    base: string | undefined,
+    signal: AbortSignal,
+    archives = new Archives(),
+  ) {
     this.#web = web;
     this.#images = images;
     this.#base = base;
     this.#signal = signal;
+    this.#archives = archives;
   }
 
   /** The file is read. With an archive, its images can be found now. */
@@ -128,8 +107,9 @@ export class FileImages {
   }
 
   async #load(link: string, isAbsolute: boolean): Promise<Blob> {
-    if (!isAbsolute && this.#inArchive !== undefined) {
-      const entry = this.#inArchive(link);
+    const isInLinked = isAbsolute && Archives.has(link);
+    if (isInLinked || (!isAbsolute && this.#inArchive !== undefined)) {
+      const entry = isInLinked ? this.#archives.find(link) : this.#inArchive?.(link);
       if (entry === undefined) {
         throw new Error(`The archive has no file "${link}"`);
       }

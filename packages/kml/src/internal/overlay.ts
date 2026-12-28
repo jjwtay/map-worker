@@ -6,6 +6,8 @@ import type { Geometry } from "./geometry.js";
 export type KmlFeature = NonNullable<KmlDocument["kml"]["AbstractFeatureGroup"]>;
 export type GroundOverlay = Extract<KmlFeature, { readonly kind: "GroundOverlay" }>;
 
+export type NetworkLink = Extract<KmlFeature, { readonly kind: "NetworkLink" }>;
+
 /** In degrees. The longitude can be more than 180, for what goes over the antimeridian. */
 export type Corner = readonly [longitude: number, latitude: number];
 /** The lower left corner of the image, and the others counterclockwise. */

@@ -10,7 +10,16 @@ import type { Icon } from "./icon.js";
 import { Images } from "./images.js";
 import { KmlReader, type KmlSink } from "./kml-reader.js";
 import { Looks } from "./looks.js";
-import { type GroundOverlay, type KmlFeature, type Overlay, overlayOf } from "./overlay.js";
+import { type Link, Links } from "./links.js";
+import { Origin } from "./origin.js";
+import {
+  type GroundOverlay,
+  type KmlFeature,
+  type NetworkLink,
+  type Overlay,
+  overlayOf,
+} from "./overlay.js";
+import { archiveLookup, Archives } from "./archives.js";
 import { FileImages } from "./file-images.js";
 import { titleOf } from "./title.js";
 import { KmlTree, type TreeNode } from "./tree.js";
@@ -28,13 +37,33 @@ function timesOf(properties: object): unknown {
   return typeof track === "object" && track !== null && "times" in track ? track.times : undefined;
 }
 
+/** The link of any version of KML. */
+function hrefOf(link: NetworkLink): string {
+  const found =
+    "AbstractLinkGroup" in link
+      ? link.AbstractLinkGroup
+      : "Link" in link || "Url" in link
+        ? (link.Link ?? link.Url)
+        : undefined;
+  return found?.href?.trim() ?? "";
+}
+
+/** The most bytes of a linked KML file in an archive, unpacked from it: 1.5 GB. */
+const MAX_KML_BYTES = 1_500_000_000;
+
 export class LoadedFile {
   readonly name: string;
   readonly tree: KmlTree;
   readonly store: MemoryStore;
   readonly #fields: Fields;
-  /** What could not be read of the file. */
+  /** What could not be read of the file, and of those that it links to. */
   #problems = 0;
+  #missingStyles = 0;
+  readonly #archives = new Archives();
+  readonly #links: Links;
+  readonly #followsLinks: boolean;
+  #onPiece = (): void => {};
+  #onLinks: (hasEnded: boolean) => void = () => {};
   /** The features of the piece that is being read. */
   #added: FeatureEdit[] = [];
   /** The box of each feature that is in the store, by the number in its id. */
@@ -60,6 +89,7 @@ export class LoadedFile {
     readonly source: KmlFile,
     web = new Web(),
     images = new Images(),
+    followsLinks = true,
   ) {
     const { name, title = name, data } = source;
     this.name = name;
@@ -69,12 +99,20 @@ export class LoadedFile {
     this.tree = new KmlTree(title);
     this.#web = web;
     const base = typeof data === "string" ? data : undefined;
-    this.#fileImages = new FileImages(web, images, base, this.#loading.signal);
+    this.#fileImages = new FileImages(web, images, base, this.#loading.signal, this.#archives);
+    this.#followsLinks = followsLinks;
+    this.#links = new Links(
+      async (link) => this.#follow(link),
+      (hasEnded) => this.#onLinks(hasEnded),
+    );
     this.store = new MemoryStore([{ name: this.name, fields: FIRST_FIELDS, features: [] }]);
   }
 
   get status(): KmlStatus {
-    return this.#status;
+    // Files that are linked can have problems long after the file itself is loaded.
+    return this.#status.type === "loaded"
+      ? { ...this.#status, problems: this.#problems, missingStyles: this.#missingStyles }
+      : this.#status;
   }
 
   /** The box around all that it has so far. Hidden overlays only count when there is nothing else. */
@@ -96,73 +134,136 @@ export class LoadedFile {
     this.#fileImages.dispose();
   }
 
-  /** Reads the file. A failure is in its `status`. */
-  async load(onPiece: () => void): Promise<void> {
+  /** Shows or hides what is in a node, and loads the links in it. Gives the shapes that changed. */
+  show(node: TreeNode, shown: boolean): readonly TreeNode[] {
+    const changed = this.tree.setShown(node, shown);
+    if (shown) {
+      this.#links.startShown();
+      this.#links.retry(changed);
+    }
+    return changed;
+  }
+
+  /** Tries the links that failed again. Says whether there were any. */
+  retryLinks(): boolean {
+    return this.#links.retry();
+  }
+
+  /**
+   * Reads the file. A failure is in its `status`. It does not wait for the files that it links to.
+   *
+   * @param onPiece - Is called after each piece, also of files that are linked.
+   * @param onLinks - Is called when the state of a link is another one, and whether one has ended.
+   */
+  async load(onPiece: () => void, onLinks: (hasEnded: boolean) => void = () => {}): Promise<void> {
+    this.#onPiece = onPiece;
+    this.#onLinks = onLinks;
     const { source } = this;
     const start = performance.now();
-    const counts = { missingStyles: 0, bytes: 0 };
+    let count = 0;
     let total: number | undefined = source.bytes;
     const progress = (): void => {
       this.#status = {
         type: "loading",
-        bytes: counts.bytes,
+        bytes: count,
         ...(total !== undefined && { total }),
       };
     };
+    const base = typeof source.data === "string" ? source.data : undefined;
+    try {
+      const origin = await this.#read(source, this.tree.root, new Origin(base), {
+        total: (bytes) => {
+          total = bytes;
+        },
+        bytes: (more) => {
+          count += more;
+          progress();
+        },
+      });
+      const { archive } = origin;
+      this.#fileImages.loaded(archive && archiveLookup(archive.path, archive.entries));
+      const milliseconds = performance.now() - start;
+      this.#status = { type: "loaded", milliseconds, problems: 0, missingStyles: 0 };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.#status = { type: "failed", message };
+      return;
+    }
+    this.#links.startShown();
+  }
+
+  /** Reads what a link leads to into its node. */
+  async #follow({ node, href, origin }: Link): Promise<void> {
+    const address = origin.follow(href);
+    let [data, next]: [Blob | string, Origin] = [address, origin.next(address)];
+    if (Archives.has(address)) {
+      const entry = this.#archives.find(address);
+      if (entry === undefined) {
+        throw new Error(`The archive has no file "${href}"`);
+      }
+      const bytes = await entry.bytes({ maxBytes: MAX_KML_BYTES });
+      data = new Blob([new Uint8Array(bytes)]);
+      const entries = origin.archive?.entries ?? [];
+      next = origin.next(address, { path: entry.path, entries });
+    }
+    await this.#read({ name: this.name, data }, node, next);
+    KmlTree.linkLoaded(node);
+    this.#links.startShown();
+  }
+
+  /** Reads a document into a node, and gives where it is from, which can be in an archive. */
+  async #read(
+    source: KmlFile,
+    root: TreeNode,
+    from: Origin,
+    { total, bytes }: Partial<Pick<KmlSink<TreeNode>, "total" | "bytes">> = {},
+  ): Promise<Origin> {
     const { tree } = this;
-    let inArchive: Parameters<KmlSink<TreeNode>["archive"]>[0] | undefined;
+    let origin = from;
+    // The links of the file itself stay as they are, for messages.
+    const resolve = (href: string): string => (from.level === 0 ? href : origin.resolve(href));
+    // The link can be hidden while its file is loading.
+    const isShown = (visible: boolean): boolean => visible && root.link?.isShown !== false;
     const sink: KmlSink<TreeNode> = {
-      root: tree.root,
-      piece: (root) => this.#fields.addSchemas(root),
+      root,
+      piece: (outermost) => this.#fields.addSchemas(outermost),
       container: (parent, { name = "", open = false }) =>
         tree.add(parent, { name: name.trim() || "Folder", kind: "folder", container: true, open }),
       placemark: (parent, feature, content, visible) =>
-        this.#placemark(parent, feature, content, visible),
+        this.#placemark(parent, feature, content, isShown(visible)),
       overlay: (parent, feature, geometry, visible) =>
-        this.#overlay(parent, feature, geometry, visible),
-      archive: (lookup) => {
-        inArchive = lookup;
+        this.#overlay(parent, feature, geometry, isShown(visible), resolve),
+      archive: (archive) => {
+        origin = from.inside(archive, this.#archives.add(archive));
       },
+      link: (parent, feature, visible) => this.#link(parent, feature, isShown(visible), origin),
       other: (parent, { name = "", kind }) => {
         tree.add(parent, { name: name.trim() || kind.replace(/^gx:/, ""), kind: "other" });
       },
       styles: (node, normal, highlight) => {
         for (const feature of this.#featuresOf(node.id)) {
           const { kind = "area" } = this.#drawn[feature] ?? {};
-          this.#normal[feature] = this.#looks.numberOf(normal, kind, node.id);
-          this.#highlight[feature] = this.#looks.numberOf(highlight, kind, node.id);
+          this.#normal[feature] = this.#looks.numberOf(normal, kind, node.id, resolve);
+          this.#highlight[feature] = this.#looks.numberOf(highlight, kind, node.id, resolve);
         }
       },
       problem: () => {
         this.#problems += 1;
       },
       missingStyle: () => {
-        counts.missingStyles += 1;
+        this.#missingStyles += 1;
       },
-      total: (bytes) => {
-        total = bytes;
-      },
-      bytes: (count) => {
-        counts.bytes += count;
-        progress();
-      },
+      total: total ?? (() => {}),
+      bytes: bytes ?? (() => {}),
       pieceDone: async () => {
         await this.#keep();
-        onPiece();
+        this.#onPiece();
       },
     };
-    try {
-      await new KmlReader(sink, this.#web).read(source, this.#loading.signal);
-      this.#fileImages.loaded(inArchive);
-      // The sort is stable, so of those with the same order the first in the file is the lowest.
-      this.#overlays = new Map([...this.#overlays].toSorted(([, a], [, b]) => a.order - b.order));
-      const milliseconds = performance.now() - start;
-      const { missingStyles } = counts;
-      this.#status = { type: "loaded", milliseconds, problems: this.#problems, missingStyles };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.#status = { type: "failed", message };
-    }
+    await new KmlReader(sink, this.#web).read(source, this.#loading.signal, from.archive);
+    // The sort is stable, so of those with the same order the first in the file is the lowest.
+    this.#overlays = new Map([...this.#overlays].toSorted(([, a], [, b]) => a.order - b.order));
+    return origin;
   }
 
   /** What is to be drawn in a box, the lowest first, each with the number of its look. */
@@ -248,7 +349,12 @@ export class LoadedFile {
 
   #describe(node: TreeNode): KmlNode {
     const image = this.missingImageOf(node.id);
-    return { ...KmlTree.describe(node), ...(image !== undefined && { image }) };
+    const link = this.#links.stateOf(node.id);
+    return {
+      ...KmlTree.describe(node),
+      ...(link !== undefined && { link }),
+      ...(image !== undefined && { image }),
+    };
   }
 
   /** Puts the features of a piece into the store. */
@@ -256,10 +362,13 @@ export class LoadedFile {
     const edits = this.#added;
     this.#added = [];
     this.store.addFields(this.name, this.#fields.takeAdded());
-    // Each of them has a geometry with positions, so there is one box for each, in their order.
+    // Each of them has a geometry with positions, so there is one box for each, in their order. Other
+    // files can be read at the same time, so the first of them is not always the next one.
+    const [first] = edits;
+    const start = first?.type === "insert" ? Number(first.feature.id) : 0;
     const { changed } = await this.store.edit(edits);
-    for (const { bbox } of changed) {
-      this.#boxes.push(bbox);
+    for (const [index, { bbox }] of changed.entries()) {
+      this.#boxes[start + index] = bbox;
       this.#box = union(this.#box, bbox);
     }
   }
@@ -279,13 +388,15 @@ export class LoadedFile {
     feature: GroundOverlay,
     geometry: Geometry | null,
     visible: boolean,
+    resolve: (href: string) => string,
   ): void {
     const name = feature.name?.trim() || "GroundOverlay";
-    const overlay = overlayOf(this.tree.size, feature, geometry);
-    if (overlay === undefined) {
+    const found = overlayOf(this.tree.size, feature, geometry);
+    if (found === undefined) {
       this.tree.add(parent, { name, kind: "other" });
       return;
     }
+    const overlay = { ...found, href: found.href && resolve(found.href) };
     this.tree.add(parent, { name, kind: "overlay", shown: visible });
     this.#overlays.set(overlay.node, overlay);
     if (visible) {
@@ -293,6 +404,20 @@ export class LoadedFile {
     } else {
       this.#hiddenBox = union(this.#hiddenBox, overlay.bbox);
     }
+  }
+
+  #link(parent: TreeNode, feature: NetworkLink, visible: boolean, origin: Origin): void {
+    const { name = "", open = false, Region } = feature;
+    const title = name.trim() || "NetworkLink";
+    const href = hrefOf(feature);
+    if (!this.#followsLinks || href === "") {
+      this.tree.add(parent, { name: title, kind: "other" });
+      return;
+    }
+    // Files that are split into thousands say with regions which of them are needed.
+    const shown = visible && Region === undefined;
+    const link = { kind: "folder", container: true, isLink: true } as const;
+    this.#links.add(this.tree.add(parent, { ...link, name: title, open, shown }), href, origin);
   }
 
   #placemark(

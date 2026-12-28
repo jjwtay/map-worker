@@ -27,6 +27,13 @@ export interface KmlOptions {
    * @defaultValue None.
    */
   readonly fetcher?: string | URL;
+  /**
+   * Whether the files that network links lead to are loaded: up to 100 for each file, and up to 5
+   * levels away from it. With `false`, a file of a stranger cannot load other KML files.
+   *
+   * @defaultValue `true`
+   */
+  readonly networkLinks?: boolean;
 }
 
 /** The file with a URL that the worker, whose own base is another one, can load. */
@@ -56,6 +63,7 @@ export function kml({
   files = [],
   proxy,
   fetcher,
+  networkLinks,
 }: KmlOptions): ClientPlugin<PluginHandle<KmlContract>> {
   return async (worker) =>
     worker.addPlugin<KmlContract>({
@@ -63,6 +71,7 @@ export function kml({
       options: {
         files: files.map(forWorker),
         ...(proxy !== undefined && { proxy }),
+        ...(networkLinks !== undefined && { networkLinks }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
       },
     });

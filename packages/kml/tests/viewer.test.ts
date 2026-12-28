@@ -35,8 +35,17 @@ function fakeWorker(content: Content) {
     given.most = Math.max(given.most, nodes.length);
     return { parent: found.node, nodes };
   };
+  /** Puts more into a node, as a link that was loaded does. */
+  const more = (name: string, inside: Content): void => {
+    const at = idOf(name);
+    const ids = inside.map((one) => (typeof one === "string" ? add(one, false, []) : add(...one)));
+    const before = all[at];
+    if (before === undefined) throw new Error("no node");
+    const now = [...before.inside, ...ids];
+    all[at] = { node: { ...before.node, children: now.length }, inside: now };
+  };
   const idOf = (name: string) => all.findIndex(({ node }) => node.name === name);
-  return { ask, given, idOf };
+  return { ask, given, idOf, more };
 }
 
 const LOADED = { type: "loaded", milliseconds: 1, problems: 0, missingStyles: 0 } as const;
@@ -55,6 +64,17 @@ function start(content: Content) {
 
 describe("the rows of the tree", () => {
   const CONTENT: Content = [["a", true, ["a1", "a2"]], ["b", false, [["c", true, ["c1"]]]], "p"];
+
+  it("grow when a link in them was loaded", async () => {
+    const { tree, names, more } = start(["p", ["b", true, []]]);
+    expect(await names()).toEqual(["0file", "1p", "1b"]);
+    more("b", ["b1", "b2"]);
+    tree.linksChanged("f");
+    expect(await names()).toEqual(["0file", "1p", "1b", "2b1", "2b2"]);
+    more("b", ["b3"]);
+    tree.linksChanged("f");
+    expect(await names()).toEqual(["0file", "1p", "1b", "2b1", "2b2", "2b3"]);
+  });
 
   it("are those of what is open, at first as the file says", async () => {
     const { tree, names, setOpen } = start(CONTENT);

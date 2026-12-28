@@ -66,7 +66,10 @@ export interface KmlNode {
   readonly name: string;
   /** `other` is for what is not drawn, such as an overlay of the screen. */
   readonly kind: "file" | "folder" | "area" | "line" | "point" | "overlay" | "other";
-  /** Whether what is in it is drawn. `none` is for what has nothing to draw. */
+  /**
+   * Whether what is in it is drawn. `none` is for what has nothing to draw. A network link that is
+   * not loaded can be shown, too.
+   */
   readonly shown: "all" | "some" | "off" | "none";
   /** How many nodes are directly in it. */
   readonly children: number;
@@ -74,6 +77,13 @@ export interface KmlNode {
   readonly shapes: number;
   /** Whether the file says that a folder is open at first. */
   readonly open: boolean;
+  /**
+   * For a network link: how far the file is that it leads to. One that is hidden waits until it is
+   * shown, and so does one with a region. One that failed is tried again when it is shown again.
+   */
+  readonly link?:
+    | { readonly type: "waiting" | "loading" | "loaded" }
+    | { readonly type: "failed"; readonly message: string };
   /** The image of an overlay or icon that is not there: it is loading, or why it cannot be shown. */
   readonly image?:
     | { readonly type: "loading" }
@@ -112,6 +122,8 @@ export interface KmlContract extends PluginContract {
         readonly files?: readonly KmlFile[];
         /** The address of a proxy, with `{url}` where the link goes. */
         readonly proxy?: string;
+        /** Whether the files that network links lead to are loaded. They are without this. */
+        readonly networkLinks?: boolean;
         /** The complete URL of a module that downloads, which the worker imports. */
         readonly fetcher?: string;
       }
@@ -137,8 +149,8 @@ export interface KmlContract extends PluginContract {
     /** Says where a node is. */
     readonly place: { readonly message: KmlNodeRef; readonly answer: KmlPlace };
     /**
-     * Uses another proxy from now on, or none. Images that could not be loaded are tried again. It
-     * is an error when there is a `fetcher`.
+     * Uses another proxy from now on, or none. Images and linked files that could not be loaded are
+     * tried again. It is an error when there is a `fetcher`.
      */
     readonly proxy: {
       readonly message: { readonly proxy: string | undefined };
@@ -155,6 +167,14 @@ export interface KmlContract extends PluginContract {
     | {
         /** The `image` of some nodes of a file is another one now. */
         readonly type: "images";
+        readonly file: string;
+      }
+    | {
+        /**
+         * The `link` of some nodes of a file is another one now, or there is more in them. The
+         * `bbox` of the status of the file can be larger.
+         */
+        readonly type: "links";
         readonly file: string;
       };
   readonly info: {
