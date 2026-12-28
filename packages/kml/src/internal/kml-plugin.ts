@@ -206,7 +206,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     if (typeof data === "string" && !URL.canParse(data)) {
       throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
     }
-    const file = new LoadedFile(source, this.#web, this.#images);
+    const file = new LoadedFile(source, this.#web, this.#images, this.#options?.networkLinks);
     this.#files.set(name, file);
     return file;
   }
@@ -235,10 +235,23 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
       }
       if (now - lastProgress > PROGRESS) {
         lastProgress = now;
-        this.#sendStatus(file);
+        if (file.status.type === "loading") {
+          this.#sendStatus(file);
+        } else {
+          this.#sendLinks(file);
+        }
       }
     };
-    void file.load(onPiece).then(() => {
+    const onLinks = (hasEnded: boolean): void => {
+      if (this.#files.get(file.name) === file) {
+        if (hasEnded) {
+          this.#seen.add(file);
+          this.#host.invalidate({ layer: file.name });
+        }
+        this.#sendLinks(file);
+      }
+    };
+    void file.load(onPiece, onLinks).then(() => {
       if (this.#files.get(file.name) === file) {
         this.#seen.add(file);
         this.#host.invalidate({ layer: file.name });
@@ -255,7 +268,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   #show({ file: name, node }: KmlNodeRef, shown: boolean): void {
     const file = this.#fileOf(name);
-    const box = file.boxOf(file.tree.setShown(file.node(node), shown));
+    const box = file.boxOf(file.show(file.node(node), shown));
     if (box !== undefined) {
       this.#invalidate(file, box);
     }
@@ -264,6 +277,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   #setProxy(proxy: string | undefined): void {
     this.#web.setProxy(proxy);
     for (const file of this.#files.values()) {
+      file.retryLinks();
       if (file.images.retry()) {
         this.#host.invalidate({ layer: file.name });
         this.#sendImages(file);
@@ -386,6 +400,10 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   #sendStatus(file: LoadedFile): void {
     this.#host.send({ type: "status", file: file.name, status: this.#statusOf(file) });
+  }
+
+  #sendLinks({ name }: LoadedFile): void {
+    this.#host.send({ type: "links", file: name });
   }
 
   #sendImages({ name }: LoadedFile): void {

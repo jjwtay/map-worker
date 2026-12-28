@@ -39,7 +39,7 @@ await client.addLayers(storms);
 - Ground overlays, also turned, with four corners, or over the antimeridian.
 - What is hidden in the file is hidden at first, and can be shown.
 
-It does not draw labels, heights, 3D models, tours, and overlays of the screen, nor does it load [network links](https://github.com/jjwtay/map-worker/issues/20) yet. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+It does not draw labels, heights, 3D models, tours, and overlays of the screen. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
 
 ## Files
 
@@ -80,6 +80,23 @@ The file itself is the node 0. Each node says its name, its kind, how many `chil
 | `place` | Gives the box of a node, the ids of its features, and its highlighted style if it has one |
 
 The [viewer](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) makes a tree of it: `npm run demo:kml` in the repository starts it.
+
+## Network links
+
+A `NetworkLink` in a file loads another file, from the web or from the same KMZ. What is in it becomes part of the file: the same layer, the same tree and the same features. Its node has a `link` that says how far that is: `waiting`, `loading`, `loaded`, or `failed` with a message.
+
+- **A link that is shown is loaded** right after the file that has it. The file does not wait for it, and is `loaded` before that.
+- **A hidden one is loaded once it is shown,** with the request `show`. So is one with a `Region`, since files that are split into thousands have those.
+- **The event `links` says when there is news.** Ask for the nodes again then. A file that only has links has no `bbox` before one of them is loaded, so ask for its `status` as well.
+- **One that fails is no failure of the file.** It is tried again when it is hidden and shown again, or with another proxy.
+- **There are limits:** up to 100 linked files for each file, and up to 5 levels of links. A link back to a file that it is in is not followed.
+- **Each is loaded once.** Refreshing, as `refreshMode` says, [is planned](https://github.com/jjwtay/map-worker/issues/20). So is loading by `Region`.
+
+```ts
+kml({ url: "/kml.js", networkLinks: false });
+```
+
+This loads no linked files at all, for files of strangers.
 
 ## What is at a pixel
 
@@ -138,4 +155,4 @@ export default (url, { signal }) =>
 - **Nothing goes through a proxy by default.**
 - **An image that cannot be loaded is no error of the file.** An overlay is drawn as an outline, and a point as a circle. Its node has an `image` that says why, and an event with the type `images` says when that changes.
 
-**Mind files of strangers:** a KML file can make the browser load any link that is in it, for icons and overlays. Whoever made the file can see who looks at it.
+**Mind files of strangers:** a KML file can make the browser load any link that is in it, for icons, overlays and other KML files. Whoever made the file can see who looks at it. `networkLinks: false` leaves out the KML files.

@@ -27,9 +27,18 @@ export interface TreeActions {
 
 const keyOf = ({ file, node }: KmlNodeRef): string => `${file}/${node}`;
 
-function statusText({ kind, status, shapes, children, image }: TreeRow, saving?: Progress): string {
+function statusText(
+  { kind, status, shapes, children, image, link }: TreeRow,
+  saving?: Progress,
+): string {
   if (saving !== undefined) {
     return `⤓ ${progressText(saving)}`;
+  }
+  if (link?.type === "loading") {
+    return "loading";
+  }
+  if (link?.type === "failed") {
+    return "no file";
   }
   if (image !== undefined) {
     const what = kind === "overlay" ? "image" : "icon";
@@ -47,7 +56,13 @@ function statusText({ kind, status, shapes, children, image }: TreeRow, saving?:
   }
 }
 
-function hintOf({ name, kind, status, image }: TreeRow): string {
+function hintOf({ name, kind, status, image, link }: TreeRow): string {
+  if (link?.type === "failed") {
+    return `${name}: ${link.message}`;
+  }
+  if (link?.type === "waiting") {
+    return `${name}: another file, which is loaded once it is shown`;
+  }
   if (image?.type === "failed") {
     return `${name}: ${image.message}`;
   }
@@ -119,7 +134,7 @@ class RowElement {
     element.style.setProperty("--depth", `${depth}`);
     element.dataset["kind"] = kind;
     element.dataset["status"] = status?.type ?? "";
-    element.dataset["problem"] = `${row.image?.type === "failed"}`;
+    element.dataset["problem"] = `${row.image?.type === "failed" || row.link?.type === "failed"}`;
     element.ariaLevel = `${depth + 1}`;
     element.ariaExpanded = open === undefined ? null : `${open}`;
     element.ariaSelected = `${isSelected}`;

@@ -33,6 +33,8 @@ interface TreeFile {
   readonly root: Open;
   status: KmlStatus;
   isOpen: boolean;
+  /** Whether there can be more in what is open than is known. */
+  isOld: boolean;
   /** What was opened or closed, and what is open since the file says so. */
   readonly chosen: Map<number, boolean>;
 }
@@ -61,7 +63,10 @@ export class Tree {
   add(name: string): void {
     const root = { node: 0, depth: 0, count: 0, open: new Map() };
     const status = { type: "loading", bytes: 0 } as const;
-    this.#files = [{ name, root, status, isOpen: true, chosen: new Map() }, ...this.#files];
+    this.#files = [
+      { name, root, status, isOpen: true, isOld: false, chosen: new Map() },
+      ...this.#files,
+    ];
   }
 
   remove(name: string): void {
@@ -72,6 +77,14 @@ export class Tree {
     const file = this.#files.find((one) => one.name === name);
     if (file !== undefined) {
       file.status = status;
+    }
+  }
+
+  /** A link of a file was loaded, or is being loaded, so there can be more in it. */
+  linksChanged(name: string): void {
+    const file = this.#files.find((one) => one.name === name);
+    if (file !== undefined) {
+      file.isOld = true;
     }
   }
 
@@ -107,7 +120,8 @@ export class Tree {
   async #file(file: TreeFile, wanted: Wanted): Promise<boolean> {
     const { name, root, status, isOpen } = file;
     const isFirst = wanted.skip === 0 && wanted.limit > 0;
-    if (status.type === "loading" || root.count === 0) {
+    if (status.type === "loading" || root.count === 0 || file.isOld) {
+      file.isOld = false;
       await this.#count(name, root);
     }
     if (isFirst) {

@@ -10,7 +10,7 @@ npm run build && npm run demo:kml:build   # writes dist/, which can be in any fo
 - **`page/`** has the page, with the rows of the tree and the settings.
 - **`worker/`** has the plugin of `@map-worker/kml`, which here also says how long it takes to draw. `contract.ts` has that event.
 - **`public/`** has the files that come with the demo. The other suggestions are downloaded from the web when they are chosen.
-- **`scripts/linked-styles.ts`** writes `public/linked-styles.kmz`.
+- **`scripts/`** writes `public/linked-styles.kmz` and `public/network-links.kmz`.
 
 ## Files from other sites
 

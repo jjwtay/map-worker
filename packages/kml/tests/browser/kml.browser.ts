@@ -246,6 +246,40 @@ describe("the KML plugin", () => {
     await expect(plugin.request({ type: "proxy", proxy })).rejects.toThrow(/proxy.*fetcher/);
   });
 
+  it("draws a linked file once it is shown, and says so", async () => {
+    const link = `<NetworkLink><name>more</name><visibility>0</visibility>
+      <Link><href>more.kml</href></Link></NetworkLink>`;
+    const { kml: plugin, nodes, load, pixel } = await start();
+    const events: string[] = [];
+    plugin.on("message", ({ type }) => events.push(type));
+    await load(
+      new Uint8Array(
+        zipSync({ "doc.kml": strToU8(kmlOf(link)), "more.kml": strToU8(kmlOf(square("one"))) }),
+      ),
+    );
+    expect(await pixel()).toEqual(NOTHING);
+    const [more] = await nodes();
+    expect(more).toMatchObject({ name: "more", link: { type: "waiting" }, shown: "off" });
+    const { node = 0 } = more ?? {};
+    await plugin.request({ type: "show", file: "test", node, shown: true });
+    await vi.waitFor(async () => expect(await pixel()).toEqual(RED));
+    expect(events).toContain("links");
+    expect((await nodes())[0]).toMatchObject({ link: { type: "loaded" }, children: 1 });
+    expect(await plugin.request({ type: "status", file: "test" })).toMatchObject({
+      type: "loaded",
+      bbox: [-1, -1, 1, 1],
+    });
+  });
+
+  it("does not follow links when they are turned off", async () => {
+    const link = `<NetworkLink><name>more</name><Link><href>/a.kml</href></Link></NetworkLink>`;
+    const { nodes, load } = await start([], { networkLinks: false });
+    await load(kmlOf(link));
+    const [more] = await nodes();
+    expect(more).toMatchObject({ kind: "other" });
+    expect(more).not.toHaveProperty("link");
+  });
+
   it.each([
     ["both ways to load", { proxy: "/proxy?url={url}", fetcher: "/a.js" }, /proxy.*fetcher/],
     ["a proxy without a place for the link", { proxy: "https://a.example/" }, /needs \{url\}/],

@@ -82,8 +82,18 @@ export class Looks {
   readonly icons = new Map<number, Icon>();
   readonly #numbers = new Map<string, number>();
 
-  numberOf(style: KmlStyle, kind: ShapeKind, seed: number): number {
-    const drawing = drawingOf(style, kind, seed);
+  /** @param resolve - Gives the address of the image of an icon. */
+  numberOf(
+    style: KmlStyle,
+    kind: ShapeKind,
+    seed: number,
+    resolve: (href: string) => string,
+  ): number {
+    const { look, icon } = drawingOf(style, kind, seed);
+    const drawing: Drawing = {
+      look,
+      ...(icon !== undefined && { icon: { ...icon, href: resolve(icon.href) } }),
+    };
     const key = JSON.stringify(drawing);
     const known = this.#numbers.get(key);
     if (known !== undefined) {

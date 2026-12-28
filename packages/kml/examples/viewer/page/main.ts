@@ -205,6 +205,16 @@ kml.on("message", (event) => {
     case "images":
       tree.refresh();
       break;
+    case "links":
+      nodes.linksChanged(event.file);
+      tree.refresh();
+      // A file that only has links has a place once one of them is loaded.
+      kml.request({ type: "status", file: event.file }).then(
+        (status) => onStatus(event.file, status),
+        // It can have been taken away in the meantime.
+        () => {},
+      );
+      break;
     case "drawn":
       stats.textContent = `The last image was drawn in ${Math.round(event.milliseconds)} ms.`;
       break;

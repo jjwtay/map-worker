@@ -121,7 +121,7 @@ Agreed on December 28, 2026, for [the issue](https://github.com/jjwtay/map-worke
 
 Each step is a pull request, with tests first:
 
-1. **Load once,** with the states, the limits and the option. There can be a release after it.
+1. **Load once,** with the states, the limits and the option. There can be a release after it. **Done:** up to 100 files and 5 levels. A link with a `Region` waits until it is shown, so that a file with thousands of them does not load them all before step 3.
 2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page.
 3. **`Region`.**
 
