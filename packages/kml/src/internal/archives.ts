@@ -39,12 +39,25 @@ export interface Archive {
 
 /** The archives of a file. Each stands for a server, so that its files have addresses as well. */
 export class Archives {
-  readonly #lookups: ((link: string) => ZipEntry | undefined)[] = [];
+  readonly #lookups = new Map<number, (link: string) => ZipEntry | undefined>();
+  #nextNumber = 0;
 
-  /** Adds an archive, and gives the address of a file in it. */
-  add({ path, entries }: Archive): string {
-    const number = this.#lookups.length;
-    this.#lookups.push(archiveLookup("", entries));
+  /** A number for an archive. A later version of the same archive has the same one. */
+  newNumber(): number {
+    this.#nextNumber += 1;
+    return this.#nextNumber - 1;
+  }
+
+  set(number: number, { entries }: Archive): void {
+    this.#lookups.set(number, archiveLookup("", entries));
+  }
+
+  delete(number: number): void {
+    this.#lookups.delete(number);
+  }
+
+  /** The address of the document in an archive. */
+  static addressOf(number: number, { path }: Archive): string {
     const parts = path.replaceAll("\\", "/").split("/").map(encodeURIComponent);
     return `http://archive-${number}/${parts.join("/")}`;
   }
@@ -56,6 +69,6 @@ export class Archives {
 
   find(address: string): ZipEntry | undefined {
     const { hostname, pathname } = new URL(address);
-    return this.#lookups[Number(hostname.replace("archive-", ""))]?.(pathname);
+    return this.#lookups.get(Number(hostname.replace("archive-", "")))?.(pathname);
   }
 }

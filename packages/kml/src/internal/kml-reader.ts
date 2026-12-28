@@ -17,6 +17,7 @@ import type { KmlFile } from "../types.js";
 import type { KmlStyle } from "./looks.js";
 import type { GroundOverlay, KmlFeature, NetworkLink } from "./overlay.js";
 import type { Archive } from "./archives.js";
+import type { Control } from "./refresh-times.js";
 import { bytesOf, openSource } from "./source.js";
 import type { Web } from "./web.js";
 import type { Geometry } from "./geometry.js";
@@ -96,9 +97,21 @@ export class KmlReader<Node> {
     this.#web = web;
   }
 
-  /** @param within - The archive that the file is from, when it is not the archive itself. */
-  async read(source: KmlFile, signal: AbortSignal, within?: Archive): Promise<void> {
-    const { chunks, isKmz, total } = await openSource(source, this.#web, this.#sink.bytes, signal);
+  /**
+   * Reads the file, and gives what is said of when to load it again.
+   *
+   * @param within - The archive that the file is from, when it is not the archive itself.
+   * @param isAgain - Whether it was loaded before.
+   */
+  async read(
+    source: KmlFile,
+    signal: AbortSignal,
+    { within, isAgain }: { readonly within?: Archive | undefined; readonly isAgain?: boolean } = {},
+  ): Promise<Control> {
+    const opened = await openSource(source, this.#web, this.#sink.bytes, signal, isAgain);
+    const { chunks, isKmz, total } = opened;
+    let { expires } = opened;
+    let least: number | undefined;
     this.#sink.total(total);
     const options = {
       errors: "report",
@@ -128,6 +141,10 @@ export class KmlReader<Node> {
     for await (const piece of pieces) {
       signal.throwIfAborted();
       last = piece;
+      const control = piece.kml.NetworkLinkControl;
+      const time = Date.parse(control?.expires ?? "");
+      expires = Number.isNaN(time) ? expires : time;
+      least = control?.minRefreshPeriod ?? least;
       this.#piece(piece);
       await this.#sink.pieceDone();
       // Images are drawn, and other files are loaded, between the pieces.
@@ -144,6 +161,7 @@ export class KmlReader<Node> {
         }
       }
     }
+    return { ...(expires !== undefined && { expires }), ...(least !== undefined && { least }) };
   }
 
   /** The styles of an archive, also those in other KML files that the placemarks link to. */

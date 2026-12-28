@@ -68,7 +68,7 @@ export const SMALL: readonly Suggestion[] = [
   {
     name: "Earthquakes of this week",
     about:
-      "Of magnitude 2.5 and more, from a link. A hidden one has the tectonic plates, which need a proxy",
+      "Of magnitude 2.5 and more, from a link that refreshes each minute. A hidden one has the tectonic plates, which need a proxy",
     credit: {
       text: "USGS",
       url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/kml.php",

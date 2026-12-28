@@ -4,6 +4,9 @@ import type { Archive } from "./archives.js";
 /** How many links there can be from the file to one that is loaded with it. */
 const MOST_LEVELS = 5;
 
+/** Why a link is not followed, which stays the same. */
+export class NotFollowed extends Error {}
+
 export class Origin {
   /** The address of the document, or nothing for a file that the user has opened. */
   readonly base: string | undefined;
@@ -44,18 +47,18 @@ export class Origin {
   follow(href: string): string {
     const address = withoutHash(this.resolve(href));
     if (!URL.canParse(address)) {
-      throw new Error(
+      throw new NotFollowed(
         `The link leads to another file next to the KML, "${href}", which a page cannot open. A KMZ can have both.`,
       );
     }
     if (!/^https?:/.test(address)) {
-      throw new Error(`"${href}" is not an address of the web, so it cannot be loaded`);
+      throw new NotFollowed(`"${href}" is not an address of the web, so it cannot be loaded`);
     }
     if (this.#above.has(address)) {
-      throw new Error("The link leads back to a file that it is in");
+      throw new NotFollowed("The link leads back to a file that it is in");
     }
     if (this.level >= MOST_LEVELS) {
-      throw new Error(`The link is more than ${MOST_LEVELS} levels away from the file`);
+      throw new NotFollowed(`The link is more than ${MOST_LEVELS} levels away from the file`);
     }
     return address;
   }

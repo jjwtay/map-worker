@@ -86,7 +86,11 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
   try {
     const { status, headers, body } = await load(link, control.signal);
     const length = headers.get("Content-Encoding") === null && headers.get("Content-Length");
+    // Links that refresh when their file expires need these.
+    const [cache, expires] = [headers.get("Cache-Control"), headers.get("Expires")];
     response.writeHead(status, {
+      ...(cache !== null && { "Cache-Control": cache }),
+      ...(expires !== null && { Expires: expires }),
       "Content-Type": headers.get("Content-Type") ?? "application/octet-stream",
       ...(length && { "Content-Length": length }),
       // Nothing from another site is to run as a page of this one.

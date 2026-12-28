@@ -14,7 +14,7 @@ type Content = readonly (string | readonly [name: string, open: boolean, content
 
 /** Gives nodes as the worker does, and counts how many. */
 function fakeWorker(content: Content) {
-  const all: { readonly node: KmlNode; readonly inside: readonly number[] }[] = [];
+  const all: ({ readonly node: KmlNode; readonly inside: readonly number[] } | undefined)[] = [];
   const add = (name: string, open: boolean, inside: Content): number => {
     const id = all.length;
     const kind = inside.length > 0 ? "folder" : "point";
@@ -44,8 +44,18 @@ function fakeWorker(content: Content) {
     const now = [...before.inside, ...ids];
     all[at] = { node: { ...before.node, children: now.length }, inside: now };
   };
-  const idOf = (name: string) => all.findIndex(({ node }) => node.name === name);
-  return { ask, given, idOf, more };
+  /** Puts nodes that are there into a node, instead of what it had, as a refresh does. */
+  const reorder = (name: string, now: readonly string[]): void => {
+    const at = idOf(name);
+    const before = all[at];
+    if (before === undefined) throw new Error("no node");
+    for (const id of before.inside) {
+      if (!now.some((one) => idOf(one) === id)) delete all[id];
+    }
+    all[at] = { node: { ...before.node, children: now.length }, inside: now.map(idOf) };
+  };
+  const idOf = (name: string) => all.findIndex((one) => one?.node.name === name);
+  return { ask, given, idOf, more, reorder };
 }
 
 const LOADED = { type: "loaded", milliseconds: 1, problems: 0, missingStyles: 0 } as const;
@@ -74,6 +84,40 @@ describe("the rows of the tree", () => {
     more("b", ["b3"]);
     tree.linksChanged("f");
     expect(await names()).toEqual(["0file", "1p", "1b", "2b1", "2b2", "2b3"]);
+  });
+
+  it("stay open where they are now when a link was refreshed", async () => {
+    const { tree, names, reorder, setOpen } = start([
+      ["a", true, ["a1"]],
+      ["b", false, [["c", true, ["c1"]]]],
+      ["d", true, ["d1"]],
+      "p",
+    ]);
+    setOpen("b", true);
+    expect(await names()).toEqual(["0file", "1a", "2a1", "1b", "2c", "3c1", "1d", "2d1", "1p"]);
+    reorder("file", ["p", "d", "b"]);
+    tree.linksChanged("f");
+    // This is asked for from the middle, so the rows above have to be right without being seen.
+    expect(await names(3, 3)).toEqual(["2d1", "1b", "2c"]);
+    expect(await names()).toEqual(["0file", "1p", "1d", "2d1", "1b", "2c", "3c1"]);
+  });
+
+  it("are asked for again when a refresh came in between", async () => {
+    const worker = fakeWorker([["a", true, ["a1"]], "p"]);
+    let tree: Tree | undefined;
+    let isFirst = true;
+    tree = new Tree(async (from) => {
+      if (from.node === worker.idOf("a") && isFirst) {
+        isFirst = false;
+        worker.reorder("file", ["p"]);
+        tree?.linksChanged("f");
+      }
+      return worker.ask(from);
+    });
+    tree.add("f");
+    tree.setStatus("f", LOADED);
+    const { rows } = await tree.rows(0, 9);
+    expect(rows.map(({ name }) => name)).toEqual(["file", "p"]);
   });
 
   it("are those of what is open, at first as the file says", async () => {

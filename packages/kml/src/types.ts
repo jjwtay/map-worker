@@ -82,7 +82,12 @@ export interface KmlNode {
    * shown, and so does one with a region. One that failed is tried again when it is shown again.
    */
   readonly link?:
-    | { readonly type: "waiting" | "loading" | "loaded" }
+    | { readonly type: "waiting" | "loading" }
+    | {
+        readonly type: "loaded";
+        /** Why it could not be refreshed the last time. What was loaded before is there still. */
+        readonly outdated?: string;
+      }
     | { readonly type: "failed"; readonly message: string };
   /** The image of an overlay or icon that is not there: it is loading, or why it cannot be shown. */
   readonly image?:
@@ -171,8 +176,11 @@ export interface KmlContract extends PluginContract {
       }
     | {
         /**
-         * The `link` of some nodes of a file is another one now, or there is more in them. The
-         * `bbox` of the status of the file can be larger.
+         * The `link` of some nodes of a file is another one now, or there is something else in
+         * them. The `bbox` of the status of the file can be another one, too.
+         *
+         * When a link was refreshed, nodes that are there again have the same numbers as before. The
+         * others are gone, and a request about one of them fails. The features have new ids.
          */
         readonly type: "links";
         readonly file: string;
