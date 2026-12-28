@@ -48,7 +48,7 @@ The demo imports six files of `packages/features/src/internal`. A package cannot
 - the projections, with the boxes in degrees and back;
 - `walkWkb`, which the icons need for the points.
 
-The demo also uses the tables and the memory layer. `MemoryStore` of `@map-worker/features/store` is public and has the index and the queries. **To be tried first:** whether it is enough, and as fast when a file is loaded in pieces. Its fields are set when it is made, but those of a KML file are only known while it is read.
+The demo also uses the tables and the memory layer. The package uses `MemoryStore` of `@map-worker/features/store` instead, which is public: [the trial](#the-trial-of-the-store) shows that it is enough, once it can add fields.
 
 - **Not a copy of the code:** a mistake in the renderer would have to be corrected twice.
 - **Not a package of its own yet:** `PLAN.md` has a universal library that draws polygons for later. It can replace this entry point, so its API stays small.
@@ -142,7 +142,7 @@ The placemarks can only be read. This needs the most work, and is hard to change
 1. Only the known fields are described while it loads, and more are added later. Queries work from the start.
 2. Queries wait for the whole file. That is simple, but a file of 500 MB is drawn long before it can be queried.
 
-The first is suggested, if the store can add fields.
+The first is suggested. [The trial](#the-trial-of-the-store) shows what the store needs for it.
 
 ## Left out of the first version
 
@@ -157,7 +157,7 @@ The first is suggested, if the store can add fields.
 All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`. [The issue](https://github.com/jjwtay/map-worker/issues/19) has how far it is. Each step is a change of its own, with tests first.
 
 1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
-2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. This decides what the entry point of `features` needs.
+2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo then uses in place of the internal files.
 4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it.
 5. **The fields for WFS,** before the first release.
@@ -165,6 +165,25 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
 
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.
+
+**Before,** on December 28, 2026, with the built demo in headless Chromium, three times: loading takes 30.0 to 31.5 seconds. At zoom 16, the first view (25 images with 14,340 shapes in all) is there after 0.30 to 0.33 seconds, and a move to a new area (5 images) after 0.03.
+
+## The trial of the store
+
+On December 28, 2026, in Node.js. The placemarks of each file went into a store in the same pieces in which the file is read. It is the median of 5 rounds, or 3 for San Francisco, in milliseconds:
+
+| File                       | Placemarks | Reading the file | As in the demo | `MemoryStore` | With a field for each value |
+| -------------------------- | ---------- | ---------------- | -------------- | ------------- | --------------------------- |
+| Earthquakes of 2025        | 18,271     | 1,400            | 48             | 68            | 66                          |
+| Zoning of Chicago          | 15,051     | 2,700            | 119            | 131           | 187                         |
+| Census blocks of New York  | 37,588     | 2,800            | 180            | 211           | 230                         |
+| Buildings of San Francisco | 177,023    | 29,000           | 1,264          | 1,425         | 2,342                       |
+
+- **`MemoryStore` is enough.** One `edit` for each piece costs 0.2 seconds more for San Francisco, and a field for each value 1.1 seconds, or 4% of reading the file. The longest piece took 17 milliseconds, so images do not wait for it.
+- **Finding shapes and filtering are as fast,** since the code is the same.
+- **`edit` gives the boxes** of what was added, so the package does not need `boxOf`.
+- **It needs one more method,** which adds fields to a layer. The trial did it with a list that both had. Features from before have no value for a new field, and a query without `fields` has to give `null` for it.
+- **The look of a shape stays in the package,** by its id, as in the demo.
 
 ## Open
 
