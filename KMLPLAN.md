@@ -1,6 +1,6 @@
 # Plan: KML
 
-A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once, and the next version refreshes them by time. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
+A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once, and 0.8.0 refreshes them by time. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
 
 ## Goal
 
