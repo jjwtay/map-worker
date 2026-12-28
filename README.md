@@ -33,9 +33,9 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo` starts a map whose parcels can be edited, with WFS and WMS.
 
-`npm run demo:kml` starts a map that shows KML and KMZ files with [`@map-worker/kml`](packages/kml).
+`npm run demo:kml` starts a map that shows KML and KMZ files with [`@map-worker/kml`](packages/kml). It is [on the web](https://jjwtay.github.io/map-worker/demo/kml/) as well.
 
-`npm run demo:avwx` starts a map with the weather for aviation, with [`@map-worker/avwx`](packages/avwx).
+`npm run demo:avwx` starts a map with the weather for aviation, with [`@map-worker/avwx`](packages/avwx). It is [on the web](https://jjwtay.github.io/map-worker/demo/avwx/) too.
 
 `npm run docs:dev` shows the documentation while you edit it.
 

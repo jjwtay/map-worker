@@ -34,9 +34,9 @@ const worker = new MapWorker();
 worker.on("error", showError);
 const weather = await worker.use(
   avwx({
-    url: new URL("../worker/plugin.ts", import.meta.url),
+    url: new URL(import.meta.env["VITE_AVWX_PLUGIN"], document.baseURI),
     layers: LAYERS.map(({ name }) => name),
-    proxy: "/proxy?url={url}",
+    proxy: import.meta.env["VITE_AVWX_PROXY"],
   }),
 );
 const maps = await worker.addProtocol(wms());
@@ -56,6 +56,7 @@ for (const { name } of LAYERS) {
 showLayers();
 tiles.client = maps;
 
+find("#proxy-note", HTMLElement).hidden = import.meta.env.DEV;
 find("#refresh", HTMLButtonElement).addEventListener("click", () => {
   weather.request({ type: "refresh" }).catch(showError);
 });

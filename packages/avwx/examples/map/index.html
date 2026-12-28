@@ -16,6 +16,10 @@
         <ul id="layers"></ul>
         <button id="refresh" type="button">Load now</button>
         <p class="hint">Every layer is loaded again each 5 minutes, and at most once a minute.</p>
+        <p id="proxy-note" class="hint" hidden>
+          The reports come through <a href="https://proxy.cors.dev/">proxy.cors.dev</a>, a public
+          proxy which is not ours, since their server does not allow requests of other sites.
+        </p>
       </section>
       <section id="found" aria-live="polite">
         <p class="hint">Click on the map to see what is there.</p>

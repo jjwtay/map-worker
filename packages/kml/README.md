@@ -79,7 +79,7 @@ The file itself is the node 0. Each node says its name, its kind, how many `chil
 | `show`  | Shows or hides a node and all that is in it                                               |
 | `place` | Gives the box of a node, the ids of its features, and its highlighted style if it has one |
 
-The [viewer](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) makes a tree of it: `npm run demo:kml` in the repository starts it.
+The [demo](https://jjwtay.github.io/map-worker/demo/kml/) makes a tree of it, for your own files too. Its [source](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer) is in the repository, where `npm run demo:kml` starts it.
 
 ## Network links
 

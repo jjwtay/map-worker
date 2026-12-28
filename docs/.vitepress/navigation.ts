@@ -30,6 +30,15 @@ export const nav: DefaultTheme.NavItem[] = [
   { text: "Guide", link: "/guide/introduction", activeMatch: "/guide/" },
   { text: "Packages", items: packageNavItems, activeMatch: "/packages/" },
   { text: "API", link: "/api/", activeMatch: "/api/" },
+  {
+    text: "Demos",
+    activeMatch: "/demo/",
+    // They are no pages of this site, so the browser has to load them. `docs:demo` builds them.
+    items: [
+      { text: "KML files", link: "/demo/kml/", target: "_self" },
+      { text: "Aviation weather", link: "/demo/avwx/", target: "_self" },
+    ],
+  },
 ];
 
 export const sidebar: DefaultTheme.Sidebar = [
