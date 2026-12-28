@@ -2,9 +2,11 @@
 
 A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows the weather for aviation. It loads the latest reports of the [Aviation Weather Center](https://aviationweather.gov/data/api/) in the web worker, keeps them up to date, and draws them with [avwx-ts](https://github.com/jjwtay/avwx-ts).
 
-**It is not published yet.** [The plan](https://github.com/jjwtay/map-worker/blob/main/AVWXPLAN.md) says what comes next.
-
 **It is not official, and it does not replace a weather briefing.** Reports can be missing, late or old.
+
+```sh
+npm install @map-worker/core @map-worker/avwx @map-worker/wms
+```
 
 [The demo](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map) is a map with all of its layers: `npm run demo:avwx` in the repository.
 
@@ -94,7 +96,11 @@ A METAR is a station plot. **Not all have room:** those of stations that send TA
 `getFeatureInfo` of WMS and WMTS gives the reports there as GeoJSON, the topmost first, for `application/geo+json`. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) finds them too:
 
 ```ts
-await features.getFeature({
+import { wfs } from "@map-worker/wfs";
+
+const features = await worker.addProtocol(wfs());
+await features.addLayers(weather);
+const { features: turbulence } = await features.getFeature({
   typeName: "sigmet",
   filter: { op: "=", field: "hazard", value: "TURB" },
 });

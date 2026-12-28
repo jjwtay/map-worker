@@ -14,6 +14,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/wfs`](packages/wfs)           | WFS: the features of layers, by box, condition and page, and edits              |
 | [`@map-worker/features`](packages/features) | A layer plugin for GeoJSON: it stores, draws, finds and edits features          |
 | [`@map-worker/kml`](packages/kml)           | A layer plugin for KML and KMZ files: it reads, draws and finds what is in them |
+| [`@map-worker/avwx`](packages/avwx)         | A layer plugin for aviation weather: SIGMETs, G-AIRMETs, PIREPs and METARs      |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 
@@ -34,7 +35,7 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo:kml` starts a map that shows KML and KMZ files with [`@map-worker/kml`](packages/kml).
 
-`npm run demo:avwx` starts a map with the weather for aviation, which it loads from the Aviation Weather Center.
+`npm run demo:avwx` starts a map with the weather for aviation, with [`@map-worker/avwx`](packages/avwx).
 
 `npm run docs:dev` shows the documentation while you edit it.
 

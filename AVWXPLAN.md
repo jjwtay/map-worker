@@ -1,6 +1,6 @@
 # Plan: aviation weather
 
-A draft from a discussion on December 28, 2026. The package has the four products of the first version, and is not released. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
+A draft from a discussion on December 28, 2026. The [package](packages/avwx) has the four products of its first version, 0.7.0. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
 
 ## Goal
 
@@ -182,6 +182,4 @@ Each step is a change of its own, with tests first. The tests use documents of A
 4. **`pirep`,** the first symbols. **Done.**
 5. **`metar`,** with the choice of stations. **Done.**
 6. **`gairmet`.** **Done,** before the others, since it needs no symbols.
-7. **A demo,** the documentation and the release. The demo is **done:** `npm run demo:avwx`. On December 28, 2026, it loaded all files of AWC through its proxy.
-
-Whether it comes before or after `@map-worker/kml` and OGC API is not decided.
+7. **A demo,** the documentation and the release. The demo is **done:** `npm run demo:avwx`. On December 28, 2026, it loaded all files of AWC through its proxy. The page on the site and the changeset are there.

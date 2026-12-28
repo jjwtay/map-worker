@@ -42,6 +42,10 @@ features:
     details: KML and KMZ files, read and drawn in the worker with their icons, styles and ground overlays, also very large ones.
     link: /packages/kml
     linkText: "@map-worker/kml"
+  - title: Aviation weather
+    details: SIGMETs, G-AIRMETs, PIREPs and METARs, loaded, kept up to date and drawn in the worker.
+    link: /packages/avwx
+    linkText: "@map-worker/avwx"
   - title: 3D views
     details: Images of the whole screen for the camera of any globe, for what has a height.
     link: /packages/view

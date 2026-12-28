@@ -1,7 +1,6 @@
 {
   "name": "@map-worker/avwx",
   "version": "0.6.0",
-  "private": true,
   "description": "Weather for aviation for @map-worker/core: a layer plugin that loads, draws and finds SIGMETs in a web worker.",
   "license": "MIT",
   "repository": {

@@ -1,0 +1,5 @@
+---
+"@map-worker/avwx": minor
+---
+
+`@map-worker/avwx` is new: a layer plugin that shows the weather for aviation. It loads the SIGMETs, G-AIRMETs, PIREPs and METARs of the Aviation Weather Center in the worker, through a proxy or a function of yours, keeps them up to date, and draws them with the symbols of avwx-ts. Clicks and WFS find the reports. It is not official, and does not replace a weather briefing.
