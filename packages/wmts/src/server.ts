@@ -4,6 +4,7 @@
  * capabilities.
  */
 import type {
+  DrawOptions,
   ErrorData,
   InnerLayer,
   OfferedLayers,
@@ -12,7 +13,18 @@ import type {
   ServerPlugin,
 } from "@map-worker/core/protocol";
 
-import type { LayerDetails, WmtsEvent, WmtsRequest } from "./internal/messages.js";
+import type { Around, LayerDetails, WmtsEvent, WmtsRequest } from "./internal/messages.js";
+
+/** How many requests are remembered, to drop the tiles around them when the map is zoomed. */
+const MOST_REMEMBERED = 1000;
+
+/** The tiles around one that wait to be drawn. */
+interface Ahead {
+  /** The same for tiles of the same layers that are drawn in the same way. */
+  readonly key: string;
+  readonly level: string;
+  readonly drop: () => void;
+}
 
 /** `layers`, and those inside of them. */
 function allOf(layers: readonly InnerLayer[]): readonly InnerLayer[] {
@@ -23,6 +35,7 @@ function allOf(layers: readonly InnerLayer[]): readonly InnerLayer[] {
 export default class WmtsServer implements ServerPlugin<WmtsRequest> {
   readonly #host: ServerHost<LayerDetails, WmtsEvent>;
   #updateSequence = 0;
+  #ahead: readonly Ahead[] = [];
 
   constructor(host: ServerHost<LayerDetails, WmtsEvent>) {
     this.#host = host;
@@ -45,10 +58,14 @@ export default class WmtsServer implements ServerPlugin<WmtsRequest> {
     switch (request.type) {
       case "getOffered":
         return { updateSequence: String(this.#updateSequence), offered: this.#host.layers() };
-      case "getTile":
-        return (
-          this.#refuse(request.grid, request.map.layers) ?? this.#host.draw(request.map, context)
-        );
+      case "getTile": {
+        const { grid, map, around } = request;
+        const refused = this.#refuse(grid, map.layers);
+        if (refused === undefined && around !== undefined) {
+          this.#drawAhead(map, around);
+        }
+        return refused ?? this.#host.draw(map, context);
+      }
       case "getFeatureInfo": {
         const { grid, job } = request;
         const refused = this.#refuse(grid, job.layers, job.plugin);
@@ -63,6 +80,19 @@ export default class WmtsServer implements ServerPlugin<WmtsRequest> {
       updateSequence: String(this.#updateSequence),
       plugins: this.#host.layers().map(({ plugin }) => plugin),
     });
+  }
+
+  /** Has the tiles around one drawn, and forgets those of the level that was shown before. */
+  #drawAhead(map: DrawOptions, { level, boxes }: Around): void {
+    const { bbox: _bbox, width: _width, height: _height, ...options } = map;
+    const key = JSON.stringify(options);
+    const isLeft = (ahead: Ahead): boolean => ahead.key === key && ahead.level !== level;
+    for (const { drop } of this.#ahead.filter(isLeft)) {
+      drop();
+    }
+    const drop = this.#host.drawLater(boxes.map((bbox) => ({ ...map, bbox })));
+    const others = this.#ahead.filter((ahead) => !isLeft(ahead));
+    this.#ahead = [...others, { key, level, drop }].slice(-MOST_REMEMBERED);
   }
 
   /** Why a layer cannot be asked for in a grid. The core says it for a layer that is not there. */

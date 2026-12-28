@@ -8,7 +8,8 @@ import type {
 import type { TileGrid } from "@wmts-ts/grid";
 
 import type { GetTileOptions, XyzLayers } from "../types.js";
-import { tileRequest } from "./tile-request.js";
+import type { TileRequest } from "./messages.js";
+import { tileRequest, tilesToDrawAhead } from "./tile-request.js";
 
 /** The events of an {@link XyzClient}. */
 export interface XyzEvents {
@@ -21,11 +22,18 @@ export class XyzClient {
   readonly #link: ProtocolLink;
   readonly #grid: TileGrid;
   readonly #timeoutMs: number | undefined;
+  readonly #drawAhead: boolean;
 
-  constructor(link: ProtocolLink, grid: TileGrid, timeoutMs: number | undefined) {
+  constructor(
+    link: ProtocolLink,
+    grid: TileGrid,
+    timeoutMs: number | undefined,
+    drawAhead: boolean,
+  ) {
     this.#link = link;
     this.#grid = grid;
     this.#timeoutMs = timeoutMs;
+    this.#drawAhead = drawAhead;
   }
 
   /**
@@ -54,10 +62,11 @@ export class XyzClient {
   async getTile(options: GetTileOptions): Promise<ImageBitmap | Blob>;
   async getTile(options: GetTileOptions): Promise<ImageBitmap | Blob> {
     const { signal, timeoutMs = this.#timeoutMs } = options;
-    const answer = await this.#link.request(tileRequest(this.#grid, options), {
-      signal,
-      timeoutMs,
-    });
+    const request: TileRequest = {
+      map: tileRequest(this.#grid, options),
+      ...(this.#drawAhead && { around: tilesToDrawAhead(this.#grid, options) }),
+    };
+    const answer = await this.#link.request(request, { signal, timeoutMs });
     // The server always answers with an image.
     return (answer as DrawAnswer).image;
   }

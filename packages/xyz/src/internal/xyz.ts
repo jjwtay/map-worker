@@ -20,6 +20,14 @@ export interface XyzOptions {
    */
   readonly timeoutMs?: number;
   /**
+   * Whether to draw the tiles around those that are asked for into the cache, while there is
+   * nothing else to do. They are there at once when the map is moved. It takes processor time and
+   * battery for tiles that may never be seen.
+   *
+   * @defaultValue `false`
+   */
+  readonly drawAhead?: boolean;
+  /**
    * The URL of `@map-worker/xyz/server`, for a setup in which that file is not found by itself.
    *
    * @defaultValue The file beside this one.
@@ -42,6 +50,7 @@ export interface XyzOptions {
 export function xyz({
   grid = webMercatorQuad,
   timeoutMs,
+  drawAhead = false,
   url,
 }: XyzOptions = {}): Protocol<XyzClient> {
   const options: XyzServerOptions = { grid: grid.id, crs: grid.crs };
@@ -49,6 +58,6 @@ export function xyz({
     // Bundlers look for just this form, so keep it as it is.
     url: url ?? new URL("../server.js", import.meta.url),
     options,
-    connect: (link) => new XyzClient(link, grid, timeoutMs),
+    connect: (link) => new XyzClient(link, grid, timeoutMs, drawAhead),
   };
 }

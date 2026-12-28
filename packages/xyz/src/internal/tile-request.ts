@@ -1,7 +1,8 @@
 import type { DrawOptions } from "@map-worker/core/protocol";
-import { findTile, tileBox, type TileGrid } from "@wmts-ts/grid";
+import { findTile, type Tile, tileBox, type TileGrid, tilesAround } from "@wmts-ts/grid";
 
 import type { GetTileOptions } from "../types.js";
+import type { Around } from "./messages.js";
 
 /** The image to draw for a tile: checked, and without what cannot be sent. */
 export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOptions {
@@ -47,5 +48,13 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
     bbox,
     width: pixels(width),
     height: pixels(height),
+  };
+}
+
+/** The tiles around one that the grid has. */
+export function tilesToDrawAhead(grid: TileGrid, tile: Tile): Around {
+  return {
+    level: findTile(grid, tile)?.level.id ?? "",
+    boxes: tilesAround(grid, tile).map((other) => tileBox(grid, other)),
   };
 }

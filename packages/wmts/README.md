@@ -31,9 +31,24 @@ The image is an `ImageBitmap`, or a `Blob` when there is a `format`. The options
 | ---------------- | --------------------------------------------------------------------------- | ------------------------ |
 | `title`          | The title of the service in the capabilities                                | `"WMTS in a web worker"` |
 | `timeoutMs`      | How long a request can take. Each can have its own                          | No limit                 |
+| `drawAhead`      | Whether to draw the tiles around ahead: see [below](#drawing-ahead)         | `false`                  |
 | `url`            | The URL of `@map-worker/wmts/server`, when that file is not found by itself | The file of the package  |
 
 Some bundlers put the small file of the server into a `data:` URL. A page whose Content Security Policy does not allow that for scripts needs the option `url`.
+
+## Drawing ahead
+
+With `drawAhead: true`, the worker also draws the up to eight tiles around each one that is asked for, while the page asks for nothing. They are then in the cache when the map is moved:
+
+```ts
+const client = await worker.addProtocol(wmts({ drawAhead: true }));
+```
+
+- **It costs** processor time and battery for tiles that may never be seen, about as many again as are on the screen. A plugin that loads data for its tiles loads more of it.
+- **It needs the cache,** and only takes [a part of it](https://github.com/jjwtay/map-worker/tree/main/packages/core#the-image-cache). An application that asks for many layers on their own, on a screen with many pixels, can need a larger one.
+- **Requests come first,** but a plugin that does not yield while it draws cannot be stopped. A request can then wait for one image.
+- **Zooming** drops the tiles that are not drawn yet. Those of other levels are not drawn ahead.
+- **Leave it off for a layer that changes all the time,** since the tiles around the screen would be drawn again after each change.
 
 ## Grids
 

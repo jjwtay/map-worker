@@ -265,7 +265,7 @@ const drop = this.#host.drawLater(neighbours); // the same options as for `host.
 drop(); // forgets those that are not drawn yet
 ```
 
-It draws one image at a time, and only after the page has asked for nothing for 100 milliseconds. A request stops it, unless it is for the image that is being drawn, and it goes on afterwards. A layer plugin that does not [yield](#a-layer-plugin) cannot be stopped, so a request can then wait for one such image. At most 1000 images wait to be drawn.
+It draws one image at a time, and only after the page has asked for nothing for 100 milliseconds. A request stops it, unless it is for the image that is being drawn, and it goes on afterwards. A layer plugin that does not [yield](#a-layer-plugin) cannot be stopped, so a request can then wait for one such image. Call `host.draw` before you wait for anything else, or the request cannot join the image that is being drawn. At most 1000 images wait to be drawn.
 
 ## Errors
 
