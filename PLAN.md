@@ -78,7 +78,7 @@ The core has one cache with one memory limit for all protocols, and drops what w
 
 ## 3D views
 
-A plugin can draw for the camera of a 3D globe, on a canvas over the whole screen. This needs no change to the core. A demo with Cesium and KML files came first, on the branch `wms-worker-demo` of MapEZ.
+A plugin can draw for the camera of a 3D globe, on a canvas over the whole screen. This needs no change to the core. A demo with Cesium and KML files came first. It is archived in MapEZ, as the tag [`archive/wms-worker-demo`](https://github.com/jjwtay/MapEZ/tree/archive/wms-worker-demo).
 
 - **The camera is a message.** The client of `@map-worker/view` sends `{ type: "view", camera }` to the plugins that were added to it, right before each request. The core draws as usual, with `"SCREEN"` as the CRS and the screen in pixels as the box, and never from the cache.
 - **They stay ordinary layer plugins.** They import the type of that message and `SCREEN` from `@map-worker/view/plugin`, which is the only exception to the rule that a plugin imports nothing from a protocol package.
@@ -111,7 +111,7 @@ The core only has background jobs, which any server plugin can use. It has to be
 
 ## The demo
 
-The demo and its polygons plugin stay where they are: on the branch `wms-worker-demo` of MapEZ, which is for testing only and is thrown away in the end.
+The demo and its polygons plugin were for testing only. They are archived in MapEZ, as the tag [`archive/wms-worker-demo`](https://github.com/jjwtay/MapEZ/tree/archive/wms-worker-demo).
 
 Later, a universal library that draws polygons is planned, which a layer plugin would use, and several other libraries like it. They are not part of this roadmap yet.
 
