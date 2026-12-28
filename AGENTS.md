@@ -12,6 +12,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/wfs`** (`packages/wfs`): WFS on the core: the features of layers, as typed objects without XML. It has no dependencies.
 - **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features. It has no dependencies. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
 - **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts). [KMLPLAN.md](KMLPLAN.md) has its plan.
+- **`@map-worker/avwx`** (`packages/avwx`): a layer plugin that loads and draws the weather for aviation, with [avwx-ts](https://github.com/jjwtay/avwx-ts). It is `private` until its release: [AVWXPLAN.md](AVWXPLAN.md) has its plan.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
@@ -41,6 +42,8 @@ A package that does nothing yet is `private`. The change that implements it remo
 │   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── packages/kml/             # KML files: `index` for the page, `plugin` for the worker
 │   └── examples/viewer/      # A map with a tree of the files. Not published
+├── packages/avwx/            # Weather for aviation: `index` for the page, `plugin` for the worker
+│   └── examples/map/         # A map with all of its layers. Not published
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work
@@ -48,7 +51,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ```
 
 - **All Packages in `packages/*`:** Do not place source packages at the repository root.
-- **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `features`, the stores for databases of [WFSPLAN.md](WFSPLAN.md), and `kml`. No others unless explicitly requested.
+- **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `features`, the stores for databases of [WFSPLAN.md](WFSPLAN.md), `kml` and `avwx`. No others unless explicitly requested.
 - **Small Files:** Each file holds a single idea or feature, or a small group of related ones.
 - **Public Entry Points:** Re-export all public APIs explicitly from the entry points. No deep imports across packages.
 - **No Circular Dependencies:** Neither within a package nor between packages.

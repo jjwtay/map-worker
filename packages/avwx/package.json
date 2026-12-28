@@ -1,0 +1,54 @@
+{
+  "name": "@map-worker/avwx",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Weather for aviation for @map-worker/core: a layer plugin that loads, draws and finds SIGMETs in a web worker.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/map-worker.git",
+    "directory": "packages/avwx"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@map-worker/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "@map-worker/source": "./src/plugin.ts",
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p examples/map/tsconfig.json",
+    "prepack": "node ../../scripts/source-condition.ts strip",
+    "postpack": "node ../../scripts/source-condition.ts restore"
+  },
+  "dependencies": {
+    "@avwx-ts/awc-parser": "^0.1.0",
+    "@avwx-ts/geojson": "^0.1.0",
+    "@avwx-ts/request": "^0.1.0",
+    "@avwx-ts/symbols": "^0.2.0",
+    "@map-worker/features": "^0.6.0",
+    "@xmlez/adapter-sax": "^0.20.0"
+  },
+  "peerDependencies": {
+    "@map-worker/core": "^0.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

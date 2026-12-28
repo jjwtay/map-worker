@@ -12,6 +12,14 @@ export default defineConfig({
     // The plugins of the examples import these in a worker, where Vite finds them too late: it
     // would then reload the page in the middle of a test.
     include: [
+      "@avwx-ts/awc-parser/gairmet",
+      "@avwx-ts/awc-parser/metar",
+      "@avwx-ts/awc-parser/pirep",
+      "@avwx-ts/awc-parser/sigmet",
+      "@avwx-ts/awc-parser/station",
+      "@avwx-ts/geojson/awc",
+      "@avwx-ts/request",
+      "@avwx-ts/symbols",
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
@@ -22,6 +30,8 @@ export default defineConfig({
       "@wmts-ts/request",
       "@xmlez/adapter-domparser",
       "@xmlez/adapter-sax",
+      // It has a newer one than the examples.
+      "@map-worker/avwx > @xmlez/adapter-sax",
     ],
   },
   resolve: {

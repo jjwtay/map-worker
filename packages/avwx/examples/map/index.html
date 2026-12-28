@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>Aviation weather in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="Weather">
+      <header>
+        <h1>Aviation weather</h1>
+        <p class="warning">Not official. It does not replace a weather briefing.</p>
+      </header>
+      <section aria-label="Layers">
+        <ul id="layers"></ul>
+        <button id="refresh" type="button">Load now</button>
+        <p class="hint">Every layer is loaded again each 5 minutes, and at most once a minute.</p>
+      </section>
+      <section id="found" aria-live="polite">
+        <p class="hint">Click on the map to see what is there.</p>
+      </section>
+      <output id="error" role="alert"></output>
+    </aside>
+    <main>
+      <leaflet-map id="map" center="40, -95" zoom="4" min-zoom="2" max-zoom="12">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, weather: <a href='https://aviationweather.gov'>Aviation Weather Center</a>"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="weather">
+          <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
+        </leaflet-pane>
+      </leaflet-map>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

@@ -34,6 +34,8 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo:kml` starts a map that shows KML and KMZ files with [`@map-worker/kml`](packages/kml).
 
+`npm run demo:avwx` starts a map with the weather for aviation, which it loads from the Aviation Weather Center.
+
 `npm run docs:dev` shows the documentation while you edit it.
 
 [AGENTS.md](AGENTS.md) has the conventions. Releases are versioned with [changesets](https://github.com/changesets/changesets): `npm run version`, and then `npm run release` to publish.
