@@ -127,6 +127,7 @@ export default class SquarePlugin implements LayerPlugin<SquareContract> {
 - **`init`** can be there for what takes time, such as loading data, since a constructor cannot wait. The worker waits for it before it reads the layers. When it fails, so does `addPlugin`.
 - **`layers`** gives a `name` and the `crs` of each layer, and optionally a `title`, `styles`, `bounds` in degrees, scale limits, whether it is `queryable`, and `layers` inside of it. Those also have the CRSs and styles of the layer around them. No two layers in a worker can have the same name.
 - **`render`** gives an image of just the size that was asked for. It stays the plugin's, which can keep it to give it again.
+- **`isAhead`** in what `render` gets says that nobody waits for the image yet: it is [drawn ahead](#drawing-ahead). A plugin that loads data can load what other images need first.
 - **`featureInfo`** says what is at a pixel, for a layer with `queryable: true`, or gives `undefined` when there is nothing. What it gives is up to the plugin, in any format that `infoFormats` has, even one of its own. One that others know, such as `application/geo+json`, lets an application use the layer without knowing the plugin. It has to be something that can be sent from a worker, so no functions.
 - **`features`** is for protocols that ask for the data of a layer and not for images. See [Features](#features).
 - **`host.invalidate`** says that images are not right any more, for a whole layer or for a `bbox`. Images in another CRS than that of the `bbox` are all dropped.

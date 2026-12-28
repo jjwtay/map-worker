@@ -46,6 +46,16 @@ describe("drawLater", () => {
     expect(log).toHaveLength(6);
   });
 
+  it("tells the plugin that nobody waits for the image", async () => {
+    const { client, slow, has } = await start();
+    const begun: unknown[] = [];
+    slow.on("message", ({ type, ...rest }) => type === "begin" && begun.push(rest));
+    await client.draw("slow", 0);
+    await client.later("slow", 1);
+    await has("begin 0", "end 0", "begin 1", "end 1");
+    expect(begun).toEqual([{ square: 0 }, { square: 1, isAhead: true }]);
+  });
+
   it("stops for a request, and goes on after it", async () => {
     const { client, log, has } = await start({ milliseconds: 300 });
     await client.later("slow", 1);

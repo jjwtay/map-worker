@@ -28,7 +28,8 @@ interface ServerHost {
 ```
 
 - **Only drawing, and no functions.** The core can then keep all of the rules below, and a server plugin cannot break them.
-- **It is added.** Server plugins that exist keep working, and layer plugins do not change.
+- **It is added.** Server plugins that exist keep working, and so do layer plugins.
+- **Layer plugins get `isAhead`** in what `render` is given, which they can ignore. One that loads data can load what the screen needs first. It was added after the measurements below.
 
 ## What the core does
 
@@ -84,7 +85,7 @@ A map of 6 by 4 tiles has a ring of 24, so about twice as many tiles are drawn a
 
 ## What to look out for
 
-- **KML with regions.** A tile that is drawn ahead also loads the files that its regions need. That is what one wants for a move, but each file that arrives can make the screen be drawn again. This is to be measured with the photo of Google, before the release. If it is bad, the plugin has to find out more exactly what is outdated.
+- **KML with regions.** A tile that is drawn ahead also loads the files that its regions need. That is what one wants for a move, but each file that arrives can make the screen be drawn again. This was measured with the photo of Google: it took 13 seconds to open and not 7, since the files of an image that is drawn ahead were loaded first. With `isAhead` they are loaded last. To keep areas apart that are outdated did not help.
 - **Layers that change all the time.** Their ring is drawn again after every change. The documentation has to advise against it for these.
 
 ## Not in the first version

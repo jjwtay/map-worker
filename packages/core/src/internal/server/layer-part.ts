@@ -9,11 +9,16 @@ export interface LayerPart {
   readonly part: RenderRequest;
 }
 
-/** Finds each layer first, so that a request that is wrong does not reach a plugin. */
+/**
+ * Finds each layer first, so that a request that is wrong does not reach a plugin.
+ *
+ * @param isAhead - Whether nobody has asked for the image yet.
+ */
 export function findLayers(
   registry: Registry,
   request: DrawOptions,
   offered: Offered,
+  isAhead = false,
 ): readonly LayerPart[] {
   const { layers, styles, crs, bbox, width, height, pixelRatio = 1 } = request;
   const { time, elevation, dimensions } = request;
@@ -31,6 +36,7 @@ export function findLayers(
       ...(time !== undefined && { time }),
       ...(elevation !== undefined && { elevation }),
       ...(dimensions !== undefined && { dimensions }),
+      ...(isAhead && { isAhead }),
     };
     return { plugin, queryable, part };
   });

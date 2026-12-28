@@ -30,11 +30,16 @@ export interface Link {
   timer: ReturnType<typeof setTimeout> | undefined;
   /** For one with a region: when an image last had it, in milliseconds since 1970. */
   used: number;
+  /** The same for an image that somebody has asked for, and not one that is drawn ahead. */
+  seen: number;
   readonly stopping: AbortController;
 }
 
 /** How many are loaded at the same time. */
 const AT_ONCE = 4;
+/** Whether a link is to be loaded before another one: those on the map are, and then the newest. */
+const isBefore = (a: Link, b: Link): boolean =>
+  a.seen === b.seen ? a.used > b.used : a.seen > b.seen;
 /** How many there can be for one file, so that a strange one cannot load without end. */
 const MOST_FILES = 100;
 
@@ -99,6 +104,7 @@ export class Links {
       isBusy: false,
       timer: undefined,
       used: 0,
+      seen: 0,
       stopping: new AbortController(),
     });
   }
@@ -145,7 +151,7 @@ export class Links {
   }
 
   /** Begins with those whose regions are active in an image. */
-  startIn({ bbox }: View, activity: Activity): void {
+  startIn({ bbox }: View, activity: Activity, isAhead = false): void {
     const now = Date.now();
     const wanted: Link[] = [];
     for (const link of this.#links.values()) {
@@ -157,6 +163,7 @@ export class Links {
           const above = this.#links.get(at);
           if (above !== undefined) {
             above.used = now;
+            above.seen = isAhead ? above.seen : now;
           }
         }
         if (link.isDue) {
@@ -300,12 +307,12 @@ export class Links {
     }
   }
 
-  /** The map can have moved on, so of those with a region the one that was needed last is first. */
+  /** The map can have moved on, so of those with a region the one that it needed last is first. */
   #takeNext(): Link | undefined {
     const next =
       this.#queue.find(({ node }) => regionFor(node) === undefined) ??
       this.#queue.reduce<Link | undefined>(
-        (best, link) => (best === undefined || link.used > best.used ? link : best),
+        (best, link) => (best === undefined || isBefore(link, best) ? link : best),
         undefined,
       );
     if (next !== undefined) {
