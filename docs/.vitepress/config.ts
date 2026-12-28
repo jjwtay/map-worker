@@ -16,6 +16,8 @@ export default defineConfig({
   description:
     "A map server in a web worker: your plugins draw, and WMS and XYZ ask for the images.",
   base,
+  // VitePress does not add the base to what is in the head.
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }]],
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ["scripts/**", "tests/**", "README.md"],
@@ -40,6 +42,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    logo: "/favicon.svg",
     nav,
     sidebar,
     outline: { level: [2, 3] },
