@@ -10,6 +10,7 @@ import type { ProtocolCall, ServerEvent } from "../messages.js";
 import { featureInfo } from "./feature-info.js";
 import { Features } from "./features.js";
 import { loadProtocol } from "./load-plugin.js";
+import type { Later } from "./later.js";
 import type { MapServer } from "./map-server.js";
 import type { Registry } from "./registry.js";
 
@@ -21,12 +22,19 @@ interface Entry {
 export class Protocols {
   readonly #registry: Registry;
   readonly #maps: MapServer;
+  readonly #later: Later;
   readonly #post: (event: ServerEvent) => void;
   readonly #entries = new Map<number, Entry>();
 
-  constructor(registry: Registry, maps: MapServer, post: (event: ServerEvent) => void) {
+  constructor(
+    registry: Registry,
+    maps: MapServer,
+    later: Later,
+    post: (event: ServerEvent) => void,
+  ) {
     this.#registry = registry;
     this.#maps = maps;
+    this.#later = later;
     this.#post = post;
   }
 
@@ -114,6 +122,7 @@ export class Protocols {
     return {
       layers: () => [...offered].map(([plugin, details]) => this.#layersOf(plugin, details)),
       draw: async (options, context: RequestContext) => this.#maps.draw(options, offered, context),
+      drawLater: (maps) => this.#later.add(this.#maps.jobs(maps, offered, protocol)),
       featureInfo: async (job, context) => featureInfo(this.#registry, job, offered, context),
       describeFeatures: (layer) => features.describe(layer),
       queryFeatures: async (query, context) => features.query(query, context),

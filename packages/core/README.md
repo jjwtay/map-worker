@@ -211,6 +211,7 @@ Finished images are kept, and given again for the same request, whatever the pro
 ```ts
 new MapWorker(); // up to 256 MiB, and drops what was used longest ago
 new MapWorker({ cache: { maxBytes: 64_000_000 } });
+new MapWorker({ cache: { maxBytes: 64_000_000, maxAheadBytes: 32_000_000 } }); // see below
 new MapWorker({ cache: { url: "/my-cache.js", options: {} } }); // your own
 new MapWorker({ cache: false }); // none
 
@@ -218,6 +219,8 @@ await client.getMap({ ...map, cache: false }); // always draws its own
 ```
 
 An image takes 4 bytes for each pixel, so 256 MiB are about 1000 images of 256 × 256, or 32 of 1920 × 1080.
+
+A protocol can [draw images ahead](#drawing-ahead), before anybody asks for them. Until somebody does, they take `maxAheadBytes` at most, which is a quarter of `maxBytes` unless you set it.
 
 When a plugin calls `host.invalidate`, the images of that area are dropped, and the page gets an `outdated` event at once, for each call. Nothing is held back or merged. A plugin does well to call it only as often as it makes sense for its data, and an app to throttle or debounce what it asks for again. Ask for a layer that changes often in a map of its own, so that the others do not have to be drawn with it.
 
@@ -242,6 +245,8 @@ export default class MyCache extends LRUCache<string, CachedImage> {
 }
 ```
 
+An image that was drawn ahead has `isAhead: true`. How many of these are kept is up to your cache, which can also treat them as all others. The server only calls `get` when somebody asks for an image, so that is when one is needed after all.
+
 It has to answer at once, and not with a promise. Maps do not wait for it to load. When it cannot be loaded or throws an error, the page gets an `error` event with the code `CacheFailed`, and maps are drawn without a cache from then on.
 
 ## A protocol
@@ -250,6 +255,17 @@ It has to answer at once, and not with a promise. Maps do not wait for it to loa
 
 - A `Protocol` for the page, with the URL of the other half, and `connect`, which makes the typed client of a `ProtocolLink`.
 - A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. For the features themselves, there are `host.describeFeatures`, `queryFeatures`, `countFeatures` and `editFeatures`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
+
+### Drawing ahead
+
+`host.drawLater` draws images into the cache that may be asked for soon, such as the tiles around those on the screen:
+
+```ts
+const drop = this.#host.drawLater(neighbours); // the same options as for `host.draw`
+drop(); // forgets those that are not drawn yet
+```
+
+It draws one image at a time, and only after the page has asked for nothing for 100 milliseconds. A request stops it, unless it is for the image that is being drawn, and it goes on afterwards. A layer plugin that does not [yield](#a-layer-plugin) cannot be stopped, so a request can then wait for one such image. At most 1000 images wait to be drawn.
 
 ## Errors
 

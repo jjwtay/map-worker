@@ -24,7 +24,7 @@ export class ImageStore {
     }
     this.#isWanted = true;
     if ("maxBytes" in config) {
-      this.#cache = lruCache(config.maxBytes);
+      this.#cache = lruCache(config.maxBytes, config.maxAheadBytes);
       return;
     }
     try {
@@ -38,6 +38,20 @@ export class ImageStore {
   /** The image that is kept, which stays in the cache: only send a copy away. */
   find(key: string): ImageBitmap | Blob | undefined {
     return this.#guard((cache) => cache.get(key))?.image;
+  }
+
+  /** Whether an image is kept. Unlike `find`, this does not count as asking for it. */
+  has(key: string): boolean {
+    return (
+      this.#guard((cache) => {
+        for (const [other] of cache.entries()) {
+          if (other === key) {
+            return true;
+          }
+        }
+        return false;
+      }) ?? false
+    );
   }
 
   /** A copy of what `find` gave, or nothing when the cache has closed it. */

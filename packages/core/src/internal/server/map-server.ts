@@ -6,6 +6,7 @@ import { asWorkerError, toData, MapWorkerError } from "../error.js";
 import { type DrawRequest, drawRequest } from "./draw-request.js";
 import { Drawing } from "./drawing.js";
 import type { ImageStore } from "./image-store.js";
+import type { Job } from "./later.js";
 import { findLayers, type LayerPart } from "./layer-part.js";
 import { Limit } from "./limit.js";
 import { mapKey } from "./map-key.js";
@@ -33,6 +34,8 @@ async function drawRest(drawing: Drawing, limit: Limit, request: DrawRequest): P
 interface Current {
   readonly drawing: Drawing;
   readonly shown: Shown;
+  /** Whether nobody has asked for it yet. */
+  isAhead: boolean;
 }
 
 export class MapServer {
@@ -51,7 +54,11 @@ export class MapServer {
     const request = drawRequest(options, this.#store.isWanted);
     const parts = findLayers(this.#registry, request, offered);
     const key = request.cache ? mapKey(request) : undefined;
-    const running = key === undefined ? undefined : this.#current.get(key)?.drawing;
+    const current = key === undefined ? undefined : this.#current.get(key);
+    if (current !== undefined) {
+      current.isAhead = false;
+    }
+    const running = current?.drawing;
     const kept = key === undefined || running !== undefined ? undefined : this.#store.find(key);
     if (kept !== undefined) {
       const image = await this.#store.copy(kept);
@@ -59,7 +66,7 @@ export class MapServer {
       // changed in the meantime, so start over.
       return image === undefined ? this.draw(options, offered, context) : { image, failed: [] };
     }
-    const drawing = running ?? this.#start(key, parts, request);
+    const drawing = running ?? this.#start(key, parts, request, false);
     drawing.join();
     if (key !== undefined) {
       // A layer that failed is tried again by the next request, while others are still drawn.
@@ -83,6 +90,50 @@ export class MapServer {
     }
   }
 
+  /**
+   * The jobs that draw images into the cache before anybody asks for them. Without a cache, there
+   * are none.
+   *
+   * @param owner - Who wants them, since each has layers of its own.
+   */
+  jobs(maps: readonly DrawOptions[], offered: Offered, owner: number): readonly Job[] {
+    return maps
+      .map((options) => drawRequest(options, this.#store.isWanted))
+      .filter(({ cache }) => cache && this.#store.isWanted)
+      .map((request) => {
+        const key = mapKey(request);
+        return {
+          key: `${owner} ${key}`,
+          run: async (signal) => this.#drawAhead(key, request, offered, signal),
+        };
+      });
+  }
+
+  async #drawAhead(
+    key: string,
+    request: DrawRequest,
+    offered: Offered,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!this.#store.isOpen || this.#store.has(key)) {
+      return;
+    }
+    const parts = findLayers(this.#registry, request, offered);
+    const drawing = this.#current.get(key)?.drawing ?? this.#start(key, parts, request, true);
+    drawing.join();
+    const limit = new Limit(signal, undefined);
+    try {
+      await limit.race(drawing.finished());
+    } finally {
+      limit.end();
+      // It goes on when a request has joined it.
+      drawing.leave();
+      if (drawing.isAbandoned) {
+        this.#forget(key, drawing);
+      }
+    }
+  }
+
   /** Drops the images that are not right any more, and keeps those out that are being drawn. */
   invalidate(area: OutdatedArea): void {
     const names = this.#registry.within(area.layer);
@@ -94,7 +145,12 @@ export class MapServer {
     this.#store.deleteWhere((image) => isOutdated(image, area, names));
   }
 
-  #start(key: string | undefined, parts: readonly LayerPart[], request: DrawRequest): Drawing {
+  #start(
+    key: string | undefined,
+    parts: readonly LayerPart[],
+    request: DrawRequest,
+    isAhead: boolean,
+  ): Drawing {
     if (key === undefined) {
       return new Drawing(parts, (images) => stack(images, request));
     }
@@ -115,7 +171,7 @@ export class MapServer {
       await this.#keep(key, drawing, image, shown);
       return image;
     });
-    this.#current.set(key, { drawing, shown });
+    this.#current.set(key, { drawing, shown, isAhead });
     return drawing;
   }
 
@@ -131,7 +187,8 @@ export class MapServer {
       const copy = isBitmap ? await createImageBitmap(image) : image;
       if (this.#isCurrent(key, drawing)) {
         const bytes = isBitmap ? image.width * image.height * 4 : image.size;
-        this.#store.write(key, { image: copy, bytes, ...shown });
+        const isAhead = this.#current.get(key)?.isAhead === true;
+        this.#store.write(key, { image: copy, bytes, ...shown, ...(isAhead && { isAhead }) });
       } else if (copy instanceof ImageBitmap) {
         copy.close();
       }

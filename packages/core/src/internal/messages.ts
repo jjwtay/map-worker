@@ -5,7 +5,7 @@ import type { ErrorData } from "./error.js";
 /** Where finished images are kept, with all defaults filled in. */
 export type CacheConfig =
   | false
-  | { readonly maxBytes: number }
+  | { readonly maxBytes: number; readonly maxAheadBytes: number }
   | { readonly url: string; readonly options: unknown };
 
 /** What the page asks about a plugin. The page gives plugins and protocols their numbers. */
