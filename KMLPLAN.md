@@ -1,6 +1,6 @@
 # Plan: KML
 
-A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
+A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once, and the next version refreshes them by time. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
 
 ## Goal
 
@@ -122,7 +122,7 @@ Agreed on December 28, 2026, for [the issue](https://github.com/jjwtay/map-worke
 Each step is a pull request, with tests first:
 
 1. **Load once,** with the states, the limits and the option. There can be a release after it. **Done:** up to 100 files and 5 levels. A link with a `Region` waits until it is shown, so that a file with thousands of them does not load them all before step 3.
-2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page.
+2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page. **Done:** nodes with the same name in the same folder keep their numbers, so that what is open, hidden or selected stays.
 3. **`Region`.**
 
 Left out for now are links that send what is on the map to a server (`onStop`), and the changes to loaded files in `NetworkLinkControl`.

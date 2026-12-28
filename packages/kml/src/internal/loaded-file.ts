@@ -10,7 +10,7 @@ import type { Icon } from "./icon.js";
 import { Images } from "./images.js";
 import { KmlReader, type KmlSink } from "./kml-reader.js";
 import { Looks } from "./looks.js";
-import { type Link, Links } from "./links.js";
+import { isSame, type Link, Links, type NewLink } from "./links.js";
 import { Origin } from "./origin.js";
 import {
   type GroundOverlay,
@@ -19,9 +19,11 @@ import {
   type Overlay,
   overlayOf,
 } from "./overlay.js";
-import { archiveLookup, Archives } from "./archives.js";
+import { type Archive, archiveLookup, Archives } from "./archives.js";
 import { FileImages } from "./file-images.js";
+import { type Control, linkOf, refreshOf } from "./refresh-times.js";
 import { titleOf } from "./title.js";
+import { match } from "./tree-match.js";
 import { KmlTree, type TreeNode } from "./tree.js";
 import { Web } from "./web.js";
 
@@ -37,16 +39,38 @@ function timesOf(properties: object): unknown {
   return typeof track === "object" && track !== null && "times" in track ? track.times : undefined;
 }
 
-/** The link of any version of KML. */
-function hrefOf(link: NetworkLink): string {
-  const found =
-    "AbstractLinkGroup" in link
-      ? link.AbstractLinkGroup
-      : "Link" in link || "Url" in link
-        ? (link.Link ?? link.Url)
-        : undefined;
-  return found?.href?.trim() ?? "";
+/** What is known of a document, besides what is in it. The file itself is one, and each link has one. */
+interface Part {
+  /** What could not be read. */
+  problems: number;
+  missingStyles: number;
+  /** How many shapes the file had before it, for the numbers of placemarks without a name. */
+  readonly shapesBefore: number;
+  /** The number of its archive, when it is one. */
+  archive?: number;
 }
+
+/** A new version of the document of a link, which is not in the file yet. */
+interface Draft {
+  readonly root: TreeNode;
+  readonly part: Part;
+  readonly added: InsertedFeature[];
+  readonly overlays: Overlay[];
+  readonly links: Map<TreeNode, NewLink>;
+  archive?: Archive;
+}
+
+type InsertedFeature = Extract<FeatureEdit, { readonly type: "insert" }>;
+
+/** A node, and all that is in it. */
+function* allIn(node: TreeNode): Generator<TreeNode, void, undefined> {
+  yield node;
+  for (const child of node.children ?? []) {
+    yield* allIn(child);
+  }
+}
+
+const hrefOf = (link: NetworkLink): string => linkOf(link)?.href?.trim() ?? "";
 
 /** The most bytes of a linked KML file in an archive, unpacked from it: 1.5 GB. */
 const MAX_KML_BYTES = 1_500_000_000;
@@ -56,23 +80,27 @@ export class LoadedFile {
   readonly tree: KmlTree;
   readonly store: MemoryStore;
   readonly #fields: Fields;
-  /** What could not be read of the file, and of those that it links to. */
-  #problems = 0;
-  #missingStyles = 0;
+  /** The documents, by the nodes that have what is in them. */
+  readonly #parts = new Map<TreeNode, Part>();
+  /** The document that a piece is being read of. */
+  #reading: Part | undefined;
+  /** New versions take their place one after another. */
+  #replacing: Promise<unknown> = Promise.resolve();
   readonly #archives = new Archives();
   readonly #links: Links;
   readonly #followsLinks: boolean;
   #onPiece = (): void => {};
   #onLinks: (hasEnded: boolean) => void = () => {};
   /** The features of the piece that is being read. */
-  #added: FeatureEdit[] = [];
+  #added: InsertedFeature[] = [];
   /** The box of each feature that is in the store, by the number in its id. */
-  readonly #boxes: BoundingBox[] = [];
+  readonly #boxes: (BoundingBox | undefined)[] = [];
   readonly #looks = new Looks();
   /** The number of its look, and of the highlighted one, by the number in the id of a feature. */
-  readonly #normal: number[] = [];
-  readonly #highlight: number[] = [];
-  readonly #drawn: Drawn[] = [];
+  readonly #normal: (number | undefined)[] = [];
+  readonly #highlight: (number | undefined)[] = [];
+  /** Those that are gone leave their places empty, here and above. */
+  readonly #drawn: (Drawn | undefined)[] = [];
   /** The first feature of each node. Those of one node follow each other. */
   readonly #firstOf = new Map<number, number>();
   /** The overlays by their node, the lowest first once the file is loaded. */
@@ -94,7 +122,9 @@ export class LoadedFile {
     const { name, title = name, data } = source;
     this.name = name;
     this.#fields = new Fields(() => {
-      this.#problems += 1;
+      if (this.#reading !== undefined) {
+        this.#reading.problems += 1;
+      }
     });
     this.tree = new KmlTree(title);
     this.#web = web;
@@ -102,7 +132,7 @@ export class LoadedFile {
     this.#fileImages = new FileImages(web, images, base, this.#loading.signal, this.#archives);
     this.#followsLinks = followsLinks;
     this.#links = new Links(
-      async (link) => this.#follow(link),
+      async (link, stopping) => this.#follow(link, stopping),
       (hasEnded) => this.#onLinks(hasEnded),
     );
     this.store = new MemoryStore([{ name: this.name, fields: FIRST_FIELDS, features: [] }]);
@@ -110,9 +140,15 @@ export class LoadedFile {
 
   get status(): KmlStatus {
     // Files that are linked can have problems long after the file itself is loaded.
-    return this.#status.type === "loaded"
-      ? { ...this.#status, problems: this.#problems, missingStyles: this.#missingStyles }
-      : this.#status;
+    if (this.#status.type !== "loaded") {
+      return this.#status;
+    }
+    let [problems, missingStyles] = [0, 0];
+    for (const part of this.#parts.values()) {
+      problems += part.problems;
+      missingStyles += part.missingStyles;
+    }
+    return { ...this.#status, problems, missingStyles };
   }
 
   /** The box around all that it has so far. Hidden overlays only count when there is nothing else. */
@@ -131,6 +167,7 @@ export class LoadedFile {
 
   stop(): void {
     this.#loading.abort();
+    this.#links.stop();
     this.#fileImages.dispose();
   }
 
@@ -171,7 +208,8 @@ export class LoadedFile {
     };
     const base = typeof source.data === "string" ? source.data : undefined;
     try {
-      const origin = await this.#read(source, this.tree.root, new Origin(base), {
+      const { signal } = this.#loading;
+      const { origin } = await this.#read(source, this.tree.root, new Origin(base), signal, {
         total: (bytes) => {
           total = bytes;
         },
@@ -193,7 +231,8 @@ export class LoadedFile {
   }
 
   /** Reads what a link leads to into its node. */
-  async #follow({ node, href, origin }: Link): Promise<void> {
+  async #follow({ node, from, state }: Link, signal: AbortSignal): Promise<Control> {
+    const { href, origin } = from;
     const address = origin.follow(href);
     let [data, next]: [Blob | string, Origin] = [address, origin.next(address)];
     if (Archives.has(address)) {
@@ -206,37 +245,241 @@ export class LoadedFile {
       const entries = origin.archive?.entries ?? [];
       next = origin.next(address, { path: entry.path, entries });
     }
-    await this.#read({ name: this.name, data }, node, next);
+    const source = { name: this.name, data };
+    // What it had before stays until all of the new version is there. It can also have a part of a
+    // download that failed.
+    if (state.type === "loaded" || node.children?.length !== 0) {
+      const { control, draft } = await this.#draft(source, node, next, signal);
+      const replacing = this.#replacing.then(async () => {
+        signal.throwIfAborted();
+        await this.#replace(node, draft);
+      });
+      this.#replacing = replacing.catch(() => {});
+      try {
+        await replacing;
+      } catch (error) {
+        this.#forget([...allIn(draft.root)]);
+        throw error;
+      }
+      return control;
+    }
+    const { control } = await this.#read(source, node, next, signal);
+    signal.throwIfAborted();
     KmlTree.linkLoaded(node);
-    this.#links.startShown();
+    return control;
   }
 
-  /** Reads a document into a node, and gives where it is from, which can be in an archive. */
+  /** Reads a new version of a document, without a change to what the file has. */
+  async #draft(
+    source: KmlFile,
+    node: TreeNode,
+    from: Origin,
+    signal: AbortSignal,
+  ): Promise<{ readonly control: Control; readonly draft: Draft }> {
+    const { shapesBefore = this.tree.root.shapes, archive } = this.#parts.get(node) ?? {};
+    const draft: Draft = {
+      root: KmlTree.draft(node.name),
+      part: {
+        problems: 0,
+        missingStyles: 0,
+        shapesBefore,
+        ...(archive !== undefined && { archive }),
+      },
+      added: [],
+      overlays: [],
+      links: new Map(),
+    };
+    try {
+      const { control } = await this.#read(source, draft.root, from, signal, {}, draft);
+      return { control, draft };
+    } catch (error) {
+      this.#forget([...allIn(draft.root)]);
+      throw error;
+    }
+  }
+
+  /** Puts a new version of a document in the place of the one from before. */
+  async #replace(node: TreeNode, draft: Draft): Promise<void> {
+    const found = match(node, draft.root, (before, now) => {
+      const [old, fresh] = [this.#links.get(before), draft.links.get(now)];
+      return old === undefined && fresh === undefined
+        ? undefined
+        : old !== undefined && fresh !== undefined && isSame(old.from, fresh);
+    });
+    const ids = new Map([...found.before].map(([now, { id }]) => [now.id, id]));
+    // Nothing may be added to what is taken away from here on.
+    for (const old of found.old) {
+      this.#links.remove(old);
+    }
+    const gone = found.old.flatMap(({ id }) => this.#featuresOf(id));
+    const { changed } = await this.store.edit([
+      ...gone.map((id) => ({ type: "delete", layer: this.name, id: `${id}` }) as const),
+      ...draft.added.map((edit) => {
+        const { node: id } = edit.feature.properties;
+        const properties = { ...edit.feature.properties, node: ids.get(Number(id)) ?? Number(id) };
+        return { ...edit, feature: { ...edit.feature, properties } };
+      }),
+    ]);
+    // From here on all is done in one go, so that no image has only a part of it.
+    const links = new Set(this.#hrefsOf(found.old));
+    this.#forget(found.old);
+    for (const [index, { feature }] of draft.added.entries()) {
+      const id = Number(feature.id);
+      const { node: own = -1, kind = "area" } = this.#drawn[id] ?? {};
+      const final = ids.get(own) ?? own;
+      this.#drawn[id] = { node: final, kind };
+      if (this.#firstOf.get(own) === id) {
+        this.#firstOf.delete(own);
+        this.#firstOf.set(final, id);
+      }
+      // Each that is gone has one box, and so has each new one.
+      this.#boxes[id] = changed[gone.length + index]?.bbox;
+    }
+    this.tree.replace(node, draft.root, found);
+    for (const overlay of draft.overlays) {
+      const final = ids.get(overlay.node) ?? overlay.node;
+      this.#overlays.set(final, { ...overlay, node: final });
+    }
+    this.#sortOverlays();
+    this.#findBox();
+    this.#setPart(node, draft);
+    const kept = new Map(found.kept.map(({ now, before }) => [now, before]));
+    for (const [now, link] of draft.links) {
+      const before = this.#links.get(kept.get(now) ?? now);
+      if (before === undefined) {
+        this.#links.add(now, link);
+      } else {
+        this.#links.renew(before, link);
+      }
+    }
+    // An overlay often has the same address each time, as an image of the weather does.
+    for (const { href } of draft.overlays) {
+      if (href !== undefined && links.has(href)) {
+        this.#fileImages.refresh(href, () => this.#onLinks(true));
+      }
+    }
+    const needed = [...this.#overlays.values(), ...this.icons.values()];
+    this.#fileImages.keep(new Set(needed.flatMap(({ href }) => href ?? [])));
+  }
+
+  #setPart(node: TreeNode, { part, archive }: Draft): void {
+    this.#parts.set(node, part);
+    if (part.archive !== undefined && archive !== undefined) {
+      this.#archives.set(part.archive, archive);
+    }
+  }
+
+  /** The images of the overlays among some nodes. */
+  #hrefsOf(nodes: Iterable<Pick<TreeNode, "id">>): readonly string[] {
+    return [...nodes].flatMap(({ id }) => this.#overlays.get(id)?.href ?? []);
+  }
+
+  /** Forgets all that is known of nodes which are gone, but for their features in the store. */
+  #forget(nodes: readonly TreeNode[]): void {
+    for (const node of nodes) {
+      for (const feature of this.#featuresOf(node.id)) {
+        this.#drawn[feature] = undefined;
+        this.#boxes[feature] = undefined;
+        this.#normal[feature] = undefined;
+        this.#highlight[feature] = undefined;
+      }
+      this.#firstOf.delete(node.id);
+      this.#overlays.delete(node.id);
+      const { archive } = this.#parts.get(node) ?? {};
+      if (archive !== undefined) {
+        this.#archives.delete(archive);
+      }
+      this.#parts.delete(node);
+    }
+    this.tree.forget(nodes);
+  }
+
+  /** Finds the box around all that there is, which can be smaller than before. */
+  #findBox(): void {
+    this.#box = this.#boxes.reduce(union, undefined);
+    this.#hiddenBox = undefined;
+    for (const { node, bbox } of this.#overlays.values()) {
+      if (this.tree.get(node)?.shown === 1) {
+        this.#box = union(this.#box, bbox);
+      } else {
+        this.#hiddenBox = union(this.#hiddenBox, bbox);
+      }
+    }
+  }
+
+  #sortOverlays(): void {
+    // The sort is stable, so of those with the same order the first in the file is the lowest.
+    this.#overlays = new Map([...this.#overlays].toSorted(([, a], [, b]) => a.order - b.order));
+  }
+
+  /**
+   * Reads a document into a node, and gives where it is from, which can be in an archive.
+   *
+   * @param draft - Where to put what is in it, when it is not to be in the file yet.
+   */
   async #read(
     source: KmlFile,
     root: TreeNode,
     from: Origin,
+    signal: AbortSignal,
     { total, bytes }: Partial<Pick<KmlSink<TreeNode>, "total" | "bytes">> = {},
-  ): Promise<Origin> {
+    draft?: Draft,
+  ): Promise<{ readonly origin: Origin; readonly control: Control }> {
     const { tree } = this;
     let origin = from;
+    const shapesBefore = tree.root.shapes;
+    const part = draft?.part ?? { problems: 0, missingStyles: 0, shapesBefore };
+    if (draft === undefined) {
+      this.#parts.set(root, part);
+    }
     // The links of the file itself stay as they are, for messages.
     const resolve = (href: string): string => (from.level === 0 ? href : origin.resolve(href));
     // The link can be hidden while its file is loading.
     const isShown = (visible: boolean): boolean => visible && root.link?.isShown !== false;
     const sink: KmlSink<TreeNode> = {
       root,
-      piece: (outermost) => this.#fields.addSchemas(outermost),
+      piece: (outermost) => {
+        this.#reading = part;
+        this.#fields.addSchemas(outermost);
+      },
       container: (parent, { name = "", open = false }) =>
         tree.add(parent, { name: name.trim() || "Folder", kind: "folder", container: true, open }),
       placemark: (parent, feature, content, visible) =>
-        this.#placemark(parent, feature, content, isShown(visible)),
-      overlay: (parent, feature, geometry, visible) =>
-        this.#overlay(parent, feature, geometry, isShown(visible), resolve),
-      archive: (archive) => {
-        origin = from.inside(archive, this.#archives.add(archive));
+        this.#placemark(
+          parent,
+          feature,
+          content,
+          isShown(visible),
+          draft === undefined ? tree.root.shapes : part.shapesBefore + root.shapes,
+        ),
+      overlay: (parent, feature, geometry, visible) => {
+        const overlay = this.#overlay(parent, feature, geometry, isShown(visible), resolve);
+        if (overlay !== undefined && draft !== undefined) {
+          draft.overlays.push(overlay);
+        } else if (overlay !== undefined) {
+          this.#placeOverlay(overlay, isShown(visible));
+        }
       },
-      link: (parent, feature, visible) => this.#link(parent, feature, isShown(visible), origin),
+      archive: (archive) => {
+        part.archive ??= this.#archives.newNumber();
+        if (draft === undefined) {
+          this.#archives.set(part.archive, archive);
+        } else {
+          draft.archive = archive;
+        }
+        origin = from.inside(archive, Archives.addressOf(part.archive, archive));
+      },
+      link: (parent, feature, visible) => {
+        const node = this.#link(parent, feature, isShown(visible));
+        if (node !== undefined) {
+          const link = { href: hrefOf(feature), origin, refresh: refreshOf(feature) };
+          if (draft === undefined) {
+            this.#links.add(node, link);
+          } else {
+            draft.links.set(node, link);
+          }
+        }
+      },
       other: (parent, { name = "", kind }) => {
         tree.add(parent, { name: name.trim() || kind.replace(/^gx:/, ""), kind: "other" });
       },
@@ -248,22 +491,33 @@ export class LoadedFile {
         }
       },
       problem: () => {
-        this.#problems += 1;
+        part.problems += 1;
       },
       missingStyle: () => {
-        this.#missingStyles += 1;
+        part.missingStyles += 1;
       },
       total: total ?? (() => {}),
       bytes: bytes ?? (() => {}),
       pieceDone: async () => {
-        await this.#keep();
-        this.#onPiece();
+        if (draft === undefined) {
+          await this.#keep();
+          this.#onPiece();
+          return;
+        }
+        for (const edit of this.#added) {
+          draft.added.push(edit);
+        }
+        this.#added = [];
+        // The fields can be there before the features are.
+        this.store.addFields(this.name, this.#fields.takeAdded());
       },
     };
-    await new KmlReader(sink, this.#web).read(source, this.#loading.signal, from.archive);
-    // The sort is stable, so of those with the same order the first in the file is the lowest.
-    this.#overlays = new Map([...this.#overlays].toSorted(([, a], [, b]) => a.order - b.order));
-    return origin;
+    const control = await new KmlReader(sink, this.#web).read(source, signal, {
+      within: from.archive,
+      isAgain: draft !== undefined,
+    });
+    this.#sortOverlays();
+    return { origin, control };
   }
 
   /** What is to be drawn in a box, the lowest first, each with the number of its look. */
@@ -349,7 +603,7 @@ export class LoadedFile {
 
   #describe(node: TreeNode): KmlNode {
     const image = this.missingImageOf(node.id);
-    const link = this.#links.stateOf(node.id);
+    const link = this.#links.get(node)?.state;
     return {
       ...KmlTree.describe(node),
       ...(link !== undefined && { link }),
@@ -365,7 +619,7 @@ export class LoadedFile {
     // Each of them has a geometry with positions, so there is one box for each, in their order. Other
     // files can be read at the same time, so the first of them is not always the next one.
     const [first] = edits;
-    const start = first?.type === "insert" ? Number(first.feature.id) : 0;
+    const start = Number(first?.feature.id ?? 0);
     const { changed } = await this.store.edit(edits);
     for (const [index, { bbox }] of changed.entries()) {
       this.#boxes[start + index] = bbox;
@@ -389,15 +643,18 @@ export class LoadedFile {
     geometry: Geometry | null,
     visible: boolean,
     resolve: (href: string) => string,
-  ): void {
+  ): Overlay | undefined {
     const name = feature.name?.trim() || "GroundOverlay";
     const found = overlayOf(this.tree.size, feature, geometry);
     if (found === undefined) {
       this.tree.add(parent, { name, kind: "other" });
-      return;
+      return undefined;
     }
-    const overlay = { ...found, href: found.href && resolve(found.href) };
     this.tree.add(parent, { name, kind: "overlay", shown: visible });
+    return { ...found, href: found.href && resolve(found.href) };
+  }
+
+  #placeOverlay(overlay: Overlay, visible: boolean): void {
     this.#overlays.set(overlay.node, overlay);
     if (visible) {
       this.#box = union(this.#box, overlay.bbox);
@@ -406,18 +663,18 @@ export class LoadedFile {
     }
   }
 
-  #link(parent: TreeNode, feature: NetworkLink, visible: boolean, origin: Origin): void {
+  /** Adds the node of a link, and gives it when the link is one that can be followed. */
+  #link(parent: TreeNode, feature: NetworkLink, visible: boolean): TreeNode | undefined {
     const { name = "", open = false, Region } = feature;
     const title = name.trim() || "NetworkLink";
-    const href = hrefOf(feature);
-    if (!this.#followsLinks || href === "") {
+    if (!this.#followsLinks || hrefOf(feature) === "") {
       this.tree.add(parent, { name: title, kind: "other" });
-      return;
+      return undefined;
     }
     // Files that are split into thousands say with regions which of them are needed.
     const shown = visible && Region === undefined;
     const link = { kind: "folder", container: true, isLink: true } as const;
-    this.#links.add(this.tree.add(parent, { ...link, name: title, open, shown }), href, origin);
+    return this.tree.add(parent, { ...link, name: title, open, shown });
   }
 
   #placemark(
@@ -425,11 +682,12 @@ export class LoadedFile {
     feature: KmlFeature,
     { geometry, properties }: Parameters<KmlSink<TreeNode>["placemark"]>[2],
     visible: boolean,
+    shapesBefore: number,
   ): TreeNode {
     const shapes = shapesOf(geometry);
     const kind = shapes[0]?.kind ?? "other";
     const data = this.#fields.read(feature, timesOf(properties));
-    const title = titleOf(feature.name, data, this.tree.root.shapes + 1);
+    const title = titleOf(feature.name, data, shapesBefore + 1);
     const node = this.tree.add(parent, { name: title, kind, shown: visible });
     const { description = null } = feature;
     const values = { ...data, node: node.id, name: title, description };

@@ -43,10 +43,14 @@ export class Web {
     this.#proxy = proxy;
   }
 
-  /** Loads something, and fails with a message for people. */
-  async get(link: string, signal: AbortSignal): Promise<Response> {
+  /**
+   * Loads something, and fails with a message for people.
+   *
+   * @param isAgain - Whether to ask the server if there is something newer than in the cache.
+   */
+  async get(link: string, signal: AbortSignal, isAgain = false): Promise<Response> {
     const url = new URL(link, HERE);
-    const [who, response] = this.#ask(url, signal);
+    const [who, response] = this.#ask(url, { signal, ...(isAgain && { cache: "no-cache" }) });
     const answer = await response.catch((error: unknown) => {
       signal.throwIfAborted();
       const why =
@@ -61,21 +65,24 @@ export class Web {
     return answer;
   }
 
-  #ask(url: URL, signal: AbortSignal): readonly ["server" | "proxy", Promise<Response>] {
+  #ask(
+    url: URL,
+    init: RequestInit & { readonly signal: AbortSignal },
+  ): readonly ["server" | "proxy", Promise<Response>] {
     if (!isOwn(url)) {
       if (this.#fetcher !== undefined) {
         // It is not ours, so it could also throw before there is a promise.
         const fetcher = this.#fetcher;
-        return ["proxy", (async () => fetcher(url.href, { signal }))()];
+        return ["proxy", (async () => fetcher(url.href, { signal: init.signal }))()];
       }
       if (this.#proxy !== undefined) {
-        return ["proxy", fetch(throughProxy(this.#proxy, url.href, HERE), { signal })];
+        return ["proxy", fetch(throughProxy(this.#proxy, url.href, HERE), init)];
       }
     }
     if (HERE.startsWith("https:") && url.protocol === "http:") {
       // A safe page cannot load it as it is written, and most servers have both.
       url.protocol = "https:";
     }
-    return ["server", fetch(url, { signal })];
+    return ["server", fetch(url, init)];
   }
 }

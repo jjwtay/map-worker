@@ -119,6 +119,8 @@ listenToProxy(find("#proxy-form", HTMLFormElement), find("#proxy", HTMLInputElem
 listenToCopy(find("#copy-proxy", HTMLButtonElement), find("#public-proxy", HTMLElement));
 
 let selected: KmlNodeRef | undefined;
+/** The features of what is selected. They are others after a refresh. */
+let selectedIds = "";
 
 function deselect(): void {
   selected = undefined;
@@ -132,6 +134,9 @@ async function select({ file, node }: KmlNodeRef, zoom: boolean): Promise<void> 
   selected = now;
   tree.selected = now;
   const { ids, bbox, highlight } = await kml.request({ type: "place", file, node });
+  if (selected === now) {
+    selectedIds = ids.join();
+  }
   const found =
     ids.length === 0 ? [] : (await features.getFeature({ typeName: file, ids })).features;
   // Another one can have been selected in the meantime.
@@ -141,6 +146,23 @@ async function select({ file, node }: KmlNodeRef, zoom: boolean): Promise<void> 
     if (zoom && bbox !== undefined) {
       zoomTo(bbox);
     }
+  }
+}
+
+/** Shows what is selected as it is after a refresh, or nothing when it is gone. */
+async function reselect(): Promise<void> {
+  const now = selected;
+  if (now === undefined) {
+    return;
+  }
+  const place = await kml.request({ type: "place", ...now }).catch(() => undefined);
+  if (selected !== now) {
+    return;
+  }
+  if (place === undefined) {
+    deselect();
+  } else if (place.ids.join() !== selectedIds) {
+    await select(now, false);
   }
 }
 
@@ -208,6 +230,9 @@ kml.on("message", (event) => {
     case "links":
       nodes.linksChanged(event.file);
       tree.refresh();
+      if (selected?.file === event.file) {
+        reselect().catch(showError);
+      }
       // A file that only has links has a place once one of them is loaded.
       kml.request({ type: "status", file: event.file }).then(
         (status) => onStatus(event.file, status),

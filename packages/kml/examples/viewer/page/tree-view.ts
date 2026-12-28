@@ -40,6 +40,9 @@ function statusText(
   if (link?.type === "failed") {
     return "no file";
   }
+  if (link?.type === "loaded" && link.outdated !== undefined) {
+    return "old";
+  }
   if (image !== undefined) {
     const what = kind === "overlay" ? "image" : "icon";
     return image.type === "loading" ? `loading ${what}` : `no ${what}`;
@@ -59,6 +62,9 @@ function statusText(
 function hintOf({ name, kind, status, image, link }: TreeRow): string {
   if (link?.type === "failed") {
     return `${name}: ${link.message}`;
+  }
+  if (link?.type === "loaded" && link.outdated !== undefined) {
+    return `${name}: this is from before, since it could not be refreshed. ${link.outdated}`;
   }
   if (link?.type === "waiting") {
     return `${name}: another file, which is loaded once it is shown`;

@@ -90,6 +90,38 @@ export class FileImages {
     return isAny;
   }
 
+  /** Loads an image again, and calls `onDone` when it is there. Until then the old one stays. */
+  refresh(link: string, onDone: () => void): void {
+    const before = this.#found.get(link);
+    if (before?.type === "failed") {
+      this.#found.delete(link);
+    } else if (before?.type === "ready") {
+      this.#load(link, URL.canParse(link), true).then(
+        (blob) => {
+          // It can be gone by now.
+          if (this.#found.get(link) === before) {
+            this.#images.forget(before.blob);
+            this.#done(link, { type: "ready", blob }, onDone);
+          }
+        },
+        // The old one is better than none.
+        () => {},
+      );
+    }
+  }
+
+  /** Forgets all images but some. */
+  keep(links: ReadonlySet<string>): void {
+    for (const [link, found] of this.#found) {
+      if (!links.has(link)) {
+        this.#found.delete(link);
+        if (found.type === "ready") {
+          this.#images.forget(found.blob);
+        }
+      }
+    }
+  }
+
   dispose(): void {
     for (const found of this.#found.values()) {
       if (found.type === "ready") {
@@ -100,13 +132,14 @@ export class FileImages {
   }
 
   #done(link: string, found: Found, onDone: () => void): void {
-    if (!this.#signal.aborted) {
+    // It is not kept when nothing needs it any more.
+    if (!this.#signal.aborted && this.#found.has(link)) {
       this.#found.set(link, found);
       onDone();
     }
   }
 
-  async #load(link: string, isAbsolute: boolean): Promise<Blob> {
+  async #load(link: string, isAbsolute: boolean, isAgain = false): Promise<Blob> {
     const isInLinked = isAbsolute && Archives.has(link);
     if (isInLinked || (!isAbsolute && this.#inArchive !== undefined)) {
       const entry = isInLinked ? this.#archives.find(link) : this.#inArchive?.(link);
@@ -120,7 +153,7 @@ export class FileImages {
         `The image is another file next to the KML, "${link}", which a page cannot open. A KMZ can have both.`,
       );
     }
-    const response = await this.#web.get(new URL(link, this.#base).href, this.#signal);
+    const response = await this.#web.get(new URL(link, this.#base).href, this.#signal, isAgain);
     return response.blob();
   }
 }

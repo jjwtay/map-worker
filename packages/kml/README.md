@@ -90,13 +90,23 @@ A `NetworkLink` in a file loads another file, from the web or from the same KMZ.
 - **The event `links` says when there is news.** Ask for the nodes again then. A file that only has links has no `bbox` before one of them is loaded, so ask for its `status` as well.
 - **One that fails is no failure of the file.** It is tried again when it is hidden and shown again, or with another proxy.
 - **There are limits:** up to 100 linked files for each file, and up to 5 levels of links. A link back to a file that it is in is not followed.
-- **Each is loaded once.** Refreshing, as `refreshMode` says, [is planned](https://github.com/jjwtay/map-worker/issues/20). So is loading by `Region`.
+- **Loading by `Region`** [is planned](https://github.com/jjwtay/map-worker/issues/20).
 
 ```ts
 kml({ url: "/kml.js", networkLinks: false });
 ```
 
 This loads no linked files at all, for files of strangers.
+
+### Refreshing
+
+A link with the `refreshMode` `onInterval` or `onExpire` is loaded again and again. The new version takes the place of the old one in one step, on the map, in the tree and for WFS.
+
+- **When:** after the `refreshInterval` of the link, or when the file expires, as its `NetworkLinkControl` or the headers of the server say. That is never sooner than 10 seconds with `onInterval`, a minute with `onExpire`, or the `minRefreshPeriod` of the file.
+- **Only while it is shown.** One that is hidden is refreshed once it is shown again, when it is time by then.
+- **When a refresh fails,** what was there stays. The `link` of the node is still `loaded`, with the reason in `outdated`, and it is tried again the next time.
+- **Nodes keep their numbers** when they are there again with the same name, in the same folder. So does what is shown and hidden. The others are gone, and requests about them fail.
+- **Features get new ids.** Ask for the `place` of a node again after the event `links`, when you have kept them.
 
 ## What is at a pixel
 

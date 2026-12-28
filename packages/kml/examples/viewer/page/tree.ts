@@ -33,7 +33,7 @@ interface TreeFile {
   readonly root: Open;
   status: KmlStatus;
   isOpen: boolean;
-  /** Whether there can be more in what is open than is known. */
+  /** Whether there can be something else in what is open than is known. */
   isOld: boolean;
   /** What was opened or closed, and what is open since the file says so. */
   readonly chosen: Map<number, boolean>;
@@ -80,7 +80,7 @@ export class Tree {
     }
   }
 
-  /** A link of a file was loaded, or is being loaded, so there can be more in it. */
+  /** A link of a file was loaded or refreshed, so there can be something else in it. */
   linksChanged(name: string): void {
     const file = this.#files.find((one) => one.name === name);
     if (file !== undefined) {
@@ -106,8 +106,16 @@ export class Tree {
     for (;;) {
       const wanted: Wanted = { skip: offset, limit, rows: [] };
       let isRight = true;
-      for (const file of files) {
-        isRight = (await this.#file(file, wanted)) && isRight;
+      try {
+        for (const file of files) {
+          isRight = (await this.#file(file, wanted)) && isRight;
+        }
+      } catch (error) {
+        // A refresh can take nodes away while they are asked for.
+        if (!files.some(({ isOld }) => isOld)) {
+          throw error;
+        }
+        isRight = false;
       }
       // What was just seen for the first time can be open, or have more in it than was known.
       if (isRight) {
@@ -120,9 +128,10 @@ export class Tree {
   async #file(file: TreeFile, wanted: Wanted): Promise<boolean> {
     const { name, root, status, isOpen } = file;
     const isFirst = wanted.skip === 0 && wanted.limit > 0;
-    if (status.type === "loading" || root.count === 0 || file.isOld) {
+    const { isOld } = file;
+    if (status.type === "loading" || root.count === 0 || isOld) {
       file.isOld = false;
-      await this.#count(name, root);
+      await this.#count(name, root, isOld);
     }
     if (isFirst) {
       const { parent } = await this.#ask({ file: name, node: 0, offset: 0, limit: 0 });
@@ -134,11 +143,38 @@ export class Tree {
     return !isOpen || this.#children(file, root, wanted);
   }
 
-  /** While a file is loading, there is always more in what is open. */
-  async #count(file: string, open: Open): Promise<void> {
+  /**
+   * While a file is loading, there is always more in what is open.
+   *
+   * @param canMove - Whether what is open can have another place now, or be gone.
+   */
+  async #count(file: string, open: Open, canMove: boolean): Promise<void> {
     const { parent } = await this.#ask({ file, node: open.node, offset: 0, limit: 0 });
     open.count = parent.children;
-    await Promise.all([...open.open.values()].map(async (one) => this.#count(file, one)));
+    if (canMove && open.open.size > 0) {
+      await this.#findMoved(file, open);
+    }
+    await Promise.all([...open.open.values()].map(async (one) => this.#count(file, one, canMove)));
+  }
+
+  /** Finds the places of what is open in a node. */
+  async #findMoved(file: string, open: Open): Promise<void> {
+    const at = async (offset: number, limit: number): Promise<readonly KmlNode[]> =>
+      (await this.#ask({ file, node: open.node, offset, limit })).nodes;
+    const same = await Promise.all(
+      [...open.open].map(async ([index, { node }]) => (await at(index, 1))[0]?.node === node),
+    );
+    if (same.every(Boolean)) {
+      return;
+    }
+    const byNode = new Map([...open.open.values()].map((one) => [one.node, one]));
+    open.open.clear();
+    for (const [index, { node }] of (await at(0, open.count)).entries()) {
+      const one = byNode.get(node);
+      if (one !== undefined) {
+        open.open.set(index, one);
+      }
+    }
   }
 
   async #children(file: TreeFile, parent: Open, wanted: Wanted): Promise<boolean> {
