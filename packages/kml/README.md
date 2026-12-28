@@ -118,7 +118,7 @@ A `Region` says that something is only there while its area is on the map, and l
 - **Folders, placemarks and overlays can have regions, too.** They are drawn at the scales where their region has the right size. Whether it is in the image makes no difference, so that a shape which reaches out of its region is not cut.
 - **What is in something with a region has the same one,** unless it has its own. What comes from a link is only drawn while the region of the link has the right size.
 - **The `bbox` of the status has the regions of the links in it,** and so has the request `place`, also before anything is loaded. So the map can go there.
-- **Up to 500 files of such links are kept,** and up to 30 levels. When there are more, those go that no image had for the longest time, and at least for 10 seconds. They are `waiting` again, and come back when they are needed, with what is in them shown and hidden as their files say.
+- **Up to 1000 files of such links are kept,** and up to 30 levels. When there are more, those go that no image had for the longest time, and at least for 10 seconds. They are `waiting` again, and come back when they are needed, with what is in them shown and hidden as their files say.
 - **WFS has what is loaded now,** at every scale. A list from it can have placemarks that the map does not show, and cannot have those that are not loaded.
 - **One that refreshes** is loaded again when it is time and an image needs it.
 

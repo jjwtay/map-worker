@@ -38,8 +38,8 @@ const AT_ONCE = 4;
 /** How many there can be for one file, so that a strange one cannot load without end. */
 const MOST_FILES = 100;
 
-/** How many with a region are kept at the same time. */
-const MOST_WITH_REGION = 500;
+/** How many with a region are kept at the same time. The largest screens need about 700. */
+const MOST_WITH_REGION = 1000;
 /** How long one of them is kept at least after the last image that had it, in milliseconds. */
 const KEPT_FOR = 10_000;
 

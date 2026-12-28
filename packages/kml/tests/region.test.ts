@@ -48,7 +48,7 @@ const drawn = async (file: LoadedFile, image: View): Promise<readonly unknown[]>
 
 const loadedOf = (file: LoadedFile): readonly string[] =>
   file
-    .nodes(0, 0, 999)
+    .nodes(0, 0, 9999)
     .nodes.filter(({ link: state }) => state?.type === "loaded")
     .map(({ name }) => name);
 /** Rows of the links, from one up to another. */
@@ -205,8 +205,8 @@ describe("many links with regions", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  /** 600 links, each 0.1 degrees wide, in rows of 100. */
-  const many = Array.from({ length: 600 }, (_, index) => {
+  /** 1100 links, each 0.1 degrees wide, in rows of 100. */
+  const many = Array.from({ length: 1100 }, (_, index) => {
     const [west, south] = [(index % 100) / 10, Math.floor(index / 100)];
     return link(
       `l${index}`,
@@ -219,15 +219,15 @@ describe("many links with regions", () => {
     vi.stubGlobal("fetch", async () => new Response(kml(at("p", 5))));
     return load(kml(many));
   };
-  it("keeps 500 at most, and lets go of what was drawn longest ago", async () => {
+  it("keeps 1000 at most, and lets go of what was drawn longest ago", async () => {
     const file = await start();
     await look(file, rowsOf(0, 1));
     vi.setSystemTime(Date.now() + 20_000);
-    await look(file, rowsOf(1, 5));
-    expect(loadedOf(file)).toHaveLength(500);
-    await look(file, rowsOf(5, 6));
-    await vi.waitFor(() => expect(loadedOf(file)).toHaveLength(500));
-    expect(loadedOf(file)).toContain("l599");
+    await look(file, rowsOf(1, 10));
+    expect(loadedOf(file)).toHaveLength(1000);
+    await look(file, rowsOf(10, 11));
+    await vi.waitFor(() => expect(loadedOf(file)).toHaveLength(1000));
+    expect(loadedOf(file)).toContain("l1099");
     expect(loadedOf(file)).not.toContain("l0");
     expect(nodeOf(file, "l0")).toMatchObject({
       link: { type: "waiting" },
@@ -235,8 +235,8 @@ describe("many links with regions", () => {
       shapes: 0,
       shown: "all",
     });
-    expect(file.nodes(0, 0, 0).parent.shapes).toBe(500);
-    expect(await file.store.count({ layer: "file" }, signal)).toBe(500);
+    expect(file.nodes(0, 0, 0).parent.shapes).toBe(1000);
+    expect(await file.store.count({ layer: "file" }, signal)).toBe(1000);
     // It comes back when it is needed.
     vi.setSystemTime(Date.now() + 20_000);
     await look(file, rowsOf(0, 1));
@@ -258,12 +258,12 @@ describe("many links with regions", () => {
     await look(file, view(40));
     expect(nodeOf(file, "b")).toMatchObject({ link: { type: "loaded" }, children: 6, shapes: 6 });
     vi.setSystemTime(Date.now() + 20_000);
-    await look(file, rowsOf(0, 5));
+    await look(file, rowsOf(0, 10));
     await vi.waitFor(() =>
       expect(nodeOf(file, "b")).toMatchObject({ link: { type: "waiting" }, children: 0 }),
     );
-    expect(file.nodes(0, 0, 0).parent).toMatchObject({ shapes: 500, shown: "all" });
-    expect(await file.store.count({ layer: "file" }, signal)).toBe(500);
+    expect(file.nodes(0, 0, 0).parent).toMatchObject({ shapes: 1000, shown: "all" });
+    expect(await file.store.count({ layer: "file" }, signal)).toBe(1000);
     // Hidden while it waits, it is not loaded, and shown again it is.
     show(file, "b", false);
     vi.setSystemTime(Date.now() + 20_000);
@@ -297,9 +297,9 @@ describe("many links with regions", () => {
     const file = await start();
     const onLook = vi.fn<(area: unknown) => void>();
     file.onLook = onLook;
-    await look(file, rowsOf(0, 6));
-    expect(loadedOf(file)).toHaveLength(500);
-    expect(nodeOf(file, "l599").link?.type).toBe("waiting");
+    await look(file, rowsOf(0, 11));
+    expect(loadedOf(file)).toHaveLength(1000);
+    expect(nodeOf(file, "l1099").link?.type).toBe("waiting");
     expect(onLook).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(11_000);
     expect(onLook).toHaveBeenCalled();
