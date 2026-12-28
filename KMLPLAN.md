@@ -1,6 +1,6 @@
 # Plan: KML
 
-A draft from a discussion on December 27, 2026. Nothing of it is built as a package yet, but the [demo](packages/features/examples/kml) has a plugin that works. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
+A draft from a discussion on December 27, 2026. The [package](packages/kml) has all of it since 0.5.0, but for [network links](#network-links): 0.6.0 loads them once. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
 
 ## Goal
 
@@ -55,7 +55,7 @@ The features are in `MemoryStore` of `@map-worker/features/store`, which is publ
 
 ### A release of `kml-ts`
 
-The demo has a build of `@kml-ts/parser` in `vendor/` that is newer than the published 0.10.1. The package needs `kmzStyleResolver` and the option `severalHoles` from it. A published package cannot depend on a file, so that release comes first.
+**Done:** 0.11.0 has `kmzStyleResolver` and the option `severalHoles`, which the package needs. The build in `vendor/` is gone. Links of icons in styles of other files of a KMZ start from the main file now, so an icon with the same name in another folder is not taken for them.
 
 ## Dependencies
 
@@ -63,17 +63,17 @@ Agreed on December 27, 2026, as `AGENTS.md` asks for with runtime dependencies:
 
 | Package                      | Version         | License | What it is for                                  |
 | ---------------------------- | --------------- | ------- | ----------------------------------------------- |
-| `@kml-ts/parser`             | After 0.10.1    | MIT     | Reads KML in pieces, and finds the styles       |
-| `@kml-ts/geojson`            | 0.10.1 or later | MIT     | Turns placemarks into GeoJSON                   |
-| `@kml-ts/zip-adapter-fflate` | 0.10.1 or later | MIT     | Opens KMZ files                                 |
+| `@kml-ts/parser`             | 0.11.0 or later | MIT     | Reads KML in pieces, and finds the styles       |
+| `@kml-ts/geojson`            | 0.11.0 or later | MIT     | Turns placemarks into GeoJSON                   |
+| `@kml-ts/zip-adapter-fflate` | 0.11.0 or later | MIT     | Opens KMZ files                                 |
 | `@xmlez/adapter-sax`         | 0.18.0 or later | MIT     | Reads XML in a worker, which has no `DOMParser` |
 
 They bring these with them:
 
 | Package            | Version   | License       | Needed by                                          |
 | ------------------ | --------- | ------------- | -------------------------------------------------- |
-| `@kml-ts/kml22-gx` | 0.10.1    | MIT           | `@kml-ts/parser`                                   |
-| `@kml-ts/kml23`    | 0.10.1    | MIT           | `@kml-ts/parser`                                   |
+| `@kml-ts/kml22-gx` | 0.11.0    | MIT           | `@kml-ts/parser`                                   |
+| `@kml-ts/kml23`    | 0.11.0    | MIT           | `@kml-ts/parser`                                   |
 | `@xmlez/adapter`   | 0.19.0    | MIT           | The parser, the two above and `@xmlez/adapter-sax` |
 | `fflate`           | 0.8.4     | MIT           | `@kml-ts/zip-adapter-fflate`                       |
 | `sax`              | 2.0.0     | BlueOak-1.0.0 | `@xmlez/adapter-sax`                               |
@@ -86,68 +86,59 @@ The plugin of the demo is 326 kB, or 79 kB with gzip, with all of them in it. On
 
 ## The API
 
-A first suggestion. The names are open.
+**Done.** [The README](packages/kml/README.md) has it. What was decided on the way:
 
-```ts
-const map = await worker.use(
-  kml({
-    url: "/kml.js",
-    files: [{ name: "storm", title: "Hurricane Ian", data: "/ian.kmz" }],
-  }),
-);
-```
-
-| Request  | What it does                                                       |
-| -------- | ------------------------------------------------------------------ |
-| `load`   | Adds a file: a URL, or a `File` or `Blob`, which the worker reads  |
-| `remove` | Takes a file away, also while it is loading                        |
-| `nodes`  | Gives the children of a node, a page at a time, with name and kind |
-| `show`   | Shows or hides a node and all that is in it                        |
-| `place`  | Gives the box of a node and the ids of its features                |
-
-Events say how far a file is, that it is loaded or has failed, and that images of overlays or icons are missing.
-
-- **Files have names of the application,** which are the names of their layers. The demo makes up `kml-1`.
-- **The page never gets a whole file.** `nodes` has a limit, as queries have.
-- **The rows of a tree stay in the demo** if `nodes` is enough for them. It has to be tried with a folder of 20,000 placemarks, which the demo has a test for. If it is too slow, the rows come into the package after all.
-
-### Loading
-
-Many KML files link to images on sites that do not allow requests of the page (CORS). A function cannot be sent to the worker, so the application gives it in its own plugin file, as in the demo:
-
-```ts
-import { kmlPlugin } from "@map-worker/kml/plugin";
-
-export default kmlPlugin({ fetch: (url, init) => fetch(throughMyProxy(url), init) });
-```
-
-- **Nothing goes through a proxy by default.**
-- **What cannot be loaded is no error of the file.** An overlay is drawn as an outline, and a point as a circle.
-- **A KML file can make the browser load any link in it.** The documentation has to say so, for applications that show files of strangers.
+- **`status` is one event and one request** for how far a file is, so a page that listens too late can still ask.
+- **`nodes` is enough for the tree,** so its rows stay in the viewer. It shows a folder with 20,000 placemarks by asking for the 20 or so that can be seen.
+- **`proxy` and `fetcher` are the ways to load from other sites,** and not a plugin file with a function, as this plan had it. The plugin for weather that is planned takes the same two. `fetcher` is the URL of a module that the worker imports, so an application needs no plugin file for it.
 
 ## WFS
 
-The placemarks can only be read. This needs the most work, and is hard to change after a release. Now each feature has the fields `node`, `name`, `description` and `data`, where `data` is JSON with all other values, so WFS cannot filter by one of them.
+**Done:** each value of `ExtendedData` is a field of its own, and [the README](packages/kml/README.md) says which there are. The placemarks can only be read. This is hard to change after a release, so these are the reasons:
 
-**Suggested:** each value of `ExtendedData` is a field of its own.
-
-- **With a `Schema`,** its types are used: `int` is `integer`, `double` is `number`, `bool` is `boolean`.
-- **Without one,** the field is text. Guessing numbers would turn a postal code such as `01234` into 1234.
-- **`node`, `name` and `description` stay.** Data with one of these names needs another one, which is still to be chosen.
-- **A placemark with several kinds of geometry stays several features,** one for each kind, since the core has no `GeometryCollection`. They have the same `node`, and the documentation says so.
+- **The types are those of a `Schema`.** Without one the field is text, since guessing numbers would turn a postal code such as `01234` into 1234.
+- **It costs no time that can be seen:** San Francisco loads in 31.6 seconds, where it was 31.1.
+- **`node`, `name` and `description` are the same in every file.** Data with one of these names gets `data.` in front, whether the placemark has a name or not. So a name never depends on what else is in the file.
+- **What KML itself says has `kml.` in front,** such as `kml.address`. Files of cities often have data that is called `address`, and that keeps its name.
+- **The field `data` is gone,** which had all values as JSON.
+- **The type of a field never changes,** as a query can have used it. All schemas that are known when a field is added count for it. What does not fit later is `null`, and a problem in the status.
+- **Fields are added while the file loads,** so queries work from the start. A file of 500 MB is drawn long before it is read.
+- **There are up to 1000,** since each feature has a value for each of them. A file with another name in each placemark would fill the memory.
+- **A placemark with several kinds of geometry stays several features,** one for each kind, since the core has no `GeometryCollection`. They have the same `node`.
 - **Ground overlays are not in WFS.** They are images, not features.
 
-**The difficulty:** a file is read in pieces, and a field can first appear in the last one. The fields are only complete once the file is loaded. Two ways:
+## Network links
 
-1. Only the known fields are described while it loads, and more are added later. Queries work from the start.
-2. Queries wait for the whole file. That is simple, but a file of 500 MB is drawn long before it can be queried.
+Agreed on December 28, 2026, for [the issue](https://github.com/jjwtay/map-worker/issues/20). A `NetworkLink` loads another file into the one that has it: the same layer, the same tree and the same fields for WFS.
 
-The first is suggested. [The trial](#the-trial-of-the-store) shows what the store needs for it.
+- **When a link loads:** one that is visible, right after the file that has it. One that is hidden, only when it is shown for the first time, as in Google Earth.
+- **What the page sees:** a folder in the tree, which can be loading, loaded or failed. A link that fails is no failure of the file.
+- **Where it loads from:** other files of the same KMZ, and the web, with the `proxy` or `fetcher` that is there already.
+- **Refreshing** is by time, with `onInterval` and `onExpire`, only while the link is shown, and with a shortest interval. The new features replace the old ones in one step. When the download fails, the old ones stay.
+- **WFS** has the features that are loaded now.
+- **Limits:** a link back to a file that it came from is not followed, and there is a limit for the levels and for the files. A file of a stranger can make the browser load more files with this, and not only images, so an option turns links off.
+- **`Region`** loads a link only when its area is on the map and large enough there. The worker knows which area it draws in which size, so the page has nothing to do for it. Large files that are split into many need it.
+
+Each step is a pull request, with tests first:
+
+1. **Load once,** with the states, the limits and the option. There can be a release after it. **Done:** up to 100 files and 5 levels. A link with a `Region` waits until it is shown, so that a file with thousands of them does not load them all before step 3.
+2. **Refresh by time.** The hard part is to take things away: the tree and the boxes of the features can only grow now. Nodes have other numbers after a refresh, so there is an event for the page.
+3. **`Region`.**
+
+Left out for now are links that send what is on the map to a server (`onStop`), and the changes to loaded files in `NetworkLinkControl`.
+
+**The demo gets three files with links.** The first two are on the web, and were there on December 28, 2026:
+
+| File                                                                                                               | What it shows                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Storm outlooks](https://www.spc.noaa.gov/products/outlook/SPC_outlooks.kml) of NOAA                               | 8 links, one for each day. All of them can be loaded without a proxy                                                                                         |
+| [Earthquakes of the week](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week_age_link.kml) of USGS | One link that refreshes each minute, and a hidden one to a KMZ file with the tectonic plates. That one needs a proxy, since its server does not allow others |
+| One made for the demo                                                                                              | Links to other files of the same KMZ, one that leads back, and one that fails                                                                                |
 
 ## Left out of the first version
 
 - **Editing and writing KML.** An edit would have to keep all that the plugin does not know.
-- **`NetworkLink`,** which loads other files. It comes [right after the first version](https://github.com/jjwtay/map-worker/issues/20), and whether `Region` is part of it is decided there.
+- **`NetworkLink`,** which loads other files. It comes [right after the first version](#network-links).
 - **Labels** of placemarks. `features` has none either, and both should get them together.
 - **Heights, 3D models, tours, and screen and photo overlays.** The images of `@map-worker/view` would need the heights.
 - **Saving in IndexedDB.** The application can keep the file.
@@ -156,17 +147,19 @@ The first is suggested. [The trial](#the-trial-of-the-store) shows what the stor
 
 All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`. [The issue](https://github.com/jjwtay/map-worker/issues/19) has how far it is. Each step is a change of its own, with tests first.
 
-1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
+1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo. **Done.**
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
-4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it.
-5. **The fields for WFS,** before the first release.
-6. **The release.**
+4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done.**
+5. **The fields for WFS,** before the first release. **Done.**
+6. **The release.** The page on the site and the changeset are there. `npm run version` and `npm run release` are left.
 7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
 
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.
 
 **Before,** on December 28, 2026, with the built demo in headless Chromium, three times: loading takes 30.0 to 31.5 seconds. At zoom 16, the first view (25 images with 14,340 shapes in all) is there after 0.30 to 0.33 seconds, and a move to a new area (5 images) after 0.03.
+
+**After,** on the same day, twice in turns with the old demo: 31.0 and 31.2 seconds, where the old one took 32.3 and 39.6. The first view and the moves take as long as before.
 
 ## The trial of the store
 
@@ -187,6 +180,4 @@ On December 28, 2026, in Node.js. The placemarks of each file went into a store 
 
 ## Open
 
-- What is the name of a value in `ExtendedData` that is called `name`, `description` or `node`? `@kml-ts/geojson` now leaves out one that has the name of another property.
-- XYZ and WMTS should work without a change, but nothing tests that yet.
 - One icon or overlay that arrives late makes images outdated. For icons, the demo drops those of the whole file. Is that good enough for files with many icons?

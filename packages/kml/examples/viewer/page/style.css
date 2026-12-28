@@ -1,0 +1,282 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d8dee4, #3a424b);
+  --soft: light-dark(#5b6672, #a2adb8);
+  --panel: light-dark(#ffffff, #1c2127);
+  --hover: light-dark(#eef3f7, #2a313a);
+  --accent: light-dark(#0b6e69, #55c4bc);
+  --warning: light-dark(#8a4b00, #f2b36b);
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  height: 100dvh;
+  margin: 0;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+aside > * {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+}
+h2 {
+  margin: 8px 0 4px;
+  font-size: 14px;
+}
+p {
+  margin: 4px 0 8px;
+}
+button {
+  font: inherit;
+}
+#load {
+  padding: 6px 12px;
+  color: var(--panel);
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.hint {
+  color: var(--soft);
+  font-size: 12px;
+}
+.warning {
+  color: var(--warning);
+  font-size: 12px;
+}
+#suggestions {
+  flex: 0 1 auto;
+  max-height: 45%;
+  overflow: auto;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.suggestions {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.suggestions li {
+  padding: 2px 0 6px;
+}
+.suggestions li > button {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.suggestions li > button:hover {
+  background: var(--hover);
+}
+.facts {
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.suggestions small,
+.suggestions a {
+  color: var(--soft);
+  font-size: 12px;
+}
+.foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 2px 9px 0;
+}
+.foot .save {
+  flex: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+#settings {
+  flex: none;
+}
+#proxy-form {
+  margin-top: 6px;
+}
+#proxy {
+  width: 100%;
+  margin: 2px 0;
+  padding: 5px 8px;
+  font: inherit;
+}
+.copy {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.copy code {
+  flex: 1 1 auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#tree {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 140px;
+  padding: 0;
+  overflow: auto;
+}
+.space {
+  position: relative;
+}
+.row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px 0 calc(6px + var(--depth) * 14px);
+}
+.row:hover {
+  background: var(--hover);
+}
+.row[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.row button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.row input {
+  flex: none;
+  margin: 0;
+}
+.row .toggle,
+.row .save,
+.row .remove {
+  flex: none;
+  width: 22px;
+  height: 24px;
+}
+.row .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row[data-kind="file"] .name {
+  font-weight: 600;
+}
+.row[data-kind="other"] .name {
+  color: var(--soft);
+  font-style: italic;
+}
+.row .status {
+  flex: none;
+  color: var(--soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.row[data-status="failed"] .status,
+.row[data-problem="true"] .status {
+  color: var(--warning);
+}
+#details {
+  max-height: 28%;
+  overflow: auto;
+}
+#details-text {
+  white-space: pre-line;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+dt {
+  color: var(--soft);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+footer p {
+  margin: 0;
+}
+#error:not(:empty) {
+  display: block;
+  color: var(--warning);
+}
+main {
+  position: relative;
+  min-width: 0;
+}
+leaflet-map {
+  display: block;
+  height: 100%;
+}
+.dropping::after {
+  position: absolute;
+  inset: 10px;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  color: #0b6e69;
+  font-size: 22px;
+  font-weight: 600;
+  background: rgb(255 255 255 / 0.75);
+  border: 3px dashed #0b6e69;
+  border-radius: 12px;
+  content: "Drop KML or KMZ files here";
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  body {
+    grid-template-rows: 55dvh 45dvh;
+    grid-template-columns: 1fr;
+  }
+  aside {
+    order: 1;
+    overflow: auto;
+  }
+}

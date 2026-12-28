@@ -188,4 +188,4 @@ async render(request: RenderRequest, signal: AbortSignal) {
 - **`DRAWABLE_CRSS`** has the CRSs that it can draw in, for `crs` of your layers.
 - **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
 
-The [example with KML files](https://github.com/jjwtay/map-worker/tree/main/packages/features/examples/kml) is a layer plugin of its own that draws KML and KMZ: `npm run demo:kml` in the repository starts it.
+[`@map-worker/kml`](https://github.com/jjwtay/map-worker/tree/main/packages/kml) is such a plugin: it draws KML and KMZ files.
