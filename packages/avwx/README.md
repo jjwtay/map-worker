@@ -6,6 +6,8 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 
 **It is not official, and it does not replace a weather briefing.** Reports can be missing, late or old.
 
+[The demo](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map) is a map with all of its layers: `npm run demo:avwx` in the repository.
+
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
 ```ts

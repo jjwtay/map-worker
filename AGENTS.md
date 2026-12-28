@@ -40,6 +40,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/features/        # Vector features: `index` for the page, `plugin` and `store` for the worker
 │   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── packages/avwx/            # Weather for aviation: `index` for the page, `plugin` for the worker
+│   └── examples/map/         # A map with all of its layers. Not published
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work

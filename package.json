@@ -15,6 +15,7 @@
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:browser:docker": "node scripts/test-browser-docker.ts",
     "demo": "vite --config packages/wfs/examples/editing/vite.config.ts",
+    "demo:avwx": "vite --config packages/avwx/examples/map/vite.config.ts",
     "demo:kml": "vite --config packages/features/examples/kml/vite.config.ts",
     "demo:kml:build": "vite build --config packages/features/examples/kml/vite.config.ts",
     "lint": "oxlint --deny-warnings",

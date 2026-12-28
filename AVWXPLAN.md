@@ -181,7 +181,7 @@ Each step is a change of its own, with tests first. The tests use documents of A
 4. **`pirep`,** the first symbols. **Done.**
 5. **`metar`,** with the choice of stations. **Done.**
 6. **`gairmet`.** **Done,** before the others, since it needs no symbols.
-7. **A demo,** the documentation and the release.
+7. **A demo,** the documentation and the release. The demo is **done:** `npm run demo:avwx`. On December 28, 2026, it loaded all files of AWC through its proxy.
 
 Whether it comes before or after `@map-worker/kml` and OGC API is not decided.
 
