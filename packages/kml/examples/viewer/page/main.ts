@@ -16,7 +16,7 @@ import { showDetails } from "./details.js";
 import { onDrop } from "./drop.js";
 import { find } from "./find.js";
 import type { KmlSource } from "./original.js";
-import { listenToProxy, savedProxy } from "./proxy-field.js";
+import { listenToCopy, listenToProxy, savedProxy } from "./proxy-field.js";
 import { Saves } from "./saves.js";
 import { showSelection } from "./selection.js";
 import { startServer } from "./server.js";
@@ -116,6 +116,7 @@ saves.onChange(() => tree.refresh());
 listenToProxy(find("#proxy-form", HTMLFormElement), find("#proxy", HTMLInputElement), (proxy) =>
   kml.request({ type: "proxy", proxy }),
 );
+listenToCopy(find("#copy-proxy", HTMLButtonElement), find("#public-proxy", HTMLElement));
 
 let selected: KmlNodeRef | undefined;
 

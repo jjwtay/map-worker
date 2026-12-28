@@ -39,3 +39,24 @@ export function listenToProxy(
     // Leaving the field has already done it when the text is another one.
   });
 }
+
+/** Copies a text of the page. Where the browser does not allow it, the text is selected instead. */
+export function listenToCopy(button: HTMLButtonElement, source: HTMLElement): void {
+  const label = button.textContent;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const say = (text: string): void => {
+    button.textContent = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => (button.textContent = label), 2000);
+  };
+  const copy = async (): Promise<void> => navigator.clipboard.writeText(source.textContent ?? "");
+  button.addEventListener("click", () => {
+    copy().then(
+      () => say("Copied"),
+      () => {
+        getSelection()?.selectAllChildren(source);
+        say("Selected");
+      },
+    );
+  });
+}

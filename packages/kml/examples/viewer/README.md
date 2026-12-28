@@ -16,6 +16,8 @@ npm run build && npm run demo:kml:build   # writes dist/, which can be in any fo
 
 A site has to allow requests of the page (CORS). For those that do not, `npm run demo:kml` has a proxy at `/proxy?url={url}`, which is used unless the settings have another. It is for one person on one computer, so do not put it on the web. The built demo has none: enter the address of your own in the settings.
 
+The settings also show a public one to copy: `https://proxy.cors.dev/?url={url}`. It needs no key, and allows files up to 6 MB. On December 28, 2026, it gave a KML file, a KMZ file and one of 4.6 MB as they are, while corsproxy.io and cors.lol wanted a key, and AllOrigins and CodeTabs did not work. Such services come and go, so test it again when files do not load. It sees every link that goes through it.
+
 ## The package in `vendor/`
 
 `@mapez/leaflet-wc` is not published. Once it is, replace the `file:` entry in the root `package.json`, and delete the folder.
