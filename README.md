@@ -31,6 +31,8 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo` starts a map whose parcels can be edited, with WFS and WMS.
 
+`npm run demo:kml` starts a map that shows KML and KMZ files, with [a layer plugin of its own](packages/features/examples/kml).
+
 `npm run docs:dev` shows the documentation while you edit it.
 
 [AGENTS.md](AGENTS.md) has the conventions. Releases are versioned with [changesets](https://github.com/changesets/changesets): `npm run version`, and then `npm run release` to publish.
