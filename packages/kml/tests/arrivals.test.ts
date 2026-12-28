@@ -65,3 +65,31 @@ it("draws nothing after it is stopped", () => {
   vi.advanceTimersByTime(1000);
   expect(redraw).toHaveBeenCalledTimes(1);
 });
+
+it("waits until the map is drawn, and then as long again for what is still loading", () => {
+  const { redraw, arrivals } = start();
+  arrivals.add([0, 0, 1, 1]);
+  const ends = [arrivals.drawing(), arrivals.drawing()];
+  arrivals.add([0, 0, 1, 1]);
+  vi.advanceTimersByTime(1000);
+  ends[0]?.();
+  vi.advanceTimersByTime(1000);
+  expect(redraw).toHaveBeenCalledTimes(1);
+  ends[1]?.();
+  // It took two seconds.
+  vi.advanceTimersByTime(1900);
+  expect(redraw).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(200);
+  expect(redraw).toHaveBeenCalledTimes(2);
+});
+
+it("does not wait forever for a map that is always drawn", () => {
+  const { redraw, arrivals } = start();
+  arrivals.add([0, 0, 1, 1]);
+  arrivals.drawing();
+  arrivals.add([0, 0, 1, 1]);
+  vi.advanceTimersByTime(9000);
+  expect(redraw).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(1100);
+  expect(redraw).toHaveBeenCalledTimes(2);
+});

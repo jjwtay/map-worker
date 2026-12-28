@@ -119,6 +119,15 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** Draws a file: its overlays, then its shapes, and the icons on top. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
+    const end = this.#arrivalsOf(this.#fileOf(request.layer)).drawing();
+    try {
+      return await this.#draw(request, signal);
+    } finally {
+      end();
+    }
+  }
+
+  async #draw(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     if (request.crs === WEB_MERCATOR) {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
@@ -409,9 +418,12 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** Something that was loaded is to be drawn. What a person does is drawn at once instead. */
   #arrived(file: LoadedFile, area: BoundingBox | undefined): void {
-    if (this.#files.get(file.name) !== file) {
-      return;
+    if (this.#files.get(file.name) === file) {
+      this.#arrivalsOf(file).add(area);
     }
+  }
+
+  #arrivalsOf(file: LoadedFile): Arrivals {
     const arrivals =
       this.#arrivals.get(file) ??
       new Arrivals((box) =>
@@ -420,7 +432,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
           : this.#invalidate(file, box),
       );
     this.#arrivals.set(file, arrivals);
-    arrivals.add(area);
+    return arrivals;
   }
 
   #stop(file: LoadedFile): void {
