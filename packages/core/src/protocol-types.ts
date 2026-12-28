@@ -74,6 +74,14 @@ export interface ServerHost<Details = unknown, Message = unknown> {
   readonly layers: () => readonly OfferedLayers<Details>[];
   /** Draws an image, or takes it from the cache that all protocols share. */
   readonly draw: (options: DrawOptions, context: RequestContext) => Promise<DrawAnswer>;
+  /**
+   * Draws images into the cache while the page asks for nothing, one at a time, for `draw` to find
+   * them there. Those that were given last are drawn first. Any request stops this, and it goes on
+   * after it. Nothing is said of those that fail, and without a cache nothing is drawn.
+   *
+   * @returns A function that drops those that are not drawn yet.
+   */
+  readonly drawLater: (maps: readonly DrawOptions[]) => () => void;
   /** Asks the plugins of the layers what is at a pixel. */
   readonly featureInfo: (job: InfoJob, context: RequestContext) => Promise<InfoAnswer>;
   /** Says which fields the features of a layer have, and which conditions it can look for. */

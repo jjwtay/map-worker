@@ -13,6 +13,11 @@ export interface CachedImage {
   readonly crs: string;
   /** What it shows, as `[west, south, east, north]`. */
   readonly bbox: BoundingBox;
+  /**
+   * Whether it was drawn ahead, and nobody has asked for it yet. When somebody does, that is a
+   * `get`, which the server calls for nothing else.
+   */
+  readonly isAhead?: boolean;
 }
 
 /**

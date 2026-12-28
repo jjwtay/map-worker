@@ -4,6 +4,7 @@ import type { OutdatedArea, PluginMessage } from "../../types.js";
 import { asWorkerError, toData, MapWorkerError } from "../error.js";
 import type { Call, ToClient, ToServer } from "../messages.js";
 import { ImageStore } from "./image-store.js";
+import { Later } from "./later.js";
 import { loadPlugin } from "./load-plugin.js";
 import { MapServer } from "./map-server.js";
 import { Protocols } from "./protocols.js";
@@ -25,7 +26,10 @@ class Server {
     this.#post({ kind: "failure", error: toData(error) }),
   );
   readonly #maps = new MapServer(this.#registry, this.#store);
-  readonly #protocols = new Protocols(this.#registry, this.#maps, (event) => this.#post(event));
+  readonly #later = new Later();
+  readonly #protocols = new Protocols(this.#registry, this.#maps, this.#later, (event) =>
+    this.#post(event),
+  );
   readonly #running = new Map<number, AbortController>();
 
   constructor(scope: ServerScope) {
@@ -56,8 +60,11 @@ class Server {
   async #answer(id: number, call: Call): Promise<void> {
     const abort = new AbortController();
     this.#running.set(id, abort);
+    const handled = this.#handle(call, abort);
+    // After the request has begun, so that it can join the image that is being drawn ahead.
+    this.#later.pause();
     try {
-      const value = await this.#handle(call, abort);
+      const value = await handled;
       const image =
         call.kind === "protocolRequest" &&
         value !== null &&
@@ -72,6 +79,7 @@ class Server {
       this.#post({ kind: "error", id, error: toData(known) });
     } finally {
       this.#running.delete(id);
+      this.#later.resume();
     }
   }
 

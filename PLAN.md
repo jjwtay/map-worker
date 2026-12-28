@@ -96,6 +96,8 @@ A plugin can draw for the camera of a 3D globe, on a canvas over the whole scree
 
 ## Drawing ahead
 
+[DRAWAHEADPLAN.md](DRAWAHEADPLAN.md) has how it is built. It replaces what is said here of the cache: that decides on its own how many of these images it keeps.
+
 Drawing the tiles just outside of the screen, while the worker is idle, is up to the server plugins for tiles: WMTS and XYZ. WMS has nothing of it, and the core does not know that it exists.
 
 - **The server plugin chooses the tiles:** one ring around those that were last asked for, never past the edge of the grid. WMTS and XYZ share the code for it.

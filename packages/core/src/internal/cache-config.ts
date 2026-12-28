@@ -11,6 +11,13 @@ export type ImageCacheOptions =
        * @defaultValue 256 MiB: about 1000 images of 256 × 256, or 32 of 1920 × 1080.
        */
       readonly maxBytes?: number;
+      /**
+       * How much of it the images can take that were drawn ahead and not asked for yet. When they
+       * take more, the oldest of them are dropped. Protocols only draw ahead when they are told to.
+       *
+       * @defaultValue A quarter of `maxBytes`.
+       */
+      readonly maxAheadBytes?: number;
     }
   | {
       /**
@@ -36,5 +43,10 @@ export function cacheConfig(cache: ImageCacheOptions | false): CacheConfig {
   if (!(maxBytes >= 0)) {
     throw new RangeError(`maxBytes has to be a number from 0, got ${maxBytes}`);
   }
-  return { maxBytes };
+  const { maxAheadBytes = maxBytes / 4 } = cache;
+  if (!(maxAheadBytes >= 0 && maxAheadBytes <= maxBytes)) {
+    const message = `maxAheadBytes has to be a number from 0 to maxBytes, got ${maxAheadBytes}`;
+    throw new RangeError(message);
+  }
+  return { maxBytes, maxAheadBytes };
 }
