@@ -22,6 +22,14 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     description:
       "For a protocol of your own. **It can change** until WMS, XYZ and WMTS work with it.",
   },
+  { name: "@map-worker/avwx", slug: "avwx", dir: "packages/avwx" },
+  {
+    name: "@map-worker/avwx/plugin",
+    slug: "avwx-plugin",
+    dir: "packages/avwx",
+    entry: "src/plugin.ts",
+    description: "For the module of the plugin, which runs in the worker.",
+  },
   { name: "@map-worker/features", slug: "features", dir: "packages/features" },
   {
     name: "@map-worker/features/drawing",

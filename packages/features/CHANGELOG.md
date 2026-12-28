@@ -1,5 +1,11 @@
 # @map-worker/features
 
+## 0.7.0
+
+### Patch Changes
+
+- @map-worker/core@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
