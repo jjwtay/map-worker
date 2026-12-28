@@ -1,6 +1,6 @@
 # Plan: KML
 
-A draft from a discussion on December 27, 2026. Nothing of it is built as a package yet, but the [demo](packages/features/examples/kml) has a plugin that works. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
+A draft from a discussion on December 27, 2026. The [package](packages/kml) has all but the fields for WFS, and is not published yet. The [viewer](packages/kml/examples/viewer) is its demo. [PLAN.md](PLAN.md) has the design that this adds to, and [WFSPLAN.md](WFSPLAN.md) that of features.
 
 ## Goal
 
@@ -55,7 +55,9 @@ The features are in `MemoryStore` of `@map-worker/features/store`, which is publ
 
 ### A release of `kml-ts`
 
-The demo has a build of `@kml-ts/parser` in `vendor/` that is newer than the published 0.10.1. The package needs `kmzStyleResolver` and the option `severalHoles` from it. A published package cannot depend on a file, so that release comes first.
+`@kml-ts/parser` 0.11.0 has `kmzStyleResolver` and the option `severalHoles`, which the package needs. On December 28, 2026, it could not be installed yet, since npm was still processing `@kml-ts/kml23` 0.11.0, which it needs. Until the package uses it, there is a build of the parser in `packages/kml/examples/viewer/vendor/`.
+
+With 0.11.0, links of icons in styles of other files of a KMZ start from the main file. Then `archiveLookup` only needs the folder of the main file, so an icon with the same name in another folder is not taken for them, and `kmzStyleResolver` needs no `file`.
 
 ## Dependencies
 
@@ -63,17 +65,17 @@ Agreed on December 27, 2026, as `AGENTS.md` asks for with runtime dependencies:
 
 | Package                      | Version         | License | What it is for                                  |
 | ---------------------------- | --------------- | ------- | ----------------------------------------------- |
-| `@kml-ts/parser`             | After 0.10.1    | MIT     | Reads KML in pieces, and finds the styles       |
-| `@kml-ts/geojson`            | 0.10.1 or later | MIT     | Turns placemarks into GeoJSON                   |
-| `@kml-ts/zip-adapter-fflate` | 0.10.1 or later | MIT     | Opens KMZ files                                 |
+| `@kml-ts/parser`             | 0.11.0 or later | MIT     | Reads KML in pieces, and finds the styles       |
+| `@kml-ts/geojson`            | 0.11.0 or later | MIT     | Turns placemarks into GeoJSON                   |
+| `@kml-ts/zip-adapter-fflate` | 0.11.0 or later | MIT     | Opens KMZ files                                 |
 | `@xmlez/adapter-sax`         | 0.18.0 or later | MIT     | Reads XML in a worker, which has no `DOMParser` |
 
 They bring these with them:
 
 | Package            | Version   | License       | Needed by                                          |
 | ------------------ | --------- | ------------- | -------------------------------------------------- |
-| `@kml-ts/kml22-gx` | 0.10.1    | MIT           | `@kml-ts/parser`                                   |
-| `@kml-ts/kml23`    | 0.10.1    | MIT           | `@kml-ts/parser`                                   |
+| `@kml-ts/kml22-gx` | 0.11.0    | MIT           | `@kml-ts/parser`                                   |
+| `@kml-ts/kml23`    | 0.11.0    | MIT           | `@kml-ts/parser`                                   |
 | `@xmlez/adapter`   | 0.19.0    | MIT           | The parser, the two above and `@xmlez/adapter-sax` |
 | `fflate`           | 0.8.4     | MIT           | `@kml-ts/zip-adapter-fflate`                       |
 | `sax`              | 2.0.0     | BlueOak-1.0.0 | `@xmlez/adapter-sax`                               |
@@ -86,44 +88,12 @@ The plugin of the demo is 326 kB, or 79 kB with gzip, with all of them in it. On
 
 ## The API
 
-A first suggestion. The names are open.
+**Done.** [The README](packages/kml/README.md) has it. What was decided on the way:
 
-```ts
-const map = await worker.use(
-  kml({
-    url: "/kml.js",
-    files: [{ name: "storm", title: "Hurricane Ian", data: "/ian.kmz" }],
-  }),
-);
-```
-
-| Request  | What it does                                                       |
-| -------- | ------------------------------------------------------------------ |
-| `load`   | Adds a file: a URL, or a `File` or `Blob`, which the worker reads  |
-| `remove` | Takes a file away, also while it is loading                        |
-| `nodes`  | Gives the children of a node, a page at a time, with name and kind |
-| `show`   | Shows or hides a node and all that is in it                        |
-| `place`  | Gives the box of a node and the ids of its features                |
-
-Events say how far a file is, that it is loaded or has failed, and that images of overlays or icons are missing.
-
-- **Files have names of the application,** which are the names of their layers. The demo makes up `kml-1`.
-- **The page never gets a whole file.** `nodes` has a limit, as queries have.
-- **The rows of a tree stay in the demo** if `nodes` is enough for them. It has to be tried with a folder of 20,000 placemarks, which the demo has a test for. If it is too slow, the rows come into the package after all.
-
-### Loading
-
-Many KML files link to images on sites that do not allow requests of the page (CORS). A function cannot be sent to the worker, so the application gives it in its own plugin file, as in the demo:
-
-```ts
-import { kmlPlugin } from "@map-worker/kml/plugin";
-
-export default kmlPlugin({ fetch: (url, init) => fetch(throughMyProxy(url), init) });
-```
-
-- **Nothing goes through a proxy by default.**
-- **What cannot be loaded is no error of the file.** An overlay is drawn as an outline, and a point as a circle.
-- **A KML file can make the browser load any link in it.** The documentation has to say so, for applications that show files of strangers.
+- **`status` is one event and one request** for how far a file is, so a page that listens too late can still ask.
+- **`nodes` is enough for the tree,** so its rows stay in the viewer. It shows a folder with 20,000 placemarks by asking for the 20 or so that can be seen.
+- **`proxy` and `fetcher` are the ways to load from other sites,** and not a plugin file with a function, as this plan had it. The plugin for weather that is planned takes the same two. `fetcher` is the URL of a module that the worker imports, so an application needs no plugin file for it.
+- **It stays `private`** until its release, so the site does not have its page and API reference yet, and there is no changeset.
 
 ## WFS
 
@@ -159,7 +129,7 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 1. **Release `kml-ts`** with what is in `vendor/`, and use it in the demo.
 2. **Try the store** with files in pieces and fields that are added, on the largest suggestions of the demo. **Done:** see [the trial](#the-trial-of-the-store).
 3. **`@map-worker/features/drawing`,** which the demo uses in place of the internal files. **Done,** with `addFields` of `MemoryStore`.
-4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it.
+4. **`@map-worker/kml`:** reading, drawing, clicks, showing and hiding, with its tests, documentation and a changeset. The demo moves to `packages/kml/examples` and uses it. **Done,** but for the page on the site and the changeset, which come with the release.
 5. **The fields for WFS,** before the first release.
 6. **The release.**
 7. **[`NetworkLink`](https://github.com/jjwtay/map-worker/issues/20),** right after it.
@@ -167,6 +137,8 @@ All of it comes before OGC API – Tiles and – Maps, and so does `NetworkLink`
 It is no slower than the demo: loading the buildings of San Francisco (177,023 polygons) and moving the map over them is measured before step 3 and after step 4.
 
 **Before,** on December 28, 2026, with the built demo in headless Chromium, three times: loading takes 30.0 to 31.5 seconds. At zoom 16, the first view (25 images with 14,340 shapes in all) is there after 0.30 to 0.33 seconds, and a move to a new area (5 images) after 0.03.
+
+**After,** on the same day, twice in turns with the old demo: 31.0 and 31.2 seconds, where the old one took 32.3 and 39.6. The first view and the moves take as long as before.
 
 ## The trial of the store
 
@@ -188,5 +160,4 @@ On December 28, 2026, in Node.js. The placemarks of each file went into a store 
 ## Open
 
 - What is the name of a value in `ExtendedData` that is called `name`, `description` or `node`? `@kml-ts/geojson` now leaves out one that has the name of another property.
-- XYZ and WMTS should work without a change, but nothing tests that yet.
 - One icon or overlay that arrives late makes images outdated. For icons, the demo drops those of the whole file. Is that good enough for files with many icons?

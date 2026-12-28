@@ -1,0 +1,462 @@
+import { type BoundingBox, MapWorker } from "@map-worker/core";
+import {
+  kml,
+  type KmlContract,
+  type KmlFile,
+  type KmlOptions,
+  type KmlStatus,
+} from "@map-worker/kml";
+import { strToU8, zipSync } from "fflate";
+import { wfs } from "@map-worker/wfs";
+import { wms } from "@map-worker/wms";
+import { xyz } from "@map-worker/xyz";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+/** Not written in one go, because Vite would replace a URL that it recognizes. */
+const here = import.meta.url;
+const url = new URL("./plugins/entry.ts", here).href;
+const DEGREE = 20037508.342789244 / 180;
+
+async function start(files: readonly KmlFile[] = [], more: Partial<KmlOptions> = {}) {
+  const worker = new MapWorker();
+  onTestFinished(() => worker.close());
+  const plugged = await worker.use(kml({ url, files, ...more }));
+  const maps = await worker.addProtocol(wms());
+  const features = await worker.addProtocol(wfs());
+  await maps.addLayers(plugged);
+  await features.addLayers(plugged);
+  const layers: string[] = files.map(({ name }) => name);
+  const nodes = async (node = 0) =>
+    (await plugged.request({ type: "nodes", file: layers[0] ?? "", node, limit: 100 })).nodes;
+  const loaded = async (file: string) => {
+    let status: KmlStatus = { type: "loading", bytes: 0 };
+    await vi.waitFor(
+      async () => {
+        status = await plugged.request({ type: "status", file });
+        expect(status.type).not.toBe("loading");
+      },
+      { timeout: 20_000 },
+    );
+    return status;
+  };
+  const load = async (content: BlobPart, name = "test") => {
+    await plugged.request({ type: "load", file: { name, data: new Blob([content]) } });
+    layers.push(name);
+    return loaded(name);
+  };
+  const picture = async (bbox: BoundingBox, size = 20, crs = "EPSG:3857") => {
+    const { image } = await maps.getMap({ layers, crs, bbox, width: size, height: size });
+    return pixelsOf(image);
+  };
+  const pixel = async () => (await picture([-DEGREE, -DEGREE, DEGREE, DEGREE]))(10, 10);
+  const remove = async (file: string) => {
+    layers.splice(layers.indexOf(file), 1);
+    await plugged.request({ type: "remove", file });
+  };
+  return {
+    worker,
+    kml: plugged,
+    maps,
+    features,
+    nodes,
+    loaded,
+    load,
+    pixel,
+    picture,
+    remove,
+    layers: () => layers,
+  };
+}
+
+function pixelsOf(image: ImageBitmap) {
+  const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  context?.drawImage(image, 0, 0);
+  return (x: number, y: number) => [...(context?.getImageData(x, y, 1, 1).data ?? [])];
+}
+
+const square = (name: string): string =>
+  `<Placemark><name>${name}</name><styleUrl>#red</styleUrl><Polygon><outerBoundaryIs><LinearRing>
+  <coordinates>-1,-1 1,-1 1,1 -1,1 -1,-1</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+const kmlOf = (content: string): string => `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <Style id="red"><PolyStyle><color>ff0000ff</color></PolyStyle></Style>${content}</Document></kml>`;
+
+const near: BoundingBox = [-DEGREE, -DEGREE, DEGREE, DEGREE];
+const RED = [255, 0, 0, 255];
+const GREEN = [0, 255, 0, 255];
+const BLUE = [0, 0, 255, 255];
+const WHITE = [255, 255, 255, 255];
+const NOTHING = [0, 0, 0, 0];
+
+describe("the KML plugin", () => {
+  it("draws a file, hides what is not shown, and finds what is clicked", async () => {
+    const { kml: plugin, maps, features, nodes, load, pixel, layers } = await start();
+    expect(await load(kmlOf(square("one")))).toMatchObject({
+      type: "loaded",
+      problems: 0,
+      missingStyles: 0,
+      bbox: [-1, -1, 1, 1],
+    });
+    expect(await pixel()).toEqual(RED);
+    const [one, ...others] = await nodes();
+    expect(others).toEqual([]);
+    expect(one).toMatchObject({ name: "one", kind: "area", shown: "all", children: 0, shapes: 1 });
+    const { node = 0 } = one ?? {};
+
+    const page = await features.getFeature({ typeName: "test" });
+    expect(page.features[0]?.properties).toMatchObject({ name: "one", node });
+    const click = {
+      layers: layers(),
+      crs: "EPSG:3857",
+      bbox: near,
+      width: 20,
+      height: 20,
+      i: 10,
+      j: 10,
+      infoFormat: "application/geo+json",
+    } as const;
+    expect((await maps.getFeatureInfo(click)).answers[0]?.content).toMatchObject({
+      features: [{ properties: { node } }],
+    });
+    expect(await plugin.request({ type: "place", file: "test", node })).toEqual({
+      ids: [page.features[0]?.id],
+      bbox: [-1, -1, 1, 1],
+    });
+
+    await plugin.request({ type: "show", file: "test", node, shown: false });
+    expect(await pixel()).toEqual(NOTHING);
+    expect((await maps.getFeatureInfo(click)).answers).toEqual([]);
+    await plugin.request({ type: "show", file: "test", node: 0, shown: true });
+    expect(await pixel()).toEqual(RED);
+  });
+
+  it("begins with files, also from the address of the page", async () => {
+    const data = URL.createObjectURL(new Blob([kmlOf(square("one"))]));
+    onTestFinished(() => URL.revokeObjectURL(data));
+    const server = await start([
+      { name: "a", title: "First", data },
+      { name: "b", data: new Blob([kmlOf(square("two"))]) },
+      { name: "c", data: "/not-there.kml?import" },
+    ]);
+    const types = await Promise.all(
+      ["a", "b", "c"].map(async (name) => (await server.loaded(name)).type),
+    );
+    expect(types).toEqual(["loaded", "loaded", "failed"]);
+    expect(await server.pixel()).toEqual(RED);
+    const { parent } = await server.kml.request({ type: "nodes", file: "a", node: 0, limit: 0 });
+    expect(parent).toMatchObject({ node: 0, name: "First", kind: "file", children: 1 });
+  });
+
+  it("gives no more of a file than what is asked for", async () => {
+    const received: string[] = [];
+    const { kml: plugin, load } = await start();
+    plugin.on("message", (event) => received.push(JSON.stringify(event)));
+    const many = Array.from({ length: 20_000 }, (_, index) => square(`p${index}`)).join("");
+    await load(kmlOf(`<Folder><name>Many</name><open>1</open>${many}</Folder>`));
+    const answer = await plugin.request({
+      type: "nodes",
+      file: "test",
+      node: 1,
+      offset: 10_000,
+      limit: 20,
+    });
+    expect(answer.parent).toMatchObject({ name: "Many", open: true, children: 20_000 });
+    expect(answer.nodes.map(({ name }) => name)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `p${10_000 + index}`),
+    );
+    // The events say how far the file is, but not what is in it.
+    expect(received.length).toBeGreaterThan(1);
+    expect(Math.max(...received.map((text) => text.length))).toBeLessThan(300);
+    expect(received.at(-1)).toContain('"loaded"');
+  });
+
+  it("takes files away, and their layers with them", async () => {
+    const { maps, features, load, remove, pixel, kml: plugin } = await start();
+    await load(kmlOf(square("one")), "a");
+    await load(kmlOf(""), "b");
+    await remove("a");
+    expect(await pixel()).toEqual(NOTHING);
+    await expect(features.getFeature({ typeName: "a" })).rejects.toThrow();
+    await expect(
+      maps.getMap({ layers: ["a"], crs: "EPSG:3857", bbox: near, width: 9, height: 9 }),
+    ).rejects.toMatchObject({ code: "LayerNotDefined" });
+    await expect(plugin.request({ type: "status", file: "a" })).rejects.toMatchObject({
+      code: "LayerNotDefined",
+    });
+    // The name can be used again.
+    await load(kmlOf(square("one")), "a");
+    expect(await pixel()).toEqual(RED);
+  });
+
+  it("refuses a name that is taken, and an address that is not complete", async () => {
+    const { kml: plugin, load, pixel } = await start();
+    await load(kmlOf(square("one")));
+    const again = { name: "test", data: new Blob([kmlOf("")]) };
+    await expect(plugin.request({ type: "load", file: again })).rejects.toMatchObject({
+      code: "DuplicateLayer",
+    });
+    const relative = { name: "other", data: "/a.kml" };
+    await expect(plugin.request({ type: "load", file: relative })).rejects.toThrow(
+      /not a complete address/,
+    );
+    await expect(plugin.request({ type: "status", file: "other" })).rejects.toThrow();
+    expect(await pixel()).toEqual(RED);
+  });
+
+  it("gives an error for a node that is not there", async () => {
+    const { nodes, load } = await start();
+    await load(kmlOf(""));
+    await expect(nodes(99)).rejects.toThrow(/no node 99/);
+  });
+
+  it("draws tiles for XYZ as well", async () => {
+    const { worker, kml: plugin, load } = await start();
+    await load(kmlOf(square("one")));
+    const tiles = await worker.addProtocol(xyz());
+    await tiles.addLayers(plugin);
+    // Its lower right corner is at 0 degrees.
+    const at = pixelsOf(await tiles.getTile({ layer: "test", z: 6, x: 31, y: 31 }));
+    expect([at(250, 250), at(100, 100)]).toEqual([RED, NOTHING]);
+  });
+
+  it("loads from other sites with a module of the application", async () => {
+    const data = "https://nobody.example/a.kml";
+    // Its address can be one of the page.
+    const fetcher = new URL("./plugins/fetcher.ts", here).pathname;
+    const { kml: plugin, nodes, loaded } = await start([{ name: "far", data }], { fetcher });
+    expect(await loaded("far")).toMatchObject({ type: "loaded" });
+    expect((await nodes())[0]?.name).toBe(data);
+    const proxy = "https://a.example/?url={url}";
+    await expect(plugin.request({ type: "proxy", proxy })).rejects.toThrow(/proxy.*fetcher/);
+  });
+
+  it.each([
+    ["both ways to load", { proxy: "/proxy?url={url}", fetcher: "/a.js" }, /proxy.*fetcher/],
+    ["a proxy without a place for the link", { proxy: "https://a.example/" }, /needs \{url\}/],
+    [
+      "a module that has no function",
+      { fetcher: new URL("./plugins/no-fetcher.ts", here) },
+      /default export/,
+    ],
+  ])("is not added with %s", async (_what, more, message) => {
+    await expect(start([], more)).rejects.toThrow(message);
+  });
+});
+
+/** An image with a color in each quarter: red and green above blue and white. */
+async function quarters(size = 100): Promise<Uint8Array> {
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext("2d");
+  const half = size / 2;
+  for (const [color, x, y] of [
+    ["#ff0000", 0, 0],
+    ["#00ff00", half, 0],
+    ["#0000ff", 0, half],
+    ["#ffffff", half, half],
+  ] as const) {
+    if (context !== null) {
+      context.fillStyle = color;
+      context.fillRect(x, y, half, half);
+    }
+  }
+  return new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+}
+
+const box = (west: number, south: number, east: number, north: number, rotation = 0): string =>
+  `<LatLonBox><north>${north}</north><south>${south}</south><east>${east}</east><west>${west}</west>
+  <rotation>${rotation}</rotation></LatLonBox>`;
+const overlayOf = (place: string, more = "", href = "files/a.png"): string =>
+  `<GroundOverlay><name>image</name>${more}<Icon><href>${href}</href></Icon>${place}</GroundOverlay>`;
+const gxKml = (content: string): string =>
+  `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document>
+  <Style id="red"><PolyStyle><color>ff0000ff</color></PolyStyle></Style>${content}</Document></kml>`;
+const kmzOf = async (content: string): Promise<BlobPart> =>
+  new Uint8Array(zipSync({ "doc.kml": strToU8(gxKml(content)), "files/a.png": await quarters() }));
+
+const mercator = (latitude: number): number =>
+  6_378_137 * Math.log(Math.tan(Math.PI / 4 + (latitude * Math.PI) / 360));
+
+describe("ground overlays", () => {
+  type Pixels = Awaited<ReturnType<Awaited<ReturnType<typeof start>>["picture"]>>;
+  /** The image is loaded when it is first drawn, and then drawn again. */
+  const drawn = async (picture: () => Promise<Pixels>, [x, y]: readonly [number, number]) => {
+    await vi.waitFor(async () => expect((await picture())(x, y)).not.toEqual(NOTHING), {
+      timeout: 10_000,
+    });
+    return picture();
+  };
+
+  it("draws the image of a KMZ under the shapes, and hides it", async () => {
+    const { kml: plugin, nodes, load, picture } = await start();
+    await load(
+      await kmzOf(square("over it").replaceAll("1", "0.2") + overlayOf(box(-1, -1, 1, 1))),
+    );
+    const at = await drawn(() => picture(near, 40), [5, 5]);
+    expect([at(5, 5), at(34, 5), at(5, 34), at(34, 34)]).toEqual([RED, GREEN, BLUE, WHITE]);
+    const { node = 0, kind } = (await nodes())[1] ?? {};
+    expect(kind).toBe("overlay");
+    await plugin.request({ type: "show", file: "test", node, shown: false });
+    expect((await picture(near, 40))(5, 5)).toEqual(NOTHING);
+  });
+
+  it("puts each row of a tall image where it belongs in web mercator", async () => {
+    const { load, picture } = await start();
+    await load(await kmzOf(overlayOf(box(-40, 0, 40, 80))));
+    const top = mercator(80);
+    const view: BoundingBox = [-40 * DEGREE, 0, 40 * DEGREE, top];
+    const at = await drawn(() => picture(view, 200), [50, 190]);
+    // The middle of the image is at 40 degrees, which is far below the middle of the map.
+    const middle = Math.round((1 - mercator(40) / top) * 200);
+    expect(middle).toBeGreaterThan(130);
+    expect(at(50, middle - 4)).toEqual(RED);
+    expect(at(50, middle + 4)).toEqual(BLUE);
+    const degrees = await picture([-40, 0, 40, 80], 200, "EPSG:4326");
+    expect([degrees(50, 96), degrees(50, 104)]).toEqual([RED, BLUE]);
+  });
+
+  it("turns an image counterclockwise, and draws one between four corners", async () => {
+    const { load, picture, remove } = await start();
+    await load(await kmzOf(overlayOf(box(-1, -1, 1, 1, 90))));
+    const turned = await drawn(() => picture(near, 40), [5, 5]);
+    // Red goes from the upper left to the lower left.
+    expect([turned(5, 5), turned(34, 5), turned(5, 34), turned(34, 34)]).toEqual([
+      GREEN,
+      WHITE,
+      RED,
+      BLUE,
+    ]);
+    await remove("test");
+    // Half as wide above as below.
+    const quad = "-1,-1 1,-1 0.5,1 -0.5,1";
+    await load(
+      await kmzOf(overlayOf(`<gx:LatLonQuad><coordinates>${quad}</coordinates></gx:LatLonQuad>`)),
+    );
+    const bent = await drawn(() => picture(near, 400), [180, 100]);
+    expect(bent(60, 20)).toEqual(NOTHING);
+    expect([bent(130, 20), bent(270, 20)]).toEqual([RED, GREEN]);
+    expect([bent(20, 390), bent(380, 390)]).toEqual([BLUE, WHITE]);
+    // There are no gaps between the parts that it is drawn in.
+    for (let y = 230; y < 390; y += 1) {
+      expect(bent(150, y)).toEqual(BLUE);
+    }
+  });
+
+  it("draws over the antimeridian, far zoomed in, and half transparent", async () => {
+    const { load, picture } = await start();
+    await load(
+      await kmzOf(
+        overlayOf(box(179, -1, -179, 1), "<color>80ffffff</color>") +
+          overlayOf(box(-90, 0, 90, 80)),
+      ),
+    );
+    const west = await drawn(() => picture([178 * DEGREE, -DEGREE, 180 * DEGREE, DEGREE]), [15, 5]);
+    const [r, g, b, a = 0] = west(15, 5);
+    expect([r, g, b]).toEqual([255, 0, 0]);
+    expect(Math.abs(a - 128)).toBeLessThan(3);
+    expect(west(5, 5)).toEqual(NOTHING);
+    const east = await picture([-180 * DEGREE, -DEGREE, -178 * DEGREE, DEGREE]);
+    expect(east(5, 5).slice(0, 3)).toEqual([0, 255, 0]);
+    // The middle of the large one, at 10 cm for each pixel.
+    const y = mercator(40);
+    const close = await drawn(() => picture([-1, y - 1, 1, y + 1]), [3, 3]);
+    expect(close(3, 3)[3]).toBe(255);
+  });
+
+  it("draws the outline and says why when there is no image, and tries again with a proxy", async () => {
+    const { kml: plugin, nodes, load, picture } = await start();
+    const events: string[] = [];
+    plugin.on("message", ({ type, file }) => events.push(`${type} ${file}`));
+    // Nothing listens there.
+    const blocked = "http://127.0.0.1:9/a.png";
+    await load(gxKml(overlayOf(box(-0.5, -0.5, 0.5, 0.5), "", blocked)));
+    const view = () => picture(near, 40);
+    await drawn(view, [10, 20]);
+    expect((await view())(20, 20)).toEqual(NOTHING);
+    const image = async () => (await nodes())[0]?.image;
+    expect(await image()).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/A proxy can help/),
+    });
+    expect(events).toContain("images test");
+
+    // This page is the proxy, and has nothing to give.
+    const proxy = new URL("/not-there.png?import&url={url}", location.href).href;
+    await plugin.request({ type: "proxy", proxy });
+    await view();
+    await vi.waitFor(async () =>
+      expect(await image()).toMatchObject({ message: "The proxy answered with status 404" }),
+    );
+    await expect(plugin.request({ type: "proxy", proxy: "https://a.example/" })).rejects.toThrow(
+      /needs \{url\}/,
+    );
+  });
+});
+
+const points = (style: string, more = ""): string =>
+  `<Style id="i"><IconStyle>${style}</IconStyle></Style><Placemark><name>p</name>
+  <styleUrl>#i</styleUrl><Point><coordinates>0,0</coordinates></Point></Placemark>${more}`;
+
+/** An image of 100 pixels with the point in the middle, once the icon is there. */
+async function drawnIcon(content: string, [x, y]: readonly [number, number]) {
+  const server = await start();
+  await server.load(await kmzOf(content));
+  await vi.waitFor(
+    async () => expect((await server.picture(near, 100))(x, y)).not.toEqual(NOTHING),
+    { timeout: 10_000 },
+  );
+  return { ...server, at: await server.picture(near, 100) };
+}
+
+describe("icons", () => {
+  const image = "<Icon><href>files/a.png</href></Icon>";
+
+  it("draws an icon around its point, over the shapes, and finds it by a click", async () => {
+    const { maps, layers, at } = await drawnIcon(points(image, square("under")), [40, 40]);
+    expect([at(40, 40), at(60, 40), at(40, 60), at(60, 60)]).toEqual([RED, GREEN, BLUE, WHITE]);
+    const hit = async (i: number, j: number) => {
+      const { answers } = await maps.getFeatureInfo({
+        layers: layers(),
+        crs: "EPSG:3857",
+        bbox: near,
+        width: 100,
+        height: 100,
+        i,
+        j,
+        infoFormat: "application/geo+json",
+      });
+      const content = answers[0]?.content as
+        | KmlContract["info"]["application/geo+json"]
+        | undefined;
+      return content?.features.map(({ properties }) => properties["name"]);
+    };
+    expect(await hit(38, 62)).toEqual(["p"]);
+    expect(await hit(10, 10)).toEqual(["under"]);
+  });
+
+  it("follows the scale, the hot spot, the heading and the color", async () => {
+    const spot = '<hotSpot x="0" y="0" xunits="fraction" yunits="fraction"/>';
+    const corner = await drawnIcon(points(`<scale>0.5</scale>${image}${spot}`), [53, 38]);
+    // It is 16 pixels large, and its lower left corner is at the point.
+    expect([corner.at(53, 38), corner.at(62, 46)]).toEqual([RED, WHITE]);
+    expect([corner.at(46, 46), corner.at(53, 54), corner.at(69, 46)]).toEqual([
+      NOTHING,
+      NOTHING,
+      NOTHING,
+    ]);
+    // The heading is clockwise, so what was in the upper left is in the upper right.
+    const turned = await drawnIcon(points(`<heading>90</heading>${image}`), [60, 40]);
+    expect([turned.at(60, 40), turned.at(60, 60)]).toEqual([RED, GREEN]);
+    const tinted = await drawnIcon(points(`<color>800000ff</color>${image}`), [60, 60]);
+    const [r = 0, g, b, a = 0] = tinted.at(60, 60);
+    expect([g, b]).toEqual([0, 0]);
+    expect(r).toBeGreaterThan(250);
+    expect(Math.abs(a - 128)).toBeLessThan(3);
+  });
+
+  it("draws a circle when the icon is blocked, and says so", async () => {
+    const link = "<Icon><href>http://127.0.0.1:9/a.png</href></Icon>";
+    const { nodes, at } = await drawnIcon(points(link), [50, 50]);
+    expect(at(50, 50)).toEqual([0x33, 0x88, 0xff, 255]);
+    expect(at(40, 40)).toEqual(NOTHING);
+    expect((await nodes())[0]?.image?.type).toBe("failed");
+  });
+});
