@@ -43,6 +43,12 @@ async function start(more: Partial<AvwxOptions> = { fetcher: plugin("fetcher") }
 const at = ({ data, width }: ImageData, x: number, y: number): readonly number[] =>
   Array.from(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
 
+/** Whether any pixel has a color. */
+const has = (image: ImageData, color: readonly number[]): boolean =>
+  Array.from({ length: image.width * image.height }, (_, index) =>
+    at(image, index % image.width, Math.floor(index / image.width)),
+  ).some((pixel) => pixel.every((value, channel) => value === color[channel]));
+
 /** How many pixels are nearly white: the edge around the letters of a text. */
 function whites({ data }: ImageData): number {
   let count = 0;
@@ -157,6 +163,95 @@ describe("G-AIRMETs", () => {
     expect(edge.filter((alpha) => alpha < 100).length).toBeGreaterThan(10);
     const { features: found } = await features.getFeature({ typeName: "gairmet" });
     expect(found.map(({ properties }) => properties?.["hazard"])).toEqual(["TURB-LO"]);
+  });
+});
+
+describe("PIREPs", () => {
+  const SEVERE = [185, 28, 28, 255];
+  const pireps = { fetcher: plugin("fetcher"), layers: ["pirep"] } as const;
+
+  it("are drawn as symbols of their size, without those that are old", async () => {
+    const { settled, picture } = await start(pireps);
+    expect(await settled("pirep")).toMatchObject({ type: "loaded", reports: 3, problems: 0 });
+    // A pixel is a fifth of a degree, so the symbol goes from 84 to 116.
+    const image = await picture([-20, -20, 20, 20], 200, "pirep");
+    expect(has(image, SEVERE)).toBe(true);
+    const drawn = Array.from({ length: 200 * 200 }, (_, index) => index).filter(
+      (index) => (image.data[index * 4 + 3] ?? 0) > 0,
+    );
+    const columns = drawn.map((index) => index % 200);
+    // The old one would be at 50, and the icing is at 150.
+    expect(Math.min(...columns)).toBeGreaterThanOrEqual(84);
+    expect(Math.max(...columns)).toBeGreaterThan(140);
+    expect(Math.max(...columns)).toBeLessThanOrEqual(166);
+  });
+
+  it("fit from image to image", async () => {
+    const { settled, picture } = await start(pireps);
+    await settled("pirep");
+    const whole = await picture([-20, -20, 20, 20], 200, "pirep");
+    const right = await picture([0, -20, 20, 0], 100, "pirep");
+    for (let y = 0; y < 30; y += 1) {
+      for (let x = 0; x < 30; x += 1) {
+        const [a, b] = [at(right, x, y), at(whole, x + 100, y + 100)];
+        // WebKit rounds differently in images of other sizes.
+        const difference = Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))));
+        expect(difference).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it("have as many pixels as the screen", async () => {
+    const { settled, maps } = await start(pireps);
+    await settled("pirep");
+    const { image } = await maps.getMap({
+      layers: ["pirep"],
+      crs: "EPSG:4326",
+      bbox: [-4, -4, 4, 4],
+      width: 80,
+      height: 80,
+      pixelRatio: 2,
+    });
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    const data = context?.getImageData(0, 0, image.width, image.height) ?? new ImageData(1, 1);
+    const rows = Array.from({ length: data.height }, (_, y) => y).filter((y) =>
+      Array.from({ length: data.width }, (_, x) => at(data, x, y)[3] ?? 0).some((a) => a > 0),
+    );
+    const [first = 0, last = 0] = [rows[0], rows.at(-1)];
+    expect(last - first).toBeGreaterThan(32);
+    expect(last - first).toBeLessThanOrEqual(64);
+  });
+
+  it("are found where they are drawn, the worst first, and with WFS", async () => {
+    const { settled, maps, features } = await start(pireps);
+    await settled("pirep");
+    const click = async (i: number) => {
+      const { answers } = await maps.getFeatureInfo({
+        layers: ["pirep"],
+        crs: "EPSG:4326",
+        bbox: [-20, -20, 20, 20],
+        width: 200,
+        height: 200,
+        i,
+        j: 100,
+        infoFormat: "application/geo+json",
+        featureCount: 5,
+      });
+      return answers;
+    };
+    expect((await click(110))[0]?.content).toMatchObject({
+      features: [
+        { properties: { aircraftType: "WORST" } },
+        { properties: { aircraftType: "PLAIN" } },
+      ],
+    });
+    expect(await click(125)).toEqual([]);
+    const { features: found } = await features.getFeature({
+      typeName: "pirep",
+      filter: { op: "=", field: "aircraftType", value: "ICY" },
+    });
+    expect(found[0]?.properties).toMatchObject({ label: "Moderate icing" });
   });
 });
 

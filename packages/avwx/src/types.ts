@@ -3,10 +3,10 @@ import type { PluginContract } from "@map-worker/core/plugin";
 import type { FoundFeature } from "@map-worker/features";
 
 /**
- * What the plugin can show: `sigmet` is all SIGMETs of the world, and `gairmet` the G-AIRMETs of the
- * contiguous United States, as they are now.
+ * What the plugin can show: `sigmet` is all SIGMETs of the world, `gairmet` the G-AIRMETs of the
+ * contiguous United States, as they are now, and `pirep` the reports of aircraft.
  */
-export type AvwxProduct = "sigmet" | "gairmet";
+export type AvwxProduct = "sigmet" | "gairmet" | "pirep";
 
 /** A layer with the reports of a product. */
 export interface AvwxLayer {

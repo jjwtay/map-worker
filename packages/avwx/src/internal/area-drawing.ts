@@ -1,45 +1,22 @@
 /** Draws areas with the styles of `@avwx-ts/symbols`, and finds those at a pixel. */
 import { yieldToMessages } from "@map-worker/core/plugin";
-import {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  projectionOf,
-  walkWkb,
-} from "@map-worker/features/drawing";
+import { CLICK_TOLERANCE, type DrawingView, walkWkb } from "@map-worker/features/drawing";
 
+import { contextOf, pixelsOf } from "./canvas.js";
 import { drawLabel, labelSize } from "./label.js";
 import type { Labels } from "./label-layout.js";
 import { isAreaGeometry } from "./label-place.js";
+import type { Pixel } from "./painter.js";
 import type { DrawnReport } from "./report-layer.js";
-import type { Report } from "./report.js";
+import type { AreaReport } from "./report.js";
 
 /** How many areas to draw before looking whether anybody still waits for them. */
 const CHUNK = 200;
 /** The longitude at which areas are cut. */
 const SEAM = 180;
 
-/** From degrees to the pixels of an image. */
-function pixelsOf({ crs, bbox: [west, south, east, north], width, height }: DrawingView) {
-  const projection = projectionOf(crs);
-  return {
-    toX: (longitude: number): number => ((projection.x(longitude) - west) * width) / (east - west),
-    toY: (latitude: number): number =>
-      ((north - projection.y(latitude)) * height) / (north - south),
-  };
-}
-
-export function contextOf(width: number, height: number): OffscreenCanvasRenderingContext2D {
-  const context = new OffscreenCanvas(width, height).getContext("2d");
-  if (context === null) {
-    throw new Error("the browser gives no canvas to draw on");
-  }
-  context.lineJoin = "round";
-  context.lineCap = "round";
-  return context;
-}
-
 /** The inside of a report, and its edge, which is not there where only the antimeridian cuts it. */
-function pathsOf({ wkb, report }: DrawnReport, view: DrawingView) {
+function pathsOf({ wkb, report }: DrawnReport<AreaReport>, view: DrawingView) {
   const { toX, toY } = pixelsOf(view);
   const [inside, edge] = [new Path2D(), new Path2D()];
   const isCut = report.geometry.type === "MultiPolygon";
@@ -70,7 +47,7 @@ function pathsOf({ wkb, report }: DrawnReport, view: DrawingView) {
 }
 
 /** How far reports reach past their geometry, in pixels of the page. */
-export function reachOf(reports: Iterable<Report>): number {
+export function reachOf(reports: Iterable<AreaReport>): number {
   let reach = 0;
   for (const { style } of reports) {
     const { width, height } = labelSize(style.text);
@@ -82,7 +59,7 @@ export function reachOf(reports: Iterable<Report>): number {
 
 /** Draws reports, the first at the bottom, and over them the texts that have a place. */
 export async function drawAreas(
-  reports: readonly DrawnReport[],
+  reports: readonly DrawnReport<AreaReport>[],
   view: DrawingView,
   labels: Labels,
   signal: AbortSignal,
@@ -121,9 +98,9 @@ export async function drawAreas(
 
 /** The ids of the reports at a pixel, the topmost first. */
 export function areasAt(
-  reports: readonly DrawnReport[],
+  reports: readonly DrawnReport<AreaReport>[],
   view: DrawingView,
-  { i, j, count }: { readonly i: number; readonly j: number; readonly count: number },
+  { i, j, count }: Pixel,
 ): readonly string[] {
   const context = contextOf(1, 1);
   const [x, y] = [i + 0.5, j + 0.5];

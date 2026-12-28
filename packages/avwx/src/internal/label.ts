@@ -1,12 +1,12 @@
 /** The texts of areas. */
 import type { AreaStyle } from "@avwx-ts/symbols";
 
+import type { Context } from "./canvas.js";
+
 const FONT = "600 11px Helvetica, Arial, sans-serif";
 const LINE = 13;
 /** The light edge, which sets the letters off from the map. */
 const HALO = { color: "#ffffff", width: 3 };
-
-type Context = OffscreenCanvasRenderingContext2D;
 
 let measuring: Context | null | undefined;
 

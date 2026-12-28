@@ -1,18 +1,36 @@
-import { getCacheUrl } from "@avwx-ts/request";
-import { yieldToMessages } from "@map-worker/core/plugin";
+import { getCacheUrl, type Product } from "@avwx-ts/request";
+import { type BoundingBox, type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
+import {
+  CLICK_TOLERANCE,
+  type DrawingView,
+  projectionOf,
+  resolutionOf,
+  toDegrees,
+} from "@map-worker/features/drawing";
+import type { MemoryStore } from "@map-worker/features/store";
 
-import type { AvwxLayer, AvwxStatus } from "../types.js";
+import type { AvwxStatus } from "../types.js";
 import { Alarm } from "./alarm.js";
 import { Feed } from "./feed.js";
-import { labelSize } from "./label.js";
-import { type Labels, placeLabels } from "./label-layout.js";
-import { PRODUCTS } from "./products.js";
-import { ReportLayer } from "./report-layer.js";
-import type { ProductReader } from "./report.js";
+import type { Painter, Pixel } from "./painter.js";
+import { type DrawnReport, ReportLayer } from "./report-layer.js";
+import type { ReadReports, Report } from "./report.js";
 import { textOf } from "./unpacked.js";
 import type { Download } from "./web.js";
 
-interface WeatherLayerOptions {
+/** What makes a layer of the files of a product. */
+export interface ProductReader<R extends Report> {
+  readonly title: string;
+  readonly fields: readonly FeatureField[];
+  /** Throws when it is not a file of this product. */
+  readonly read: (xml: string) => ReadReports<R>;
+  readonly painter: () => Painter<R>;
+}
+
+export interface WeatherLayerOptions {
+  readonly product: Product;
+  readonly name: string;
+  readonly title: string | undefined;
   readonly download: Download;
   readonly base: string | undefined;
   readonly everyMs: number;
@@ -24,31 +42,47 @@ interface WeatherLayerOptions {
 const isSameFile = (a: Uint8Array, b: Uint8Array | undefined): boolean =>
   a.length === b?.length && a.every((byte, index) => byte === b[index]);
 
-/** For how many scales the places of the texts are kept. */
-const MOST_SCALES = 40;
-
 const iso = (time: number): string => new Date(time).toISOString();
 
-/** A layer that keeps itself up to date. */
-export class WeatherLayer {
+/** A layer that keeps itself up to date, whatever its reports are. */
+export interface WeatherSource {
   readonly title: string;
-  readonly reports: ReportLayer;
+  /** The reports, for protocols. */
+  readonly store: MemoryStore;
+  readonly status: AvwxStatus;
+  readonly start: () => void;
+  readonly refresh: () => Promise<void>;
+  readonly stop: () => void;
+  readonly render: (request: DrawingView, signal: AbortSignal) => Promise<OffscreenCanvas>;
+  /** The ids of the reports at a pixel, the topmost first. */
+  readonly idsAt: (
+    request: DrawingView,
+    pixel: Pixel,
+    signal: AbortSignal,
+  ) => Promise<readonly string[]>;
+}
+
+/** The layer of a product. */
+export class WeatherLayer<R extends Report> implements WeatherSource {
+  readonly title: string;
+  readonly #reports: ReportLayer<R>;
+  readonly #painter: Painter<R>;
   readonly #url: string;
-  readonly #reader: ProductReader;
+  readonly #reader: ProductReader<R>;
   readonly #options: WeatherLayerOptions;
   readonly #feed: Feed;
   readonly #next = new Alarm();
-  readonly #labels = new Map<string, Labels>();
   #status: AvwxStatus = { type: "loading" };
   #file: Uint8Array | undefined;
   #loadedAt: number | undefined;
   #problems = 0;
 
-  constructor({ product, name = product, title }: AvwxLayer, options: WeatherLayerOptions) {
-    const { base, everyMs } = options;
-    this.#reader = PRODUCTS[product];
-    this.title = title ?? this.#reader.title;
-    this.reports = new ReportLayer(name, this.#reader.fields);
+  constructor(reader: ProductReader<R>, options: WeatherLayerOptions) {
+    const { product, name, title = reader.title, base, everyMs } = options;
+    this.#reader = reader;
+    this.#painter = reader.painter();
+    this.title = title;
+    this.#reports = new ReportLayer(name, reader.fields);
     this.#url = getCacheUrl(product, base === undefined ? {} : { base });
     this.#options = options;
     this.#feed = new Feed({
@@ -60,7 +94,7 @@ export class WeatherLayer {
           type: "failed",
           message: error instanceof Error ? error.message : String(error),
           ...(loadedAt !== undefined && { loadedAt: iso(loadedAt) }),
-          reports: this.reports.size,
+          reports: this.#reports.size,
           retryAt: iso(retryAt),
         });
       },
@@ -71,20 +105,23 @@ export class WeatherLayer {
     return this.#status;
   }
 
-  /** Where the texts go at a scale: the same for all images that have it. */
-  labels(crs: string, resolution: number): Labels {
-    // The images beside each other can differ in the last digits.
-    const rounded = Number(resolution.toPrecision(6));
-    const key = `${crs} ${rounded}`;
-    let labels = this.#labels.get(key);
-    if (labels === undefined) {
-      if (this.#labels.size >= MOST_SCALES) {
-        this.#labels.clear();
-      }
-      labels = placeLabels(this.reports.reports, { crs, resolution: rounded }, labelSize);
-      this.#labels.set(key, labels);
-    }
-    return labels;
+  get store(): MemoryStore {
+    return this.#reports.store;
+  }
+
+  async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
+    const drawn = await this.#drawnIn(request, request.bbox, 0, signal);
+    return this.#painter.draw(drawn, request, signal);
+  }
+
+  async idsAt(request: DrawingView, pixel: Pixel, signal: AbortSignal): Promise<readonly string[]> {
+    const { bbox, width, height } = request;
+    const { i, j } = pixel;
+    const [west, south, east, north] = bbox;
+    const [x, y] = [(east - west) / width, (north - south) / height];
+    const box = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
+    const near = await this.#drawnIn(request, box, CLICK_TOLERANCE, signal);
+    return this.#painter.idsAt(near, request, pixel);
   }
 
   start(): void {
@@ -109,7 +146,7 @@ export class WeatherLayer {
       await yieldToMessages();
       signal.throwIfAborted();
       const { reports, problems } = this.#reader.read(xml);
-      const changed = await this.reports.replace(reports, Date.now());
+      const changed = await this.#reports.replace(reports, Date.now());
       this.#file = file;
       this.#problems = problems;
       this.#changed(changed);
@@ -118,7 +155,7 @@ export class WeatherLayer {
     this.#tell({
       type: "loaded",
       loadedAt: iso(this.#loadedAt),
-      reports: this.reports.size,
+      reports: this.#reports.size,
       problems: this.#problems,
     });
   }
@@ -130,10 +167,10 @@ export class WeatherLayer {
 
   #changed(isChanged: boolean): void {
     if (isChanged) {
-      this.#labels.clear();
+      this.#painter.show(this.#reports.reports);
       this.#options.onChanged();
     }
-    const { nextChange } = this.reports;
+    const { nextChange } = this.#reports;
     if (nextChange === undefined) {
       this.#next.clear();
     } else {
@@ -142,9 +179,20 @@ export class WeatherLayer {
   }
 
   async #update(): Promise<void> {
-    this.#changed(await this.reports.update(Date.now()));
+    this.#changed(await this.#reports.update(Date.now()));
     if (this.#status.type !== "loading") {
-      this.#tell({ ...this.#status, reports: this.reports.size });
+      this.#tell({ ...this.#status, reports: this.#reports.size });
     }
+  }
+
+  /** The reports in a box of a map, or that reach into it, and up to `more` pixels of the page from it. */
+  async #drawnIn(
+    request: DrawingView,
+    bbox: BoundingBox,
+    more: number,
+    signal: AbortSignal,
+  ): Promise<readonly DrawnReport<R>[]> {
+    const margin = (this.#painter.reach() + more) * resolutionOf(request);
+    return this.#reports.drawnIn(toDegrees(projectionOf(request.crs), bbox, margin), signal);
   }
 }

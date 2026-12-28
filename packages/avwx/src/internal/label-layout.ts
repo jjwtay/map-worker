@@ -2,7 +2,7 @@
 import { type DrawingView, projectionOf } from "@map-worker/features/drawing";
 
 import type { Position } from "./label-place.js";
-import type { Report } from "./report.js";
+import type { AreaReport } from "./report.js";
 
 interface Size {
   readonly width: number;
@@ -32,7 +32,7 @@ const covers = (a: Placed, b: Placed): boolean =>
  * places.
  */
 export function placeLabels(
-  reports: Iterable<Report>,
+  reports: Iterable<AreaReport>,
   { crs, resolution }: Scale,
   sizeOf: (text: string) => Size,
 ): Labels {

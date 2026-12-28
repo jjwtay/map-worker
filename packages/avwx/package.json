@@ -41,7 +41,7 @@
     "@avwx-ts/awc-parser": "^0.1.0",
     "@avwx-ts/geojson": "^0.1.0",
     "@avwx-ts/request": "^0.1.0",
-    "@avwx-ts/symbols": "^0.1.0",
+    "@avwx-ts/symbols": "^0.2.0",
     "@map-worker/features": "^0.4.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },

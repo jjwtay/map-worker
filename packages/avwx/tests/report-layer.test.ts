@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ReportLayer } from "../src/internal/report-layer.ts";
+import type { AreaReport } from "../src/internal/report.ts";
 import { readSigmets, SIGMET_FIELDS } from "../src/internal/sigmets.ts";
 import { sigmetXml, type TestSigmet } from "./sigmet-xml.ts";
 
@@ -9,7 +10,7 @@ const WORLD = [-180, -90, 180, 90] as const;
 const read = (sigmets: readonly TestSigmet[]) => readSigmets(sigmetXml(sigmets)).reports;
 
 async function start(sigmets: readonly TestSigmet[]) {
-  const layer = new ReportLayer("weather", SIGMET_FIELDS);
+  const layer = new ReportLayer<AreaReport>("weather", SIGMET_FIELDS);
   const now = Date.now();
   const reports = read(sigmets);
   await layer.replace(reports, now);

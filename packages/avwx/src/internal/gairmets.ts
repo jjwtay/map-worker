@@ -5,8 +5,9 @@ import { gairmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
+import { uniqueIds } from "./ids.js";
 import { labelPlace } from "./label-place.js";
-import type { ReadReports, Report } from "./report.js";
+import type { AreaReport, ReadReports } from "./report.js";
 
 const HOUR = 3_600_000;
 /** How long after a moment the next one is. */
@@ -59,7 +60,10 @@ function heightsOf(properties: GairmetProperties): Readonly<Record<string, numbe
 }
 
 /** When a snapshot is shown: from its moment to the next one, and the first of an issue at once. */
-function timesOf({ validAt, issuedAt }: GairmetProperties): Pick<Report, "startsAt" | "endsAt"> {
+function timesOf({
+  validAt,
+  issuedAt,
+}: GairmetProperties): Pick<AreaReport, "startsAt" | "endsAt"> {
   const moment = Date.parse(validAt);
   if (Number.isNaN(moment)) {
     return {};
@@ -73,7 +77,7 @@ function timesOf({ validAt, issuedAt }: GairmetProperties): Pick<Report, "starts
  *
  * @throws Error when it is another document.
  */
-export function readGairmets(xml: string): ReadReports {
+export function readGairmets(xml: string): ReadReports<AreaReport> {
   let problems = 0;
   const onReport = (): void => {
     problems += 1;
@@ -86,17 +90,15 @@ export function readGairmets(xml: string): ReadReports {
     const { series, issuedAt } = properties;
     latest.set(series, Math.max(latest.get(series) ?? -Infinity, Date.parse(issuedAt)));
   }
-  const names = new Map<string, number>();
+  const idOf = uniqueIds();
   const reports = features
     .filter(({ properties: { series, issuedAt } }) => Date.parse(issuedAt) === latest.get(series))
-    .map(({ geometry, properties }): Report => {
+    .map(({ geometry, properties }): AreaReport => {
       const { series, tag, hazard, severity, dueTo, issuedAt, validAt, expiresAt } = properties;
       const name = [series, tag ?? "", hazard ?? "", validAt].join("/");
-      const count = (names.get(name) ?? 0) + 1;
-      names.set(name, count);
       const style = gairmetStyle(properties);
       return {
-        id: count === 1 ? name : `${name}/${count}`,
+        id: idOf(name),
         geometry,
         properties: {
           product: properties.product,

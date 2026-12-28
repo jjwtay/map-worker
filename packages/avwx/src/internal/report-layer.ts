@@ -4,9 +4,9 @@ import { MemoryStore } from "@map-worker/features/store";
 import type { Report } from "./report.js";
 
 /** A report with its geometry as the store has it. */
-export interface DrawnReport {
+export interface DrawnReport<R extends Report> {
   readonly wkb: Uint8Array;
-  readonly report: Report;
+  readonly report: R;
 }
 
 const isSame = (a: Report, b: Report): boolean =>
@@ -14,12 +14,12 @@ const isSame = (a: Report, b: Report): boolean =>
   JSON.stringify([a.properties, a.geometry]) === JSON.stringify([b.properties, b.geometry]);
 
 /** The reports of one layer, which are replaced by those of the next file. */
-export class ReportLayer {
+export class ReportLayer<R extends Report> {
   readonly name: string;
   readonly store: MemoryStore;
   /** Also those that are shown later. */
-  #all: ReadonlyMap<string, Report> = new Map();
-  #shown: ReadonlyMap<string, Report> = new Map();
+  #all: ReadonlyMap<string, R> = new Map();
+  #shown: ReadonlyMap<string, R> = new Map();
 
   constructor(name: string, fields: readonly FeatureField[]) {
     this.name = name;
@@ -32,7 +32,7 @@ export class ReportLayer {
   }
 
   /** Those that are shown. */
-  get reports(): Iterable<Report> {
+  get reports(): Iterable<R> {
     return this.#shown.values();
   }
 
@@ -45,7 +45,7 @@ export class ReportLayer {
   }
 
   /** Has `reports` from now on, without those that are over. Says whether others are shown. */
-  async replace(reports: readonly Report[], now: number): Promise<boolean> {
+  async replace(reports: readonly R[], now: number): Promise<boolean> {
     this.#all = new Map(
       reports
         .filter(({ endsAt = Infinity }) => endsAt > now)
@@ -65,7 +65,7 @@ export class ReportLayer {
   }
 
   /** The reports in a box in degrees, the lowest first. */
-  async drawnIn(box: BoundingBox, signal: AbortSignal): Promise<readonly DrawnReport[]> {
+  async drawnIn(box: BoundingBox, signal: AbortSignal): Promise<readonly DrawnReport<R>[]> {
     const [shapes = []] = await this.store.shapes(this.name, [box], signal);
     return shapes.flatMap(({ id, wkb }) => {
       const report = this.#shown.get(id);
@@ -73,7 +73,7 @@ export class ReportLayer {
     });
   }
 
-  async #show(next: ReadonlyMap<string, Report>): Promise<boolean> {
+  async #show(next: ReadonlyMap<string, R>): Promise<boolean> {
     const before = this.#shown;
     const layer = this.name;
     const edits: readonly FeatureEdit[] = [

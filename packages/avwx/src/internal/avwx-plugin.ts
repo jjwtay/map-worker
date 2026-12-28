@@ -1,5 +1,4 @@
 import {
-  type BoundingBox,
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
@@ -13,20 +12,12 @@ import {
   type RequestType,
 } from "@map-worker/core/plugin";
 import type { FoundFeature } from "@map-worker/features";
-import {
-  CLICK_TOLERANCE,
-  DRAWABLE_CRSS,
-  projectionOf,
-  resolutionOf,
-  toDegrees,
-} from "@map-worker/features/drawing";
+import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
 
 import type { AvwxContract, AvwxLayer, AvwxProduct } from "../types.js";
-import { areasAt, drawAreas, reachOf } from "./area-drawing.js";
 import { PRODUCTS } from "./products.js";
-import type { DrawnReport } from "./report-layer.js";
 import { downloader, importFetcher } from "./web.js";
-import { WeatherLayer } from "./weather-layer.js";
+import type { WeatherSource } from "./weather-layer.js";
 
 type Found = AvwxContract["info"]["application/geo+json"];
 
@@ -47,7 +38,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<AvwxContract>;
   readonly #options: AvwxContract["options"];
-  #layers: ReadonlyMap<string, WeatherLayer> = new Map();
+  #layers: ReadonlyMap<string, WeatherSource> = new Map();
 
   constructor(host: PluginHost<AvwxContract>, options: AvwxContract["options"]) {
     this.#host = host;
@@ -65,9 +56,11 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
       fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
     });
     this.#layers = new Map(
-      layers.map(layerOf).map((layer) => {
-        const { name = layer.product } = layer;
-        const weather = new WeatherLayer(layer, {
+      layers.map(layerOf).map(({ product, name = product, title }) => {
+        const weather = PRODUCTS[product]({
+          product,
+          name,
+          title,
           download,
           base,
           everyMs: refreshMinutes * MINUTE,
@@ -105,11 +98,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
 
   /** Draws the reports of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const layer = this.#layerOf(request.layer);
-    const margin = reachOf(layer.reports.reports);
-    const drawn = await this.#drawnIn(request, request.bbox, margin, signal);
-    const labels = layer.labels(request.crs, resolutionOf(request));
-    return drawAreas(drawn, request, labels, signal);
+    return this.#layerOf(request.layer).render(request, signal);
   }
 
   /** Gives the reports at a pixel. */
@@ -117,18 +106,13 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
     request: InfoRequest<"application/geo+json">,
     signal: AbortSignal,
   ): Promise<Found | undefined> {
-    const { layer, bbox, width, height, i, j, featureCount: count } = request;
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const { reports } = this.#layerOf(layer);
-    const margin = reachOf(reports.reports) + CLICK_TOLERANCE;
-    const near = await this.#drawnIn(request, pixel, margin, signal);
-    const ids = areasAt(near, request, { i, j, count });
+    const { layer, i, j, featureCount: count } = request;
+    const weather = this.#layerOf(layer);
+    const ids = await weather.idsAt(request, { i, j, count }, signal);
     if (ids.length === 0) {
       return undefined;
     }
-    const page = await reports.store.query({ layer, ids, limit: ids.length }, signal);
+    const page = await weather.store.query({ layer, ids, limit: ids.length }, signal);
     const features = page.features
       .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
       .map((feature): FoundFeature => ({ type: "Feature", ...feature }));
@@ -137,10 +121,10 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
 
   /** The reports, for protocols. They can only be read. */
   readonly features: FeatureSource = {
-    describe: (layer) => this.#layers.get(layer)?.reports.store.describe(layer),
-    query: async (query, signal) => this.#layerOf(query.layer).reports.store.query(query, signal),
+    describe: (layer) => this.#layers.get(layer)?.store.describe(layer),
+    query: async (query, signal) => this.#layerOf(query.layer).store.query(query, signal),
     count: async (selection, signal) =>
-      this.#layerOf(selection.layer).reports.store.count(selection, signal),
+      this.#layerOf(selection.layer).store.count(selection, signal),
   };
 
   /** Says how the loading goes, or loads now. */
@@ -159,22 +143,11 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
     }
   }
 
-  #layerOf(name: string): WeatherLayer {
+  #layerOf(name: string): WeatherSource {
     const layer = this.#layers.get(name);
     if (layer === undefined) {
       throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
     }
     return layer;
-  }
-
-  /** The reports in a box of a map, or up to `margin` pixels of the page from it. */
-  async #drawnIn(
-    request: RenderRequest,
-    bbox: BoundingBox,
-    margin: number,
-    signal: AbortSignal,
-  ): Promise<readonly DrawnReport[]> {
-    const box = toDegrees(projectionOf(request.crs), bbox, margin * resolutionOf(request));
-    return this.#layerOf(request.layer).reports.drawnIn(box, signal);
   }
 }

@@ -1,6 +1,7 @@
 import type { AvwxFetcher } from "@map-worker/avwx";
 
 import { gairmetXml } from "../../gairmet-xml.ts";
+import { pirepXml } from "../../pirep-xml.ts";
 import { sigmetXml } from "../../sigmet-xml.ts";
 
 const EAST = [
@@ -27,6 +28,17 @@ const fetcher: AvwxFetcher = async (url) => {
       gairmetXml([
         { hazard: "TURB-LO", validAt: now },
         { hazard: "IFR", series: "SIERRA", validAt: later },
+      ]),
+    );
+  }
+  if (url === "https://aviationweather.gov/data/cache/aircraftreports.cache.xml.gz") {
+    // The worst is the first in the file, and still on top.
+    return new Response(
+      pirepXml([
+        { aircraft: "WORST", turbulence: "SEV" },
+        { aircraft: "PLAIN" },
+        { aircraft: "ICY", at: [10, 0], icing: "MOD" },
+        { aircraft: "OLD", at: [-10, 0], age: 121 },
       ]),
     );
   }

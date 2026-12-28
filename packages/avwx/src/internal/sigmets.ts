@@ -5,8 +5,9 @@ import { sigmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
+import { uniqueIds } from "./ids.js";
 import { labelPlace } from "./label-place.js";
-import type { ReadReports, Report } from "./report.js";
+import type { AreaReport, ReadReports } from "./report.js";
 
 /** The type of each property, so that none is forgotten when there are more. */
 const TYPES: Readonly<
@@ -43,22 +44,19 @@ const nameOf = ({ firId, seriesId, validFrom, hazard }: SigmetProperties): strin
  *
  * @throws Error when it is another document.
  */
-export function readSigmets(xml: string): ReadReports {
+export function readSigmets(xml: string): ReadReports<AreaReport> {
   let problems = 0;
   const onReport = (): void => {
     problems += 1;
   };
   const { features } = sigmetsToGeoJson(parseSigmets(xml, saxAdapter, { onReport }), { onReport });
-  const names = new Map<string, number>();
-  const reports = features.map(({ geometry, properties }): Report => {
-    const name = nameOf(properties);
-    const count = (names.get(name) ?? 0) + 1;
-    names.set(name, count);
+  const idOf = uniqueIds();
+  const reports = features.map(({ geometry, properties }): AreaReport => {
     const style = sigmetStyle(properties);
     const endsAt = Date.parse(properties.validTo ?? "");
     const { expectedAt: _, ...own } = properties;
     return {
-      id: count === 1 ? name : `${name}/${count}`,
+      id: idOf(nameOf(properties)),
       geometry,
       properties: { ...own, label: style.label },
       style,

@@ -1,6 +1,6 @@
 # Plan: aviation weather
 
-A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs and G-AIRMETs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
+A draft from a discussion on December 28, 2026. The package is begun, with SIGMETs, G-AIRMETs and PIREPs. The name, the dependencies, the options for loading and the order of the stations were agreed on the same day. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading and icons.
 
 ## Goal
 
@@ -90,7 +90,7 @@ export default (url, { signal }) =>
 
 - **Every 5 minutes by default,** with an option, and never more than once a minute: AWC writes the files that often. A file that was loaded is only parsed when its bytes are not the same as before.
 - **Only what changed is drawn again.** New reports are compared with the old ones by their ids. When any is different, all images of the layer are drawn again, since the texts of other reports can move.
-- **What is over goes away without a download:** a timer removes a SIGMET at its `validTo`, and changes to the next G-AIRMET. METARs and PIREPs fade out of the files themselves, but when loading fails they have to go too, after a limit that is an option.
+- **What is over goes away without a download:** a timer removes a SIGMET at its `validTo`, and changes to the next G-AIRMET. METARs and PIREPs fade out of the files themselves, but when loading fails they have to go too. A PIREP goes two hours after it was seen: the file of December 28, 2026, had those of the last 90 minutes.
 - **When loading fails, the old reports stay,** and it tries again, waiting longer each time. Old weather must not look like new weather, so an event says so.
 - **It never makes the plugin fail to load.** `init` does not wait for the weather, so the map is there at once, and the reports come when they are loaded.
 
@@ -108,7 +108,7 @@ The symbols only have paths, groups that are moved, and text. Three ways:
 2. Read the SVG text here, with the XML parser that the plugin has anyway. That needs no change there, but breaks without a sign when a symbol gets an element that this does not know.
 3. Send the text to the page, which can draw SVG, and get an image back. The page then has work to do, and needs code of ours.
 
-**Suggested:** the first. It is a change to `avwx-ts`, with a release, before the symbols are drawn here. It stays free of map libraries, and is of use to anybody with a canvas.
+**Done:** the first, as `marks` in `@avwx-ts/symbols` 0.2.0. It stays free of map libraries, and is of use to anybody with a canvas.
 
 - **Drawn once for each `key`,** size and `pixelRatio`, and then copied. All 1,597 PIREPs have 20 images together. Each station plot is its own, so those are drawn directly and not kept.
 - **Text is drawn with the fonts of the system,** so tests look at where something is, and do not compare whole images.
@@ -127,7 +127,7 @@ There are 5,226 METARs, and a station plot is 160 pixels wide. Without a choice 
 - **The choice must not depend on the image.** Otherwise a plot at the edge of a tile is in one and not in the one beside it. So it is made once for the whole earth, for each scale, and kept until the reports change.
 - **It goes by a fixed order of the stations,** and not by the order in the file, so that a refresh does not show others. Stations that send TAFs come first, since those are mostly the larger airports, and then all go by their name.
 - **The file of stations of AWC says which ones send TAFs.** It is only loaded for the layer `metar`, and once a day, as AWC writes it. Until it is there, or when it cannot be loaded, the order is that of the names.
-- **PIREPs are not thinned at first:** a severe one that is not shown is worse than two that overlap. The more severe ones are drawn on top.
+- **PIREPs are not thinned at first:** a severe one that is not shown is worse than two that overlap. The more severe ones are drawn on top. Of the 1,597 in the file, 1,300 have neither turbulence nor icing, and are an aircraft.
 - **Clicks only find what is drawn,** as in `features`.
 
 ### Areas
@@ -154,7 +154,7 @@ Agreed on December 28, 2026, as `AGENTS.md` asks for with runtime dependencies:
 | `@avwx-ts/awc-parser` | 0.1.0 or later  | MIT     | Reads the XML of AWC                            |
 | `@avwx-ts/geojson`    | 0.1.0 or later  | MIT     | Turns reports into GeoJSON                      |
 | `@avwx-ts/request`    | 0.1.0 or later  | MIT     | The URLs of the cache files                     |
-| `@avwx-ts/symbols`    | After 0.1.0     | MIT     | The symbols and styles                          |
+| `@avwx-ts/symbols`    | 0.2.0 or later  | MIT     | The symbols and styles                          |
 | `@xmlez/adapter-sax`  | 0.19.0 or later | MIT     | Reads XML in a worker, which has no `DOMParser` |
 
 They bring `@avwx-ts/awc`, `@avwx-ts/derive`, `@avwx-ts/iwxxm`, `@xmlez/adapter` and `@types/geojson` (MIT), and `sax` (BlueOak-1.0.0).
@@ -175,9 +175,9 @@ They bring `@avwx-ts/awc`, `@avwx-ts/derive`, `@avwx-ts/iwxxm`, `@xmlez/adapter`
 Each step is a change of its own, with tests first. The tests use documents of AWC that are in the public domain, and never the network.
 
 1. **This plan.**
-2. **`avwx-ts`: the drawing of a symbol as data,** and a release.
+2. **`avwx-ts`: the drawing of a symbol as data,** and a release. **Done,** as 0.2.0.
 3. **The package with `sigmet`:** loading, refreshing, areas, clicks and WFS. **Done.**
-4. **`pirep`,** the first symbols.
+4. **`pirep`,** the first symbols. **Done.**
 5. **`metar`,** with the choice of stations.
 6. **`gairmet`.** **Done,** before the others, since it needs no symbols.
 7. **A demo,** the documentation and the release.
@@ -186,4 +186,4 @@ Whether it comes before or after `@map-worker/kml` and OGC API is not decided.
 
 ## Open
 
-- How old may METARs and PIREPs get when loading fails, before they are removed?
+- How old may METARs get when loading fails, before they are removed? PIREPs go after two hours.
