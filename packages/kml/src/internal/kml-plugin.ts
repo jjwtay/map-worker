@@ -15,9 +15,9 @@ import {
 } from "@map-worker/core/plugin";
 import {
   CLICK_TOLERANCE,
-  DRAWABLE_CRSS,
   drawShapes,
   fromDegrees,
+  mapLayer,
   pixelBox,
   projectionOf,
   reachOf,
@@ -27,7 +27,7 @@ import {
   WEB_MERCATOR,
 } from "@map-worker/toolkit/drawing";
 import { Redraws, Web } from "@map-worker/toolkit/loading";
-import { foundFeatures, type Shape } from "@map-worker/toolkit/store";
+import { foundFeatures, readableFeatures, type Shape } from "@map-worker/toolkit/store";
 
 import type { KmlContract, KmlFile, KmlNodeRef, KmlStatus } from "../types.js";
 import { drawIcons, iconsAt, type Stamp, stampOf } from "./icon-drawing.js";
@@ -99,12 +99,9 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** A layer for each file, in the order in which they were added. */
   layers(): readonly MapLayer[] {
-    return [...this.#files.values()].map(({ name, tree }) => ({
-      name,
-      title: tree.root.name,
-      crs: DRAWABLE_CRSS,
-      queryable: true,
-    }));
+    return [...this.#files.values()].map(({ name, tree }) =>
+      mapLayer({ name, title: tree.root.name }),
+    );
   }
 
   /** Stops all that is still loading. */
@@ -171,12 +168,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   }
 
   /** The placemarks, for WFS. They can only be read. */
-  readonly features: FeatureSource = {
-    describe: (layer) => this.#fileOf(layer).store.describe(layer),
-    query: async (query, signal) => this.#fileOf(query.layer).store.query(query, signal),
-    count: async (selection, signal) =>
-      this.#fileOf(selection.layer).store.count(selection, signal),
-  };
+  readonly features: FeatureSource = readableFeatures((layer) => this.#fileOf(layer).store);
 
   /** Answers the page. */
   onRequest(

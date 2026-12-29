@@ -14,11 +14,11 @@ import {
 import {
   checkRules,
   CLICK_TOLERANCE,
-  DRAWABLE_CRSS,
   drawShapes,
   farthest,
   fromDegrees,
   LayerStyles,
+  mapLayer,
   pixelBox,
   projectionOf,
   resolutionOf,
@@ -104,13 +104,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
-    return this.#options.layers.map(({ name, title = name }) => ({
-      name,
-      title,
-      crs: DRAWABLE_CRSS,
-      queryable: true,
-      styles: this.#stylesOf(name).names,
-    }));
+    return this.#options.layers.map(({ name, title = name }) =>
+      mapLayer({ name, title, styles: this.#stylesOf(name).names }),
+    );
   }
 
   /** Draws the features of a layer. */

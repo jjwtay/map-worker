@@ -10,6 +10,7 @@ import { type AlertStyle, alertStyle } from "@cap-alerts-ts/symbols";
 import { type FeatureField, type FeatureValue, yieldToMessages } from "@map-worker/core/plugin";
 import { type AreaReport, labelPlace } from "@map-worker/toolkit/drawing";
 import type { Report } from "@map-worker/toolkit/live";
+import { fieldsOf } from "@map-worker/toolkit/store";
 
 type Alert = ReturnType<typeof parseAlert>;
 
@@ -79,10 +80,7 @@ const TYPES: Readonly<Record<keyof AlertProperties | "label", FeatureField["type
 };
 
 /** What WFS can ask for. */
-export const ALERT_FIELDS: readonly FeatureField[] = Object.entries(TYPES).map(([name, type]) => ({
-  name,
-  type,
-}));
+export const ALERT_FIELDS = fieldsOf(TYPES);
 
 const TIMES: ReadonlySet<string> = new Set(
   ALERT_FIELDS.filter(({ type }) => type === "dateTime").map(({ name }) => name),

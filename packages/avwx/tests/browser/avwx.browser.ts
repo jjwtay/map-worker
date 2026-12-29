@@ -328,7 +328,10 @@ describe("the options", () => {
     [{ fetcher: plugin("fetcher"), proxy: "/p?{url}" }, /not both/],
     [{ proxy: "/p" }, /needs \{url\}/],
     [{ refreshMinutes: 0.5 }, /refreshMinutes/],
-    [{ layers: ["sigmet", { product: "gairmet", name: "sigmet" }] }, /the same name/],
+    [
+      { layers: ["sigmet", { product: "gairmet", name: "sigmet" }] },
+      /There is a layer "sigmet" already/,
+    ],
   ])("are refused: %o", async (options, message) => {
     await expect(start(options)).rejects.toThrow(message);
   });

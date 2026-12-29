@@ -29,6 +29,8 @@ export {
 } from "./internal/layer-style.js";
 export { legendEntries, type SymbolKind } from "./internal/legend.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
+export { mapLayer } from "./internal/map-layer.js";
+export { NamedLayers } from "./internal/named-layers.js";
 export {
   type PreparedShape,
   prepareShape,

@@ -149,7 +149,9 @@ describe("alerts", () => {
 
   it("refuse options that cannot work", async () => {
     const layer = { name: "alerts", feed: "https://a.example/feed" };
-    await expect(start({ layers: [layer, layer] })).rejects.toThrow(/same name/);
+    await expect(start({ layers: [layer, layer] })).rejects.toMatchObject({
+      code: "DuplicateLayer",
+    });
     await expect(start(withShapes({ UGC: "/a.json", SAME: "/b.json" }))).rejects.toThrow(
       /one kind/,
     );

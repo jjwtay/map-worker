@@ -2,6 +2,7 @@
 import type { AixmProperties } from "@aixm-ts/geojson";
 import { chartStyle, chartSymbol } from "@aixm-ts/symbols";
 import type { FeatureField, FeatureValue } from "@map-worker/core/plugin";
+import { fieldsOf } from "@map-worker/toolkit/store";
 
 import { limitOf } from "./limits.js";
 import type { Stretch } from "./stretch.js";
@@ -31,10 +32,7 @@ const TYPES = {
 
 export type Fields = Readonly<Record<keyof typeof TYPES, FeatureValue>>;
 
-export const FIELDS: readonly FeatureField[] = Object.entries(TYPES).map(([name, type]) => ({
-  name,
-  type,
-}));
+export const FIELDS = fieldsOf(TYPES);
 
 /** `RunwayDirection` as `Runway direction`. */
 const words = (type: string): string => {
@@ -47,7 +45,7 @@ const timeText = (time: number): string | null =>
   Math.abs(time) <= 8.64e15 ? new Date(time).toISOString() : null;
 
 /** Makes the fields of a feature of a file. */
-export function fieldsOf(
+export function valuesOf(
   file: string,
   properties: AixmProperties,
   { from, until }: Stretch,

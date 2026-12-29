@@ -7,7 +7,6 @@ import {
   type LegendEntry,
   type LegendRequest,
   type MapLayer,
-  MapWorkerError,
   type PluginHost,
   type PluginImage,
   type RenderRequest,
@@ -17,10 +16,11 @@ import {
 } from "@map-worker/core/plugin";
 import {
   CLICK_TOLERANCE,
-  DRAWABLE_CRSS,
   drawShapes,
   farthest,
   fromDegrees,
+  mapLayer,
+  NamedLayers,
   pixelBox,
   projectionOf,
   resolutionOf,
@@ -30,7 +30,7 @@ import {
   WEB_MERCATOR,
 } from "@map-worker/toolkit/drawing";
 import { AtOnce, Redraws, Web } from "@map-worker/toolkit/loading";
-import { foundFeatures } from "@map-worker/toolkit/store";
+import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
 
 import type { GpxContract } from "../types.js";
 import { Layer } from "./layer.js";
@@ -56,7 +56,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<GpxContract>;
   readonly #options: GpxContract["options"];
-  readonly #layers = new Map<string, Layer>();
+  readonly #layers = new NamedLayers<Layer>();
   readonly #redraws = new Map<Layer, Redraws>();
   readonly #queue = new AtOnce(FILES_AT_ONCE);
   #shared: Shared;
@@ -69,12 +69,8 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
     const { minElevationChange = MIN_ELEVATION_CHANGE, maxBytes = MAX_BYTES } = options;
     this.#shared = { web: new Web(), turns: new Turns(), minElevationChange, maxBytes };
     for (const source of options.layers) {
-      const { name } = source;
-      if (this.#layers.has(name)) {
-        throw new MapWorkerError("DuplicateLayer", `There are two layers "${name}"`, name);
-      }
       const layer = new Layer(source);
-      this.#layers.set(name, layer);
+      this.#layers.add(layer);
       const redraws = new Redraws((area) => this.#invalidate(layer, area), {
         longestPauseMs: LONGEST_PAUSE,
       });
@@ -86,20 +82,15 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   async init(): Promise<void> {
     const { layers, proxy, fetcher } = this.#options;
     this.#shared = { ...this.#shared, web: await Web.open({ proxy, fetcher }) };
-    await Promise.all(Array.from(this.#layers.values(), async (layer) => layer.check()));
+    await Promise.all(Array.from(this.#layers, async (layer) => layer.check()));
     for (const { name, files = [] } of layers) {
-      this.#load(this.#layerOf(name), files);
+      this.#load(this.#layers.get(name), files);
     }
   }
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers.values(), ({ name, title }) => ({
-      name,
-      title,
-      crs: DRAWABLE_CRSS,
-      queryable: true,
-    }));
+    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title }));
   }
 
   /** Stops all that is still loading. */
@@ -114,7 +105,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     const resolution = resolutionOf(request) * projectionOf(request.crs).meters;
     this.#coarsest = Math.max(this.#coarsest, resolution);
-    const layer = this.#layerOf(request.layer);
+    const layer = this.#layers.get(request.layer);
     const style = layer.styleAt(request);
     const area = new SeenArea(request, request.bbox, farthest(style.looks));
     const { shapes, looks } = await layer.drawing(style, area, signal, new SeenDots());
@@ -123,7 +114,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
   async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
-    return this.#layerOf(request.layer).legend(request, signal);
+    return this.#layers.get(request.layer).legend(request, signal);
   }
 
   /** Gives the tracks, routes and waypoints at a pixel. */
@@ -132,7 +123,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { i, j, featureCount: count } = request;
-    const layer = this.#layerOf(request.layer);
+    const layer = this.#layers.get(request.layer);
     const style = layer.styleAt(request);
     const area = new SeenArea(request, pixelBox(request), farthest(style.looks) + CLICK_TOLERANCE);
     const { shapes, looks } = await layer.drawing(style, area, signal);
@@ -141,18 +132,13 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   }
 
   /** The tracks, routes and waypoints, for WFS. They can only be read. */
-  readonly features: FeatureSource = {
-    describe: (layer) => this.#layerOf(layer).store.describe(layer),
-    query: async (query, signal) => this.#layerOf(query.layer).store.query(query, signal),
-    count: async (selection, signal) =>
-      this.#layerOf(selection.layer).store.count(selection, signal),
-  };
+  readonly features: FeatureSource = readableFeatures((layer) => this.#layers.get(layer).store);
 
   /** Answers the page. */
   onRequest(
     message: RequestMessage<GpxContract, RequestType<GpxContract>>,
   ): Answer | Promise<Answer> {
-    const layer = this.#layerOf(message.layer);
+    const layer = this.#layers.get(message.layer);
     switch (message.type) {
       case "load":
         return this.#load(layer, message.files);
@@ -204,14 +190,6 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
     if (box !== undefined) {
       this.#invalidate(layer, box);
     }
-  }
-
-  #layerOf(name: string): Layer {
-    const layer = this.#layers.get(name);
-    if (layer === undefined) {
-      throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
-    }
-    return layer;
   }
 
   #invalidate({ name, reach }: Layer, box: BoundingBox | undefined): void {

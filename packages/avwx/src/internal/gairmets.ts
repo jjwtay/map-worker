@@ -4,6 +4,7 @@ import { gairmetsToGeoJson } from "@avwx-ts/geojson/awc";
 import { gairmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { type AreaReport, labelPlace } from "@map-worker/toolkit/drawing";
+import { fieldsOf } from "@map-worker/toolkit/store";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";
@@ -37,9 +38,7 @@ const TYPES: Readonly<
 };
 
 /** What WFS can ask for. */
-export const GAIRMET_FIELDS: readonly FeatureField[] = Object.entries(TYPES).map(
-  ([name, type]) => ({ name, type }),
-);
+export const GAIRMET_FIELDS = fieldsOf(TYPES);
 
 /** A height as a number, for filters. The freezing level is none. */
 function feetOf(altitude: GairmetProperties["baseFtMsl"]): number | undefined {

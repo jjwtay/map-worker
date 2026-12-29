@@ -67,7 +67,7 @@ const only = (reader: Reader): Item => {
   return item;
 };
 
-const fieldsOf = async (member: string) => only(await readAll(messageOf(member))).fields;
+const valuesOf = async (member: string) => only(await readAll(messageOf(member))).fields;
 
 describe("the archive", () => {
   it("has the state of a feature whose change is in another piece", async () => {
@@ -268,7 +268,7 @@ describe("the date", () => {
 
 describe("the fields", () => {
   it("have the limits as text, and in feet where that is possible", async () => {
-    expect(await fieldsOf(airspace({ id: 1, designator: "EAD4" }))).toMatchObject({
+    expect(await valuesOf(airspace({ id: 1, designator: "EAD4" }))).toMatchObject({
       file: "0",
       identifier: uuidOf(1),
       type: "Airspace",
@@ -289,7 +289,7 @@ describe("the fields", () => {
       "<aixm:designator>",
       "<aixm:name>MAGNETO</aixm:name><aixm:designator>",
     );
-    const { label, designator, name } = await fieldsOf(named);
+    const { label, designator, name } = await valuesOf(named);
     expect([label, designator, name]).toEqual([
       "Terminal control area MAGNETO, GND to 5000 ft MSL",
       "EAMN1",
@@ -298,7 +298,7 @@ describe("the fields", () => {
   });
 
   it("have all others as JSON", async () => {
-    const { properties, lower, upperFeet } = await fieldsOf(waypoint(1, "ABC", [1, 2]));
+    const { properties, lower, upperFeet } = await valuesOf(waypoint(1, "ABC", [1, 2]));
     expect(JSON.parse(String(properties))).toMatchObject({ designator: "ABC" });
     expect([lower, upperFeet]).toEqual([null, null]);
   });

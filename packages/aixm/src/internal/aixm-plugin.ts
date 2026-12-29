@@ -8,7 +8,6 @@ import {
   type LegendEntry,
   type LegendRequest,
   type MapLayer,
-  MapWorkerError,
   type PluginHost,
   type PluginImage,
   type RenderRequest,
@@ -17,10 +16,10 @@ import {
   type RequestType,
   yieldToMessages,
 } from "@map-worker/core/plugin";
-import { DRAWABLE_CRSS, union } from "@map-worker/toolkit/drawing";
+import { mapLayer, NamedLayers, union } from "@map-worker/toolkit/drawing";
 import { Alarm } from "@map-worker/toolkit/live";
 import { AtOnce, Web } from "@map-worker/toolkit/loading";
-import { foundFeatures } from "@map-worker/toolkit/store";
+import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
 
 import type { AixmContract, AixmFile } from "../types.js";
 import { affectedBy } from "./affected.js";
@@ -56,7 +55,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<AixmContract>;
   readonly #options: AixmContract["options"];
-  readonly #layers = new Map<string, Layer>();
+  readonly #layers = new NamedLayers<Layer>();
   readonly #files = new Map<string, LoadedFile>();
   readonly #archive = new Archive(itemsOf, new Date());
   readonly #queue = new AtOnce(FILES_AT_ONCE);
@@ -77,11 +76,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
     this.#options = options;
     this.#date = checked(options.date);
     for (const source of options.layers) {
-      const { name } = source;
-      if (this.#layers.has(name)) {
-        throw new MapWorkerError("DuplicateLayer", `There are two layers "${name}"`, name);
-      }
-      this.#layers.set(name, new Layer(source));
+      this.#layers.add(new Layer(source));
     }
   }
 
@@ -94,12 +89,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers.values(), ({ name, title }) => ({
-      name,
-      title,
-      crs: DRAWABLE_CRSS,
-      queryable: true,
-    }));
+    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title }));
   }
 
   /** Stops all that is still loading. */
@@ -113,12 +103,12 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    return this.#layerOf(request.layer).render(request, signal);
+    return this.#layers.get(request.layer).render(request, signal);
   }
 
   /** Says what the symbols and lines of a layer mean. */
   legend(request: LegendRequest): readonly LegendEntry[] {
-    return this.#layerOf(request.layer).legend(request);
+    return this.#layers.get(request.layer).legend(request);
   }
 
   /** Gives the features at a pixel. */
@@ -127,18 +117,13 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { i, j, featureCount: count } = request;
-    const layer = this.#layerOf(request.layer);
+    const layer = this.#layers.get(request.layer);
     const ids = await layer.idsAt(request, { i, j, count }, signal);
     return foundFeatures(layer.store, { layer: layer.name, ids, geometry: false }, signal);
   }
 
   /** The features, for WFS. They can only be read. */
-  readonly features: FeatureSource = {
-    describe: (layer) => this.#layerOf(layer).store.describe(layer),
-    query: async (query, signal) => this.#layerOf(query.layer).store.query(query, signal),
-    count: async (selection, signal) =>
-      this.#layerOf(selection.layer).store.count(selection, signal),
-  };
+  readonly features: FeatureSource = readableFeatures((layer) => this.#layers.get(layer).store);
 
   /** Answers the page. */
   onRequest(
@@ -236,7 +221,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
       const items = [...this.#archive.items()];
       const roles = chartRoles(items.flatMap(({ links }) => (links === undefined ? [] : [links])));
       const affected = affectedBy(items);
-      for (const layer of this.#layers.values()) {
+      for (const layer of this.#layers) {
         if (await layer.update(items, roles, affected, this.#disposed.signal)) {
           this.#host.invalidate({ layer: layer.name });
         }
@@ -279,14 +264,6 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
       throw new TypeError(`There is no file "${id}"`);
     }
     return file;
-  }
-
-  #layerOf(name: string): Layer {
-    const layer = this.#layers.get(name);
-    if (layer === undefined) {
-      throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
-    }
-    return layer;
   }
 
   #tell(file: LoadedFile): void {
