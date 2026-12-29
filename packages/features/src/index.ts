@@ -9,5 +9,6 @@ export type {
   FeatureRule,
   FeaturesContract,
   FeatureStyle,
+  NamedStyle,
   FoundFeature,
 } from "./types.js";

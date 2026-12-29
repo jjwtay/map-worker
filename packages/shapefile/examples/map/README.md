@@ -1,6 +1,6 @@
 # Shapefiles in a web worker
 
-A map with the coast and the roads of [Natural Earth](https://www.naturalearthdata.com/), read in parts from GitHub, with the bytes that were read so far. Your own files can be dropped on it. It is not published to npm, but [the documentation has it](https://jjwtay.github.io/map-worker/demo/shapefile/).
+A map with the countries, the coast and the roads of [Natural Earth](https://www.naturalearthdata.com/), read in parts from GitHub, with the bytes that were read so far. The countries can be shown in several sets of colors, each of which is a style of the layer. Your own files can be dropped on it. It is not published to npm, but [the documentation has it](https://jjwtay.github.io/map-worker/demo/shapefile/).
 
 ```sh
 npm run demo:shapefile        # in the root of the repository, on the sources of the packages

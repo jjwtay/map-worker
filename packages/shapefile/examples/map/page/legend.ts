@@ -15,13 +15,18 @@ function rowOf({ title = "", image }: LegendPart): HTMLLIElement {
   return row;
 }
 
-/** Makes the legend of a layer, which opens with a click. */
-export async function legendOf(client: WmsClient, layer: string): Promise<HTMLDetailsElement> {
+/** Makes the legend of a style of a layer, which opens with a click. */
+export async function legendOf(
+  client: WmsClient,
+  layer: string,
+  style = "",
+): Promise<HTMLDetailsElement> {
   const pixelRatio = window.devicePixelRatio;
   // In pixels of the image, as for `getMap`.
   const size = Math.round(SIZE * pixelRatio);
   const { entries } = await client.getLegendGraphic({
     layer,
+    style,
     output: "entries",
     width: size,
     height: size,
@@ -34,6 +39,11 @@ export async function legendOf(client: WmsClient, layer: string): Promise<HTMLDe
   ];
   summary.textContent = "Legend";
   list.append(...entries.map(rowOf));
+  // Symbols without a text are beside each other.
+  list.classList.toggle(
+    "plain",
+    entries.every(({ title }) => title === undefined),
+  );
   details.append(summary, list);
   return details;
 }

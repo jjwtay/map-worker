@@ -12,7 +12,7 @@ import type {
 
 import type { FeatureStore, Shape } from "../store-types.js";
 import type { FeatureLayer, FeaturesContract, FoundFeature } from "../types.js";
-import { checkRules, farthest, LayerStyle, type ScaleStyle } from "./layer-style.js";
+import { checkRules, farthest, LayerStyles, type ScaleStyle } from "./layer-style.js";
 import { Legends } from "./legend.js";
 import { MemoryStore } from "./memory-store.js";
 import { DRAWABLE_CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
@@ -28,7 +28,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<FeaturesContract>;
   readonly #options: FeaturesContract["options"];
-  readonly #styles: ReadonlyMap<string, LayerStyle>;
+  readonly #styles: ReadonlyMap<string, LayerStyles>;
   #store: FeatureStore = new MemoryStore([]);
   #legends = new Legends(this.#store);
   /** The most units of web mercator that a pixel had in any image. */
@@ -37,7 +37,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   constructor(host: PluginHost<FeaturesContract>, options: FeaturesContract["options"]) {
     this.#host = host;
     this.#options = options;
-    this.#styles = new Map(options.layers.map((layer) => [layer.name, new LayerStyle(layer)]));
+    this.#styles = new Map(options.layers.map((layer) => [layer.name, new LayerStyles(layer)]));
   }
 
   /** Loads the data of all layers, or what was saved of them. */
@@ -69,6 +69,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       title,
       crs: DRAWABLE_CRSS,
       queryable: true,
+      styles: this.#stylesOf(name).names,
     }));
   }
 
@@ -114,8 +115,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
   async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
-    const { layer, scaleDenominator } = request;
-    return this.#legends.entries(this.#styleOf(layer).legend(scaleDenominator), request, signal);
+    const { layer, style, scaleDenominator } = request;
+    const looks = this.#stylesOf(layer).of(style).legend(scaleDenominator);
+    return this.#legends.entries(looks, request, signal);
   }
 
   /** The features of the layers, for protocols. */
@@ -129,7 +131,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       for (const { layer, bbox } of changed) {
         this.#legends.forget(layer);
         // A line or a point reaches into the images beside it, the furthest in the coarsest one.
-        const margin = this.#styleOf(layer).reach * this.#coarsest;
+        const margin = this.#stylesOf(layer).reach * this.#coarsest;
         this.#host.invalidate({
           layer,
           crs: WEB_MERCATOR,
@@ -169,12 +171,15 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     }
   }
 
-  #styleOf(layer: string): LayerStyle {
-    return this.#styles.get(layer) ?? new LayerStyle({});
+  #stylesOf(layer: string): LayerStyles {
+    return this.#styles.get(layer) ?? new LayerStyles({});
   }
 
   #styleFor(request: RenderRequest): ScaleStyle {
-    const { meters } = projectionOf(request.crs);
-    return this.#styleOf(request.layer).at(resolutionOf(request) * meters);
+    const { layer, style, crs } = request;
+    const { meters } = projectionOf(crs);
+    return this.#stylesOf(layer)
+      .of(style)
+      .at(resolutionOf(request) * meters);
   }
 }

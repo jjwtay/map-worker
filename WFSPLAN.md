@@ -211,7 +211,7 @@ WMS and WMTS only choose a style by its name; what is in it is up to the server.
 
 ### Not in the first version
 
-- **Named styles,** such as `styles=big-cities` in WMS. The core has them. A layer could later have several pairs of `style` and `rules`, each with a name, so this proposal does not stand in the way.
+- **Named styles,** such as `styles=big-cities` in WMS. **Built** on December 29, 2026: a layer has `styles`, each with a name, a `style` and `rules`.
 - **Reading SLD.** `@sld-ts/evaluate` works out how a feature is drawn, also with labels and icons, which the renderer does not have.
 - **Sizes that are worked out of a property,** and grouping points that are close to each other. Several rules do for now.
 - **Changing the rules while the worker runs.**

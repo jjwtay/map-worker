@@ -22,6 +22,7 @@ export {
   checkRules,
   farthest,
   LayerStyle,
+  LayerStyles,
   type ScaleStyle,
   type TitledLook,
 } from "./internal/layer-style.js";

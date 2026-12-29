@@ -10,8 +10,14 @@ export const COASTS = [
   `${FOLDER}/110m_physical/ne_110m_coastline.shp`,
 ] as const;
 
+/** The detailed one, and one for maps from far away. */
+export const COUNTRIES = [
+  `${FOLDER}/10m_cultural/ne_10m_admin_0_countries.shp`,
+  `${FOLDER}/50m_cultural/ne_50m_admin_0_countries.shp`,
+] as const;
+
 /** Those with an index. The smallest one is loaded whole, and needs none. */
-export const INDEXED: readonly string[] = [ROADS, COASTS[0], COASTS[1]];
+export const INDEXED: readonly string[] = [ROADS, COASTS[0], COASTS[1], ...COUNTRIES];
 
 /** The name of a file without its folders and extension. */
 export const nameOf = (path: string): string => path.replace(/^.*\//, "").replace(/\.[^.]*$/, "");

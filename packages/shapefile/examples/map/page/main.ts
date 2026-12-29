@@ -5,6 +5,8 @@ import { shapefile, type ShapefileContract, type ShapefileLayer } from "@map-wor
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
 
+import { colorPicker } from "./color-picker.js";
+import { COLOR_SETS, COUNTRY_LAYER, shortened } from "./countries.js";
 import { onDrop } from "./drop.js";
 import { find } from "./find.js";
 import { showFound } from "./found.js";
@@ -21,6 +23,7 @@ const HIGHEST = 85;
 defineLeafletElements();
 
 const tiles = find("#tiles", WMSWorkerLayerElement);
+const countries = find("#countries", WMSWorkerLayerElement);
 const map = find("#map", MapElement);
 const errorOutput = find("#error", HTMLOutputElement);
 const found = find("#found", HTMLElement);
@@ -41,14 +44,20 @@ const shapes = await worker.use(
     url: moduleUrl(import.meta.env["VITE_SHAPEFILE_PLUGIN"]),
     fetcher: moduleUrl(import.meta.env["VITE_SHAPEFILE_FETCHER"]),
     projector: moduleUrl(import.meta.env["VITE_SHAPEFILE_PROJECTOR"]),
-    layers: FIRST_LAYERS.map(({ layer }) => layer),
+    layers: [COUNTRY_LAYER, ...FIRST_LAYERS].map(({ layer }) => layer),
   }),
 );
 const maps = await worker.addProtocol(wms());
 await maps.addLayers(shapes);
 
+const COUNTRY_NAME = COUNTRY_LAYER.layer.name;
+let colors = COLOR_SETS[0].name;
+
+// The countries are on their own, so that another color does not draw the others again.
 const list: LayerList = new LayerList(find("#layers", HTMLElement), () => {
-  tiles.layers = list.shown.length === 0 ? undefined : list.shown.join(",");
+  const others = list.shown.filter((name) => name !== COUNTRY_NAME);
+  tiles.layers = others.length === 0 ? undefined : others.join(",");
+  countries.layers = list.shown.includes(COUNTRY_NAME) ? COUNTRY_NAME : undefined;
 });
 
 function addLegend(name: string): void {
@@ -57,11 +66,42 @@ function addLegend(name: string): void {
     .catch(showError);
 }
 
+let countryLegend: HTMLDetailsElement | undefined;
+
+/** Shows the countries in a set of colors, with its legend. */
+async function choose(name: string): Promise<void> {
+  colors = name;
+  countries.styles = name;
+  const legend = await legendOf(maps, COUNTRY_NAME, name);
+  // Another one can have been chosen in the meantime.
+  if (colors === name) {
+    legend.open = countryLegend?.open ?? true;
+    countryLegend?.remove();
+    list.append(COUNTRY_NAME, legend);
+    countryLegend = legend;
+  }
+}
+
+list.add({
+  name: COUNTRY_NAME,
+  title: COUNTRY_LAYER.layer.title,
+  bytes: COUNTRY_LAYER.bytes,
+  hint: COUNTRY_LAYER.hint,
+});
+list.append(
+  COUNTRY_NAME,
+  colorPicker(COLOR_SETS, (name) => {
+    choose(name).catch(showError);
+  }),
+);
+choose(colors).catch(showError);
+
 for (const { layer, bytes, hint } of FIRST_LAYERS) {
   list.add({ name: layer.name, title: layer.title, bytes, hint });
   addLegend(layer.name);
 }
 tiles.client = maps;
+countries.client = maps;
 
 function zoomTo([west, south, east, north]: BoundingBox): void {
   map.leaflet?.fitBounds(
@@ -132,21 +172,30 @@ input.addEventListener("change", () => {
 
 // The element itself gets the clicks of the browser, which do not say where on the map they are.
 map.leaflet?.on("click", ({ latlng }) => {
-  const at = tiles.mapAt(latlng);
+  const at = tiles.mapAt(latlng) ?? countries.mapAt(latlng);
   if (at === undefined) {
     return;
   }
   errorOutput.value = "";
   maps
-    .getFeatureInfo({ ...at, infoFormat: "application/geo+json", featureCount: 5 })
+    .getFeatureInfo({
+      ...at,
+      layers: list.shown,
+      styles: list.shown.map((name) => (name === COUNTRY_NAME ? colors : "")),
+      infoFormat: "application/geo+json",
+      featureCount: 5,
+    })
     .then(({ answers }) =>
       showFound(
         found,
-        answers.map(({ layer, content }) => ({
-          title: list.titleOf(layer),
+        answers.map(({ layer, content }) => {
           // The plugin gives this for GeoJSON.
-          records: (content as ShapefileContract["info"]["application/geo+json"]).features,
-        })),
+          const { features } = content as ShapefileContract["info"]["application/geo+json"];
+          return {
+            title: list.titleOf(layer),
+            records: layer === COUNTRY_NAME ? features.map(shortened) : features,
+          };
+        }),
       ),
     )
     .catch(showError);

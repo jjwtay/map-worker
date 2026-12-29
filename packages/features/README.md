@@ -103,6 +103,39 @@ The scale is that of the equator, for a pixel of 0.28 mm, as OGC has it. In web 
 | 7    | 1:4,367,830   | 16   | 1:8,531     |
 | 8    | 1:2,183,915   | 17   | 1:4,265     |
 
+## Styles
+
+A layer can have other ways to draw it, each with a name, such as for a choice of colors:
+
+```ts
+{
+  name: "cities",
+  data: "/cities.geojson",
+  style: { fill: "#e76f51", stroke: "white" },
+  styles: [
+    { name: "dark", title: "Dark", style: { fill: "#264653" } },
+    {
+      name: "size",
+      title: "By size",
+      rules: [
+        { title: "Large", filter: { op: ">", field: "people", value: 5_000_000 }, style: { fill: "#c00" } },
+        { title: "Others" },
+      ],
+    },
+  ],
+}
+```
+
+```ts
+const { image } = await client.getMap({ ...map, layers: ["cities"], styles: ["size"] });
+```
+
+- **The `style` and `rules` of the layer are its default style,** which has the name `""`.
+- **What the `style` of one leaves out** is as in the `style` of the layer.
+- **The `rules` of the layer are not used** in the others. One without its own draws all features.
+- **Each has its own legend,** with `style` in `getLegendGraphic`, and a click finds what it draws.
+- **The capabilities have them,** with their titles.
+
 ## Legend
 
 [`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS gives the legend of a layer:

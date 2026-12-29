@@ -63,7 +63,7 @@ class Problems {
 
 /** What a file needs to know of its layer. */
 export type FileDetails = Partial<
-  Pick<ShapefileLayerDetails, "name" | "encoding" | "requests" | "rules">
+  Pick<ShapefileLayerDetails, "name" | "encoding" | "requests" | "rules" | "styles">
 >;
 
 /** A shape to draw, and the place of its rule among those of the scale. */
@@ -354,10 +354,12 @@ export class LoadedFile {
     const { warning, isConverted, hasFailed } = placement;
     const toFile = place?.toFile;
     const table = await opening;
-    const { name = "", rules = [] } = this.#details;
+    const { name = "", rules = [], styles = [] } = this.#details;
     const fields = fieldsOf(table?.fields ?? []);
-    await checkRules({ name, rules }, { fields, filters: PROPERTY_FILTERS }, async (filter) =>
-      propertyTest(filter, fields),
+    await checkRules(
+      { name, rules, styles },
+      { fields, filters: PROPERTY_FILTERS },
+      async (filter) => propertyTest(filter, fields),
     );
     const source = shapes?.source ?? new PartShapes(file, this.#shared.budget, toFile, isConverted);
     const { qix, sbn } = files.shapes;
@@ -369,7 +371,12 @@ export class LoadedFile {
     return {
       source,
       records: new Records({ file, table, source, toFile, isConverted }),
-      rules: new RuleChoice(rules, table, fields, file.count),
+      rules: new RuleChoice(
+        [...rules, ...styles.flatMap((style) => style.rules ?? [])],
+        table,
+        fields,
+        file.count,
+      ),
       kind: kindOf(file.type),
       shapes: shapes?.count ?? file.count,
       bbox,
