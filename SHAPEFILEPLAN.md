@@ -198,7 +198,7 @@ Each step is a change of its own, with tests first.
 1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Done, with 0.7.0.
 2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator. Built. [Below](#whole-files) is what came of it.
 3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built, with version 0.8.0 of `shapefile-ts`. [Below](#parts) is what came of it.
-4. **Other coordinate systems,** with the module of the application.
+4. **Other coordinate systems,** with the module of the application. Built. [Below](#other-coordinate-systems) is what came of it.
 5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release.
 6. **The demo, the documentation and the first release.**
 7. **Conditions on attributes** for WFS.
@@ -246,6 +246,15 @@ So the goal of 6 seconds is reached in Chromium and just missed in the others. 2
 - **Browsers have 6 connections for a server with HTTP/1.1,** so 8 requests at once need HTTP/2. A larger gap than 16 kB did not help either.
 - **Small files are loaded whole:** a `.shp` up to 1 MB from a server, and files of the user up to 50 MB. So is a file without a `.shx`, since all of it would be read to find the first shape.
 - **A file is the same as long as its `Last-Modified` is,** and the `ETag` only counts without that. Servers that share their work can have different tags for one file, and other sites do not see it.
+
+### Other coordinate systems
+
+The option is `projector`. It was tried with `proj4` 2.23.1 and files of Natural Earth, which were converted before: roads in Albers for North America, provinces in UTM, and Antarctica in polar stereographic. The same shapes were found as in degrees, and Antarctica was the same at 900 places.
+
+- **The box of an image is converted with positions all over it,** not only along its edges, and is made 1% larger for the curves between them.
+- **Only the part where the file is** gets converted, since a projection such as UTM has no useful positions far away. When there are none even so, all shapes are looked at.
+- **Shapes that cross 180 degrees** are drawn on both sides, and those around a pole are closed along the edge of the map. The plan had not thought of that, and without it there are lines through the whole map.
+- **Positions that cannot be converted** are left out, with a warning in the status.
 
 ## Decisions
 
