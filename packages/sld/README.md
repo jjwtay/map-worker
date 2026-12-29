@@ -6,6 +6,8 @@ Map styles in SLD (Styled Layer Descriptor), for the layers of [`@map-worker/fea
 npm install @map-worker/core @map-worker/shapefile @map-worker/sld @map-worker/wms
 ```
 
+[The demo with shapefiles](https://jjwtay.github.io/map-worker/demo/shapefile/) colors the countries of the world with your own files, or with an example.
+
 It is one function, for the page. It turns a document into [the `styles` of a layer](https://jjwtay.github.io/map-worker/packages/features#styles):
 
 ```ts

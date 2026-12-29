@@ -32,6 +32,9 @@ const inclusion = (where: string) => `<VendorOption name="inclusion">${where}</V
 const named = (name: string, color: string) =>
   `<UserStyle>${name}<FeatureTypeStyle>${rule("All", "", area(fill(color)))}</FeatureTypeStyle></UserStyle>`;
 
+const others = (conditions = "") => rule("Others", REST + conditions, area(fill(BLUE)));
+const titles = (...passes: readonly string[]) => rulesOf(...passes)?.map(({ title }) => title);
+
 describe("stylesOf", () => {
   it("gives the styles for a layer", () => {
     const { styles, reports } = stylesOf(
@@ -128,7 +131,6 @@ describe("the order of rules", () => {
   });
 
   it("has the rule for the rest at the end", () => {
-    const rest = rule("Others", REST, area(fill(BLUE)));
     expect(
       rulesOf(rest + few)?.map(({ title, filter: own }) => [title, own !== undefined]),
     ).toEqual([
@@ -180,6 +182,16 @@ describe("a rule for all features beside others", () => {
     expect(drawn(rule("Border", "", border) + few)).toEqual(expected);
     expect(drawn(few, rule("Border", "", border))).toEqual(expected);
     expect(reportsOf(few, rule("Border", "", border))).toEqual([]);
+  });
+
+  it("is no rule of its own when each feature has another one", () => {
+    expect(titles(few + others(), rule("Border", "", border))).toEqual(["Few", "Others"]);
+    // Nearer than that, there are features without another one.
+    expect(titles(few + others(scales(1000)), rule("Border", "", border))).toEqual([
+      "Few",
+      "Others",
+      "Border",
+    ]);
   });
 
   it("is drawn with them only at its scales", () => {

@@ -14,11 +14,15 @@
           The worker reads only the parts of the files that the map needs, straight from GitHub, and
           draws them. This page only gets images.
         </p>
-        <button id="open" type="button">Open shapefiles…</button>
+        <button id="open" type="button">Open files…</button>
         <input id="files" type="file" multiple hidden />
         <p class="hint">
           Or drop them on the map: a zip, or a .shp together with its .dbf, .prj and .shx. They stay
           on your computer.
+        </p>
+        <p class="hint">
+          A map style in SLD (.sld) becomes one more choice of colors for the countries.
+          <button id="example" type="button">Try an example</button>
         </p>
       </header>
       <section aria-label="Layers">

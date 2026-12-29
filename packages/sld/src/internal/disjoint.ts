@@ -39,6 +39,30 @@ function neverBoth(a: Comparison, b: Comparison): boolean {
   return gap > 0 || (gap === 0 && !(a.op.endsWith("=") && b.op.endsWith("=")));
 }
 
+/** The text that all have at the beginning that fit a condition. Nothing when it is not about text. */
+function beginOf(
+  filter: FeatureFilter,
+): { readonly text: string; readonly isAll: boolean } | undefined {
+  if (filter.op === "like") {
+    return { text: filter.pattern.split(/[%_]/)[0] ?? "", isAll: false };
+  }
+  // A number can be written in several ways.
+  return filter.op === "=" && order(filter.value, 0) === undefined
+    ? { text: String(filter.value), isAll: true }
+    : undefined;
+}
+
+function beginInOtherWays(a: FeatureFilter, b: FeatureFilter): boolean {
+  const [one, other] = [beginOf(a), beginOf(b)];
+  if (one === undefined || other === undefined) {
+    return false;
+  }
+  return (
+    (one.isAll || !other.text.startsWith(one.text)) &&
+    (other.isAll || !one.text.startsWith(other.text))
+  );
+}
+
 /** Whether no feature can fit both. When it is not certain, this is `false`. */
 export function areDisjoint(a: FeatureFilter, b: FeatureFilter): boolean {
   if (a.op === "or") {
@@ -58,6 +82,11 @@ export function areDisjoint(a: FeatureFilter, b: FeatureFilter): boolean {
   }
   if ("value" in a && "value" in b) {
     return neverBoth(a, b);
+  }
+  if (a.op === "like" || b.op === "like") {
+    if (beginInOtherWays(a, b)) {
+      return true;
+    }
   }
   // What has no value fits no comparison.
   return (a.op === "isNull") !== (b.op === "isNull");
