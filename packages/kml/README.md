@@ -1,6 +1,6 @@
 # @map-worker/kml
 
-A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows KML and KMZ files. It reads them in the web worker and draws them as they are meant to look, so the page only gets images.
+A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows KML and KMZ files, also KML that is compressed with gzip. It reads them in the web worker and draws them as they are meant to look, so the page only gets images.
 
 ```sh
 npm install @map-worker/core @map-worker/kml @map-worker/wms
@@ -171,8 +171,8 @@ kml({ url: "/kml.js", proxy: "https://example.com/proxy?url={url}" });
 kml({ url: "/kml.js", fetcher: "/my-fetcher.js" });
 ```
 
-- **`proxy`** is an address with `{url}` where the link goes. The proxy sees every link that is loaded through it. The request `proxy` changes it later, and tries images again that could not be loaded.
-- **`fetcher`** is a module of yours, which the worker imports. It has no `document`, and a bundler has to keep it as a file of its own:
+- **`proxy`** is an address with `{url}` where the link goes. The proxy sees every link that is loaded through it. Your own website is loaded without it. The request `proxy` changes it later, and tries images again that could not be loaded.
+- **`fetcher`** is a module of yours, which the worker imports. It gets every link, also those of your own website. It has no `document`, and a bundler has to keep it as a file of its own:
 
 ```ts
 // my-fetcher.js

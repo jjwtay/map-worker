@@ -22,7 +22,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/aixm`](packages/aixm)             | A layer plugin for aeronautical data in AIXM: it draws airspaces, routes, navaids and airports as charts do |
 | [`@map-worker/gpx`](packages/gpx)               | A layer plugin for GPX files: it reads and draws tracks, and gives their length, climb and profile          |
 | [`@map-worker/sld`](packages/sld)               | Map styles in SLD, for the layers of `features` and `shapefile`                                             |
-| [`@map-worker/toolkit`](packages/toolkit)       | For layer plugins of your own: drawing, stores for features, and data that is loaded again                  |
+| [`@map-worker/toolkit`](packages/toolkit)       | For layer plugins of your own: drawing, stores for features, loading files, and data that is loaded again   |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 

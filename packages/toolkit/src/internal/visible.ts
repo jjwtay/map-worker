@@ -1,7 +1,7 @@
 /** Chooses the positions of a shape that can be seen in an image. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { overlaps } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { boxAround, PIECE, piecesOf, type PreparedShape } from "./prepare-shape.js";
 import { type Projection, projectionOf, toDegrees } from "./projection.js";
 import { type DrawingView, resolutionOf } from "./renderer.js";

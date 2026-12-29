@@ -1,10 +1,10 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { Web } from "@map-worker/toolkit/loading";
 import { wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Budget } from "../src/internal/budget.ts";
 import { LoadedFile, type Shared } from "../src/internal/loaded-file.ts";
-import { Web } from "../src/internal/web.ts";
 import { projected, sinusoidal } from "./projections.ts";
 import { type Served, serveRanges } from "./range-server.ts";
 

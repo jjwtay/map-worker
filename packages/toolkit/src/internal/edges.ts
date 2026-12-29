@@ -1,7 +1,7 @@
 /** Geometries as edges, for exact tests of how two of them lie. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { overlaps } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { sideOf } from "./side.js";
 import { isArea, isPoint, walkWkb } from "./wkb.js";
 

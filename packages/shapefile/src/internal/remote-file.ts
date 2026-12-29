@@ -1,7 +1,6 @@
 /** Reads files on a server: whole, or in parts when they are large and the server has parts. */
+import type { Web } from "@map-worker/toolkit/loading";
 import type { ReadRange } from "@shapefile-ts/parser";
-
-import type { Web } from "./web.js";
 
 /** The file is another one than before, so what was read of it does not fit any more. */
 export class FileChanged extends Error {
@@ -100,7 +99,7 @@ export async function loadWhole(
   web: Web,
   { isNeeded, onBytes, onAnswer, signal, isAgain = false }: LoadOptions,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  const answer = await found(url, await web.get(url, signal, { isAgain }), isNeeded);
+  const answer = await found(url, await web.ask(url, signal, { isAgain }), isNeeded);
   onAnswer?.(true, answer === undefined ? 0 : lengthOf(answer));
   return answer === undefined ? undefined : bodyOf(answer, onBytes);
 }
@@ -116,7 +115,7 @@ export async function openRemote(
   web: Web,
   { firstBytes, isNeeded, onBytes, onAnswer, signal, isAgain = false }: RemoteOptions,
 ): Promise<Uint8Array<ArrayBuffer> | ReadRange | undefined> {
-  const answer = await web.get(url, signal, { isAgain, range: [0, firstBytes] });
+  const answer = await web.ask(url, signal, { isAgain, range: [0, firstBytes] });
   if (answer.status === 416) {
     // Not even the first byte is there.
     await answer.body?.cancel();
@@ -139,7 +138,7 @@ export async function openRemote(
     if (offset + length <= start.length) {
       return start.subarray(offset, offset + length);
     }
-    const part = await web.get(url, both, { isPart: true, range: [offset, length] });
+    const part = await web.ask(url, both, { isPart: true, range: [offset, length] });
     if (part.status === 416) {
       await part.body?.cancel();
       return new Uint8Array(0);

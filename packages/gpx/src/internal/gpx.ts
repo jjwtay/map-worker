@@ -12,13 +12,15 @@ export interface GpxOptions {
    * The address of a proxy, for downloads from sites that do not allow requests of the page (CORS):
    * a complete one, or one that begins with `/`. It has `{url}` where the link goes, such as
    * `https://example.com/proxy?url={url}`. The proxy sees every file that is loaded through it.
+   * The website of the page itself does not need it, so its files are loaded without it.
    *
    * @defaultValue None: the browser loads all files itself.
    */
   readonly proxy?: string;
   /**
-   * The URL of a module of yours whose default export is a `GpxFetcher`, in place of `proxy`. The
+   * The URL of a module of yours whose default export is a `Fetcher`, in place of `proxy`. The
    * worker imports it, so it has to be a file of its own. Here, it can be relative to the page.
+   * It gets every link, also those of the website of the page, but for `data:` and `blob:`.
    *
    * @defaultValue None.
    */

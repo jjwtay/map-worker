@@ -186,7 +186,7 @@ const { features: near } = await features.getFeature({ typeName: "roads", bbox: 
 
 ## Files from other sites
 
-Many servers do not let a page of another site read their files. `proxy` is the address of a proxy of yours, with `{url}` where the link goes:
+Many servers do not let a page of another site read their files. `proxy` is the address of a proxy of yours, with `{url}` where the link goes. Your own website is loaded without it:
 
 ```ts
 shapefile({ url: "/shapefile.js", proxy: "https://example.com/proxy?url={url}" });
@@ -196,15 +196,15 @@ For anything else, such as a login, `fetcher` is the URL of a module of yours th
 
 ```ts
 // src/fetcher.ts
-import type { ShapefileFetcher } from "@map-worker/shapefile";
+import type { Fetcher } from "@map-worker/shapefile";
 
-const fetcher: ShapefileFetcher = async (url, init) =>
+const fetcher: Fetcher = async (url, init) =>
   fetch(`/files?from=${encodeURIComponent(url)}`, { ...init, credentials: "include" });
 
 export default fetcher;
 ```
 
-The `init` has the `headers` with the `Range` for a part of a large file, and the `cache` that makes parts fast. A proxy has to pass that on, or the file is loaded whole.
+It gets every link, also those of your own website. The `init` has the `headers` with the `Range` for a part of a large file, and the `cache` that makes parts fast. A proxy has to pass that on, or the file is loaded whole.
 
 ## Large files
 

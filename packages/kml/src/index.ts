@@ -4,7 +4,6 @@
 export { kml, type KmlOptions } from "./internal/kml.js";
 export type {
   KmlContract,
-  KmlFetcher,
   KmlFile,
   KmlNode,
   KmlNodeRef,
@@ -12,3 +11,4 @@ export type {
   KmlPlace,
   KmlStatus,
 } from "./types.js";
+export type { Fetcher } from "@map-worker/toolkit";

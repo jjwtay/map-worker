@@ -6,6 +6,7 @@ import type {
   MapStyle,
   RenderRequest,
 } from "@map-worker/core/plugin";
+import type { NamedStyle } from "@map-worker/toolkit";
 import {
   LayerStyles,
   legendEntries,
@@ -14,15 +15,14 @@ import {
   type ScaleStyle,
   type SeenArea,
   type SeenDots,
+  union,
   visibleWkb,
 } from "@map-worker/toolkit/drawing";
-import type { NamedStyle } from "@map-worker/toolkit";
+import { Pace } from "@map-worker/toolkit/loading";
 import type { Shape } from "@map-worker/toolkit/store";
 
 import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
-import { union } from "./boxes.js";
 import { LoadedFile, type Shared } from "./loaded-file.js";
-import { Pace } from "./pace.js";
 import type { Records } from "./records.js";
 
 /** The size of a pixel in meters by which OGC defines the scale of a map. */

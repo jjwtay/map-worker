@@ -6,7 +6,7 @@
  * the other geometry. So it is cut at those, and all of a piece is on the same side. Nothing is
  * calculated that has to be rounded.
  */
-import { overlaps } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { EdgeTree } from "./edge-tree.js";
 import { boxOfEdge, type Edge, type Edges, isCrossedFrom, meet, type Position } from "./edges.js";
 import { isAboveMiddle, sideOf, sideOfMiddle } from "./side.js";

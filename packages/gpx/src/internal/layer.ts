@@ -1,10 +1,10 @@
 /** One layer: its files, what they have, and how that looks. */
 import {
   type BoundingBox,
-  MapWorkerError,
   type FeatureEdit,
   type LegendEntry,
   type LegendRequest,
+  MapWorkerError,
   type RenderRequest,
 } from "@map-worker/core/plugin";
 import {
@@ -21,12 +21,12 @@ import {
   type SeenDots,
   visibleWkb,
 } from "@map-worker/toolkit/drawing";
+import { Pace } from "@map-worker/toolkit/loading";
 import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 
 import type { GpxFile, GpxFileStatus, GpxLayer, GpxProfile } from "../types.js";
 import { FIELDS } from "./fields.js";
 import { LoadedFile } from "./loaded-file.js";
-import { Pace } from "./pace.js";
 import { profileOf } from "./profile.js";
 import type { GpxFeature } from "./read-features.js";
 import type { Recording } from "./recording.js";

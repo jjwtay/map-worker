@@ -1,8 +1,8 @@
 /** Uses the function of an application that converts between the system of a file and degrees. */
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { union } from "@map-worker/toolkit/drawing";
 
 import type { ShapefileConversion } from "../types.js";
-import { union } from "./boxes.js";
 
 /** Where a file is. */
 export interface FileArea {

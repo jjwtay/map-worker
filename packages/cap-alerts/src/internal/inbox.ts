@@ -2,9 +2,8 @@
 import { type FeedEntry, parseFeed } from "@cap-alerts-ts/feed";
 import { parseAlert } from "@cap-alerts-ts/parser";
 import { yieldToMessages } from "@map-worker/core/plugin";
+import type { Web } from "@map-worker/toolkit/loading";
 import { saxAdapter } from "@xmlez/adapter-sax";
-
-import type { Download } from "./web.js";
 
 type Alert = ReturnType<typeof parseAlert>;
 
@@ -32,11 +31,15 @@ function read(xml: string): Alert | undefined {
   }
 }
 
-/** Each link once, with its last change. */
-function linksOf(entries: readonly FeedEntry[]): ReadonlyMap<string, string | undefined> {
+/** Each link once, with its last change. A link can be relative to the feed. */
+function linksOf(
+  entries: readonly FeedEntry[],
+  feed: string,
+): ReadonlyMap<string, string | undefined> {
   const links = new Map<string, string | undefined>();
-  for (const { alert, link, updated } of entries) {
-    if (alert === undefined && link !== undefined) {
+  for (const { alert, link: given, updated } of entries) {
+    if (alert === undefined && given !== undefined) {
+      const link = URL.canParse(given, feed) ? new URL(given, feed).href : given;
       const before = links.get(link);
       const isLater = before === undefined || Date.parse(updated ?? "") > Date.parse(before);
       links.set(link, isLater ? updated : before);
@@ -48,7 +51,7 @@ function linksOf(entries: readonly FeedEntry[]): ReadonlyMap<string, string | un
 /** The alerts of a feed. It keeps those that it has, and only loads the others. */
 export class Inbox {
   readonly #feed: string;
-  readonly #download: Download;
+  readonly #web: Pick<Web, "bytes">;
   #inside: readonly Alert[] = [];
   #known = new Map<string, Known>();
   #missing = 0;
@@ -56,9 +59,9 @@ export class Inbox {
   /** The links that failed the last time. They come last, so that they cannot hold up the others. */
   #refused: ReadonlySet<string> = new Set();
 
-  constructor(feed: string, download: Download) {
+  constructor(feed: string, web: Pick<Web, "bytes">) {
     this.#feed = feed;
-    this.#download = download;
+    this.#web = web;
   }
 
   /** All that could be read, also tests and those that are over. */
@@ -89,7 +92,7 @@ export class Inbox {
     await yieldToMessages();
     signal.throwIfAborted();
     const { entries } = parseFeed(xml, saxAdapter);
-    const links = linksOf(entries);
+    const links = linksOf(entries, this.#feed);
     const waiting = [...links]
       .filter(([link, updated]) => {
         const known = this.#known.get(link);
@@ -153,6 +156,6 @@ export class Inbox {
 
   async #textOf(url: string, signal: AbortSignal): Promise<string> {
     const limit = AbortSignal.any([signal, AbortSignal.timeout(LIMIT)]);
-    return new TextDecoder().decode(await this.#download(url, limit));
+    return new TextDecoder().decode(await this.#web.bytes(url, limit));
   }
 }

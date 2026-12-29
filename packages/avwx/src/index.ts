@@ -5,7 +5,6 @@ export { avwx, type AvwxOptions } from "./internal/avwx.js";
 export type {
   AvwxAreaLayer,
   AvwxContract,
-  AvwxFetcher,
   AvwxLayer,
   AvwxLayerNames,
   AvwxMetarLayer,
@@ -14,3 +13,4 @@ export type {
   AvwxStatus,
   AvwxWorkerOptions,
 } from "./types.js";
+export type { Fetcher } from "@map-worker/toolkit";

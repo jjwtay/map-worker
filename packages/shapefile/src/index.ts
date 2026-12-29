@@ -7,7 +7,6 @@ export type {
   ShapefileContract,
   ShapefileConversion,
   ShapefileData,
-  ShapefileFetcher,
   ShapefileLayer,
   ShapefileLayerDetails,
   ShapefileLevel,
@@ -15,3 +14,4 @@ export type {
   ShapefileRequests,
   ShapefileStatus,
 } from "./types.js";
+export type { Fetcher } from "@map-worker/toolkit";

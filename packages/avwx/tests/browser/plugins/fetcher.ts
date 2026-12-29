@@ -1,4 +1,4 @@
-import type { AvwxFetcher } from "@map-worker/avwx";
+import type { Fetcher } from "@map-worker/avwx";
 
 import { gairmetXml } from "../../gairmet-xml.ts";
 import { metarXml, stationXml } from "../../metar-xml.ts";
@@ -23,7 +23,7 @@ const LATER = [
 
 /** Answers without the network: a square, a SIGMET over the antimeridian, and one that ends soon.
  * The G-AIRMETs are a snapshot of one moment. */
-const fetcher: AvwxFetcher = async (url) => {
+const fetcher: Fetcher = async (url) => {
   const soon = [
     [40, -10],
     [60, -10],

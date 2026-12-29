@@ -64,8 +64,8 @@ const statuses = await rides.request({ type: "status", layer: "rides" });
 
 A browser only loads files from a site that allows it (CORS). There are two ways around it:
 
-- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`.
-- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own. Its default export is a `GpxFetcher`.
+- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`. Your own website is loaded without it.
+- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own. Its default export is a `Fetcher`. It gets every link, also those of your own website.
 
 ### Privacy
 

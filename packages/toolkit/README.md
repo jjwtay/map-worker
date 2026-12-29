@@ -1,6 +1,6 @@
 # @map-worker/toolkit
 
-What layer plugins for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) have in common, for plugins of your own: it draws shapes, labels and symbols, stores features, and loads data again. The plugins for [GeoJSON](https://github.com/jjwtay/map-worker/tree/main/packages/features), [KML](https://github.com/jjwtay/map-worker/tree/main/packages/kml), [shapefiles](https://github.com/jjwtay/map-worker/tree/main/packages/shapefile), [GPX](https://github.com/jjwtay/map-worker/tree/main/packages/gpx), [AIXM](https://github.com/jjwtay/map-worker/tree/main/packages/aixm), [weather](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) and [alerts](https://github.com/jjwtay/map-worker/tree/main/packages/cap-alerts) are made with it.
+What layer plugins for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) have in common, for plugins of your own: it draws shapes, labels and symbols, stores features, loads files, and loads data again. The plugins for [GeoJSON](https://github.com/jjwtay/map-worker/tree/main/packages/features), [KML](https://github.com/jjwtay/map-worker/tree/main/packages/kml), [shapefiles](https://github.com/jjwtay/map-worker/tree/main/packages/shapefile), [GPX](https://github.com/jjwtay/map-worker/tree/main/packages/gpx), [AIXM](https://github.com/jjwtay/map-worker/tree/main/packages/aixm), [weather](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) and [alerts](https://github.com/jjwtay/map-worker/tree/main/packages/cap-alerts) are made with it.
 
 ```sh
 npm install @map-worker/core @map-worker/toolkit
@@ -8,12 +8,13 @@ npm install @map-worker/core @map-worker/toolkit
 
 You do not need it for a map: it is no plugin itself. The page of the core says [how to make a layer plugin](https://jjwtay.github.io/map-worker/packages/core#a-layer-plugin).
 
-| Import                        | What it has                                                      |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `@map-worker/toolkit/store`   | Stores for features, which find them by box and condition        |
-| `@map-worker/toolkit/drawing` | Drawing of shapes, areas with a text, symbols and legends        |
-| `@map-worker/toolkit/live`    | Data that is loaded again and again, and only true for a time    |
-| `@map-worker/toolkit`         | The types that a page needs too, such as `FeatureStyle`. No code |
+| Import                        | What it has                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `@map-worker/toolkit/store`   | Stores for features, which find them by box and condition                      |
+| `@map-worker/toolkit/drawing` | Drawing of shapes, areas with a text, symbols and legends                      |
+| `@map-worker/toolkit/loading` | Downloads, also through a proxy, and what long loading needs                   |
+| `@map-worker/toolkit/live`    | Data that is loaded again and again, and only true for a time                  |
+| `@map-worker/toolkit`         | The types that a page needs too, such as `FeatureStyle` and `Fetcher`. No code |
 
 ## Stores
 
@@ -81,6 +82,7 @@ async render(request: RenderRequest, signal: AbortSignal) {
 - **`shapesAt`** gives the ids of the shapes at a pixel. A click can be `CLICK_TOLERANCE` pixels off, so look for shapes with that much more margin.
 - **`DRAWABLE_CRSS`** has the CRSs that it can draw in, for `crs` of your layers.
 - **`LayerStyle`** has the rules of a layer: `at` gives the looks for a scale and the `filters` for the store, and `legend` what `legendEntries` draws. `checkRules` finds mistakes. For features that are not in a store, `propertyTest` of `@map-worker/toolkit/store` tests a filter.
+- **`pixelBox`** gives the box of the pixel of a click, and `foundFeatures` of `@map-worker/toolkit/store` the answer to it: the features with these ids, as GeoJSON.
 - **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
 
 ### Shapes with many positions
@@ -168,6 +170,34 @@ painter.show([report]);
 - **Reports with the same `imageKey`** share one image, which is much faster than drawing each.
 - **The higher `rank` is on top,** and of the same rank the later `time`.
 - **`drawSymbol`** draws one symbol on a canvas, such as for a legend.
+
+## Loading files
+
+`Web` downloads files, also from websites that do not allow it from a page. An application gives you the address of a proxy, or the URL of a module of its own whose default export is a `Fetcher`:
+
+```ts
+import { openSource, Pace, Redraws, Web } from "@map-worker/toolkit/loading";
+
+const web = await Web.open({ proxy: options.proxy, fetcher: options.fetcher });
+const redraws = new Redraws((bbox) => host.invalidate({ layer, bbox, crs: "EPSG:3857" }));
+
+const { chunks } = await openSource(file, web, { maxBytes: 250_000_000, signal });
+const pace = new Pace(signal);
+for await (const shape of parse(chunks)) {
+  if (pace.isTired()) {
+    await pace.rest();
+  }
+  redraws.add(await addToStore(shape));
+}
+redraws.now();
+```
+
+- **`Web`** has `get`, which fails unless the file is there, `bytes` for all of a small file, and `ask` for an answer with any status, such as to load a part of a file. Its errors have messages for people.
+- **The website of the page is loaded without the proxy.** A `Fetcher` gets every link but those that begin with `data:` and `blob:`.
+- **`openSource`** gives a file in chunks, and unpacks it when it is compressed with gzip. `bytesOf` puts chunks together.
+- **`Redraws`** draws the map again at once for the first change, and then for all that came in the meantime. The time between two redraws doubles from a quarter of a second to a whole one, or to `longestPauseMs`.
+- **`Pace`** lets messages through after each 12 milliseconds of work, so that it can be stopped, and images do not wait for it.
+- **`AtOnce`** runs only so many downloads at the same time.
 
 ## Reports that come and go
 

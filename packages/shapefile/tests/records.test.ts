@@ -1,4 +1,5 @@
 import type { BoundingBox, FeatureFilter, FeatureQuery } from "@map-worker/core/plugin";
+import { overlaps } from "@map-worker/toolkit/drawing";
 import { PROPERTY_FILTERS } from "@map-worker/toolkit/store";
 import {
   type OpenShapefile,
@@ -10,7 +11,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { Budget } from "../src/internal/budget.ts";
-import { overlaps } from "../src/internal/boxes.ts";
 import { Conversion } from "../src/internal/conversion.ts";
 import { PartShapes } from "../src/internal/part-shapes.ts";
 import { prepare } from "../src/internal/prepare.ts";

@@ -7,3 +7,9 @@ export interface FoundFeature {
   readonly geometry: object | null;
   readonly properties: Readonly<Record<string, unknown>>;
 }
+
+/** All that is at a pixel, the topmost first, as in GeoJSON. */
+export interface FoundFeatures {
+  readonly type: "FeatureCollection";
+  readonly features: readonly FoundFeature[];
+}

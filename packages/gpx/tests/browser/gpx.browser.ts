@@ -320,7 +320,7 @@ describe("the GPX plugin", () => {
     );
     expect(statuses).toMatchObject([
       { status: { type: "loaded", features: 1 } },
-      { status: { type: "failed", message: "The proxy answered with status 404" } },
+      { status: { type: "failed", message: "The fetcher answered with status 404" } },
     ]);
     const { features: found } = await features.getFeature({ typeName: "rides" });
     expect(found[0]?.properties["name"]).toBe("https://a.example/there.gpx");

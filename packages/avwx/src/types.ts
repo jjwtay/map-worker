@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/avwx. */
 import type { PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/toolkit";
+import type { FoundFeatures } from "@map-worker/toolkit";
 
 /**
  * What the plugin can show: `sigmet` is all SIGMETs of the world, `gairmet` the G-AIRMETs of the
@@ -86,21 +86,12 @@ export type AvwxStatus =
       readonly retryAt: string;
     };
 
-/**
- * The default export of a module that downloads the weather, such as through a proxy with a login. It
- * runs in the worker, and gets complete addresses.
- */
-export type AvwxFetcher = (
-  url: string,
-  init: { readonly signal: AbortSignal },
-) => Promise<Response>;
-
 /** The options as the worker gets them. `avwx` makes them, with complete URLs. */
 export interface AvwxWorkerOptions {
   readonly layers: readonly (AvwxProduct | AvwxLayer)[];
   /** The address of a proxy, with `{url}` where the link goes. */
   readonly proxy?: string;
-  /** The complete URL of a module whose default export is an {@link AvwxFetcher}. */
+  /** The complete URL of a module whose default export is a `Fetcher`. */
   readonly fetcher?: string;
   /** The complete URL of a server that has the files in place of the Aviation Weather Center. */
   readonly base?: string;
@@ -128,9 +119,6 @@ export interface AvwxContract extends PluginContract {
   };
   readonly info: {
     /** The reports at a pixel, the topmost first. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

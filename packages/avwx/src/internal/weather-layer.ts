@@ -9,6 +9,7 @@ import {
   toDegrees,
 } from "@map-worker/toolkit/drawing";
 import { Alarm, type DrawnReport, Feed, type Report, ReportLayer } from "@map-worker/toolkit/live";
+import type { Web } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
 import type { AvwxStatus } from "../types.js";
@@ -16,7 +17,6 @@ import type { Legend } from "./legend.js";
 import type { WeatherPainter } from "./painter.js";
 import type { ReadReports } from "./report.js";
 import { textOf } from "./unpacked.js";
-import type { Download } from "./web.js";
 
 /** What makes a layer of the files of a product. */
 export interface ProductReader<R extends Report> {
@@ -41,7 +41,7 @@ export interface WeatherLayerOptions {
   readonly product: Exclude<Product, "taf" | "station">;
   readonly name: string;
   readonly title: string | undefined;
-  readonly download: Download;
+  readonly web: Web;
   readonly base: string | undefined;
   readonly everyMs: number;
   /** Is told when other reports are shown. */
@@ -176,7 +176,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
     { product, read }: NonNullable<ProductReader<R>["preferred"]>,
     signal: AbortSignal,
   ): Promise<void> {
-    const xml = await textOf(await this.#options.download(this.#urlOf(product), signal));
+    const xml = await textOf(await this.#options.web.bytes(this.#urlOf(product), signal));
     await yieldToMessages();
     signal.throwIfAborted();
     this.#painter.prefer?.(read(xml));
@@ -184,7 +184,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   }
 
   async #load(signal: AbortSignal): Promise<void> {
-    const file = await this.#options.download(this.#url, signal);
+    const file = await this.#options.web.bytes(this.#url, signal);
     signal.throwIfAborted();
     if (!isSameFile(file, this.#file)) {
       const xml = await textOf(file);

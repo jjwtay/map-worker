@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/features. */
 import type { FeatureField, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, FoundFeature, NamedStyle } from "@map-worker/toolkit";
+import type { FeatureRule, FeatureStyle, FoundFeatures, NamedStyle } from "@map-worker/toolkit";
 
 /** GeoJSON to begin with. Its coordinates are in degrees, longitude first. */
 export interface FeatureData {
@@ -71,9 +71,6 @@ export interface FeaturesContract extends PluginContract {
   readonly events: never;
   readonly info: {
     /** What is at a pixel, the topmost first. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

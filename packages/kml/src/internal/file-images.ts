@@ -1,9 +1,9 @@
 /** Gets the images that the overlays and icons of one file link to, each once. */
 import type { ZipEntry } from "@kml-ts/parser";
+import type { Web } from "@map-worker/toolkit/loading";
 
-import type { Images } from "./images.js";
 import { Archives } from "./archives.js";
-import type { Web } from "./web.js";
+import type { Images } from "./images.js";
 
 /** The most bytes of one image in an archive, unpacked from it: 300 MB. */
 const MAX_IMAGE_BYTES = 300_000_000;
@@ -153,7 +153,7 @@ export class FileImages {
         `The image is another file next to the KML, "${link}", which a page cannot open. A KMZ can have both.`,
       );
     }
-    const response = await this.#web.get(new URL(link, this.#base).href, this.#signal, isAgain);
+    const response = await this.#web.get(new URL(link, this.#base).href, this.#signal, { isAgain });
     return response.blob();
   }
 }

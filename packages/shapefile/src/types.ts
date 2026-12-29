@@ -143,24 +143,6 @@ export type ShapefileStatus =
       readonly message: string;
     };
 
-/**
- * The default export of a module that downloads files from other sites, such as through a proxy with
- * a login. It runs in the worker, and gets complete addresses only.
- */
-export type ShapefileFetcher = (
-  url: string,
-  init: {
-    readonly signal: AbortSignal;
-    /** Has the `Range` for a part of a file. The server has to get it. */
-    readonly headers?: Readonly<Record<string, string>>;
-    /**
-     * How the cache of the browser is to be used. Parts of large files are not kept in it, since
-     * Chromium would then load only one of them at a time.
-     */
-    readonly cache: "default" | "no-cache" | "no-store";
-  },
-) => Promise<Response>;
-
 /** Converts between the coordinate system of a file and degrees, as what `proj4` gives. */
 export interface ShapefileConversion {
   /** Gives the longitude and latitude in WGS 84 of a position in the file, x first. */

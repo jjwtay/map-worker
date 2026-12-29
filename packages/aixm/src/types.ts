@@ -1,7 +1,7 @@
 /** Shared public types of @map-worker/aixm. */
 import type { ChartColors } from "@aixm-ts/symbols";
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/toolkit";
+import type { FoundFeatures } from "@map-worker/toolkit";
 
 export type { ChartColors } from "@aixm-ts/symbols";
 
@@ -94,15 +94,6 @@ export interface AixmFileStatus {
   readonly status: AixmStatus;
 }
 
-/**
- * The default export of a module that downloads files from other sites, such as through a proxy with
- * a login. It runs in the worker, and gets complete addresses only.
- */
-export type AixmFetcher = (
-  url: string,
-  init: { readonly signal: AbortSignal },
-) => Promise<Response>;
-
 /** What the plugin and the page say to each other. */
 export interface AixmContract extends PluginContract {
   readonly options: {
@@ -149,9 +140,6 @@ export interface AixmContract extends PluginContract {
   readonly events: AixmFileStatus & { readonly type: "status" };
   readonly info: {
     /** What is at a pixel, the topmost first, without its geometry. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

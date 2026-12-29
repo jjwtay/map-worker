@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/gpx. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, FoundFeature } from "@map-worker/toolkit";
+import type { FeatureRule, FeatureStyle, FoundFeatures } from "@map-worker/toolkit";
 
 /** A GPX file, which can be compressed with gzip, as the `.gpx.gz` of some exports. */
 export interface GpxFile {
@@ -114,12 +114,6 @@ export interface GpxProfile {
   readonly temperature?: Float32Array;
 }
 
-/**
- * The default export of a module that downloads files from other sites, such as through a proxy with
- * a login. It runs in the worker, and gets complete addresses only.
- */
-export type GpxFetcher = (url: string, init: { readonly signal: AbortSignal }) => Promise<Response>;
-
 /** What the plugin and the page say to each other. */
 export interface GpxContract extends PluginContract {
   readonly options: {
@@ -169,9 +163,6 @@ export interface GpxContract extends PluginContract {
   };
   readonly info: {
     /** What is at a pixel, the topmost first, without its geometry. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

@@ -18,6 +18,7 @@ import {
   DRAWABLE_CRSS,
   drawShapes,
   fromDegrees,
+  pixelBox,
   projectionOf,
   reachOf,
   resolutionOf,
@@ -25,18 +26,17 @@ import {
   toDegrees,
   WEB_MERCATOR,
 } from "@map-worker/toolkit/drawing";
-import type { Shape } from "@map-worker/toolkit/store";
+import { Redraws, Web } from "@map-worker/toolkit/loading";
+import { foundFeatures, type Shape } from "@map-worker/toolkit/store";
 
 import type { KmlContract, KmlFile, KmlNodeRef, KmlStatus } from "../types.js";
-import { Arrivals } from "./arrivals.js";
-import { type Icon, reachOfIcon } from "./icon.js";
 import { drawIcons, iconsAt, type Stamp, stampOf } from "./icon-drawing.js";
+import { type Icon, reachOfIcon } from "./icon.js";
 import { Images } from "./images.js";
-import type { Overlay } from "./overlay.js";
-import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
 import { LoadedFile } from "./loaded-file.js";
+import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
+import type { Overlay } from "./overlay.js";
 import { type View, viewOf } from "./region.js";
-import { BOTH, importFetcher, Web } from "./web.js";
 
 type Found = KmlContract["info"]["application/geo+json"];
 
@@ -73,7 +73,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   readonly #options: KmlContract["options"];
   readonly #files = new Map<string, LoadedFile>();
   /** What is new in each file since the map was drawn again. */
-  readonly #arrivals = new Map<LoadedFile, Arrivals>();
+  readonly #redraws = new Map<LoadedFile, Redraws>();
   /** The files of which the map has shown something. */
   readonly #seen = new WeakSet<LoadedFile>();
   readonly #images = new Images();
@@ -91,10 +91,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   /** Begins to load the files of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
     const { files = [], proxy, fetcher } = this.#options ?? {};
-    if (proxy !== undefined && fetcher !== undefined) {
-      throw new TypeError(BOTH);
-    }
-    this.#web = new Web(proxy, fetcher === undefined ? undefined : await importFetcher(fetcher));
+    this.#web = await Web.open({ proxy, fetcher });
     for (const file of files.map((source) => this.#add(source))) {
       this.#read(file);
     }
@@ -119,9 +116,9 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** Draws a file: its overlays, then its shapes, and the icons on top. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const arrivals = this.#arrivalsOf(this.#fileOf(request.layer));
+    const redraws = this.#redrawsOf(this.#fileOf(request.layer));
     // The map does not wait for an image that is drawn ahead.
-    const end = request.isAhead === true ? undefined : arrivals.drawing();
+    const end = request.isAhead === true ? undefined : redraws.drawing();
     try {
       return await this.#draw(request, signal);
     } finally {
@@ -159,33 +156,18 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     request: InfoRequest<"application/geo+json">,
     signal: AbortSignal,
   ): Promise<Found | undefined> {
-    const { layer, bbox, width, height, i, j, featureCount: count } = request;
+    const { layer, i, j, featureCount: count } = request;
     const file = this.#fileOf(layer);
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
     const view = viewOf(request);
     // The image can be from before what it shows was let go of.
     file.loadIn(view);
-    const where = { bbox: pixel, more: CLICK_TOLERANCE, view };
+    const where = { bbox: pixelBox(request), more: CLICK_TOLERANCE, view };
     const near = await this.#shapes(file, request, where, signal);
     const stamps = await this.#stamps(file, near, request.pixelRatio);
     const { icons, others } = split(near, file, stamps);
     const ids = [...iconsAt(icons, stamps, request, { i, j, count })];
     ids.push(...shapesAt(others, file.looks, request, { i, j, count: count - ids.length }));
-    if (ids.length === 0) {
-      return undefined;
-    }
-    const { features } = await file.store.query(
-      { layer, ids, limit: ids.length, geometry: false },
-      signal,
-    );
-    return {
-      type: "FeatureCollection",
-      features: features
-        .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-        .map((feature) => ({ type: "Feature", ...feature })),
-    };
+    return foundFeatures(file.store, { layer, ids, geometry: false }, signal);
   }
 
   /** The placemarks, for WFS. They can only be read. */
@@ -421,26 +403,26 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   /** Something that was loaded is to be drawn. What a person does is drawn at once instead. */
   #arrived(file: LoadedFile, area: BoundingBox | undefined): void {
     if (this.#files.get(file.name) === file) {
-      this.#arrivalsOf(file).add(area);
+      this.#redrawsOf(file).add(area);
     }
   }
 
-  #arrivalsOf(file: LoadedFile): Arrivals {
-    const arrivals =
-      this.#arrivals.get(file) ??
-      new Arrivals((box) =>
+  #redrawsOf(file: LoadedFile): Redraws {
+    const redraws =
+      this.#redraws.get(file) ??
+      new Redraws((box) =>
         box === undefined
           ? this.#host.invalidate({ layer: file.name })
           : this.#invalidate(file, box),
       );
-    this.#arrivals.set(file, arrivals);
-    return arrivals;
+    this.#redraws.set(file, redraws);
+    return redraws;
   }
 
   #stop(file: LoadedFile): void {
     file.stop();
-    this.#arrivals.get(file)?.stop();
-    this.#arrivals.delete(file);
+    this.#redraws.get(file)?.stop();
+    this.#redraws.delete(file);
   }
 
   #invalidate(file: LoadedFile, box: BoundingBox): void {

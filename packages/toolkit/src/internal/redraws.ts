@@ -1,18 +1,28 @@
-/** Files and images that arrive one after another, so that the map is not drawn again for each. */
+/** Draws the map again for what arrives one after another, but not for each of it. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { union } from "./geometry.js";
+import type { RedrawsOptions } from "../loading-types.js";
+import { union } from "./boxes.js";
 
 /** The time between two redraws, in milliseconds. It doubles as long as there is more. */
 const FIRST_PAUSE = 250;
-const LONGEST_PAUSE = 1000;
 /** The longest time that it waits for a map which is still drawn. */
 const LONGEST_DRAWING = 10_000;
 /** How often it looks whether the map is drawn. */
 const LOOK = 50;
 
-export class Arrivals {
+/**
+ * Draws the map again when files or images arrive, at once for the first and together for others.
+ *
+ * @example
+ * ```ts
+ * const redraws = new Redraws((bbox) => host.invalidate({ layer, bbox, crs: "EPSG:3857" }));
+ * redraws.add(boxOfNewShapes);
+ * ```
+ */
+export class Redraws {
   readonly #redraw: (area: BoundingBox | undefined) => void;
+  readonly #longestPause: number;
   #area: BoundingBox | undefined;
   #isAll = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,9 +33,16 @@ export class Arrivals {
   #images = 0;
   #isStopped = false;
 
-  /** @param redraw - Draws an area again, or everything without one. */
-  constructor(redraw: (area: BoundingBox | undefined) => void) {
+  /**
+   * @param redraw - Draws an area again, or everything without one.
+   * @param options - How long to wait at most.
+   */
+  constructor(
+    redraw: (area: BoundingBox | undefined) => void,
+    { longestPauseMs = 1000 }: RedrawsOptions = {},
+  ) {
     this.#redraw = redraw;
+    this.#longestPause = longestPauseMs;
   }
 
   /** Something new is in an area, or anywhere. The first is drawn at once, and others together. */
@@ -40,7 +57,11 @@ export class Arrivals {
     }
   }
 
-  /** An image is being drawn. Gives what is to be called at its end. */
+  /**
+   * An image is being drawn, so the next redraw waits for it.
+   *
+   * @returns What is to be called at its end.
+   */
   drawing(): () => void {
     this.#images += 1;
     return () => {
@@ -49,9 +70,22 @@ export class Arrivals {
     };
   }
 
+  /** Draws what waits for it at once, such as when nothing more will come. */
+  now(): void {
+    if (this.#isWaiting && !this.#isStopped) {
+      clearTimeout(this.#timer);
+      this.#flush();
+    }
+  }
+
+  /** Draws nothing any more. */
   stop(): void {
     this.#isStopped = true;
     clearTimeout(this.#timer);
+  }
+
+  get #isWaiting(): boolean {
+    return this.#isAll || this.#area !== undefined;
   }
 
   #flush(): void {
@@ -71,8 +105,8 @@ export class Arrivals {
         return;
       }
       this.#timer = undefined;
-      if (this.#isAll || this.#area !== undefined) {
-        this.#pause = Math.min(this.#pause * 2, LONGEST_PAUSE);
+      if (this.#isWaiting) {
+        this.#pause = Math.min(this.#pause * 2, this.#longestPause);
         this.#flush();
       } else {
         this.#pause = FIRST_PAUSE;

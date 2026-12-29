@@ -1,22 +1,11 @@
 /** Reads a file in chunks, from the user or from the web, and unpacks it when it is compressed. */
-import type { AixmFile } from "../types.js";
+import type { OpenSource, SourceOptions } from "../loading-types.js";
 import type { Web } from "./web.js";
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-export interface SourceOptions {
-  /** The most bytes that the file can have, unpacked. */
-  readonly maxBytes: number;
-  /** Is told how many more bytes arrived, as they are in the file. */
-  readonly onBytes: (count: number) => void;
-  readonly signal: AbortSignal;
-}
-
-export interface OpenSource {
-  /** How many bytes will arrive, when that is known. */
-  readonly total: number | undefined;
-  readonly chunks: AsyncGenerator<Bytes, void, undefined>;
-}
+/** As many bytes as it takes to know what a file is. */
+const START = 4;
 
 /** Safari cannot go through a stream with `for await`. */
 async function* chunksOf(
@@ -116,26 +105,61 @@ async function* limited(
   }
 }
 
-/** Opens a file. Fails with a message for people. */
-export async function openSource(
-  data: AixmFile["data"],
+/** The stream of a file, how many bytes it has, and what the server said about it. */
+async function streamOf(
+  data: string | Blob,
   web: Web,
-  { maxBytes, onBytes, signal }: SourceOptions,
-): Promise<OpenSource> {
-  let [stream, total]: [ReadableStream<Bytes> | null, number | undefined] = [null, undefined];
-  if (typeof data === "string") {
-    const { body, headers } = await web.get(data, signal);
-    // The length is that of what is sent, which is not what arrives here when the server packs it.
-    const length = headers.get("Content-Encoding") ? null : headers.get("Content-Length");
-    [stream, total] = [body, length === null ? undefined : Number(length)];
-  } else {
-    [stream, total] = [data.stream(), data.size];
+  { signal, isAgain = false }: SourceOptions,
+): Promise<
+  Pick<OpenSource, "headers" | "total"> & { readonly stream: ReadableStream<Bytes> | null }
+> {
+  if (typeof data !== "string") {
+    return { stream: data.stream(), total: data.size, headers: undefined };
   }
+  const { body, headers } = await web.get(data, signal, { isAgain });
+  // The length is that of what is sent, which is not what arrives here when the server packs it.
+  const length = headers.get("Content-Encoding") ? null : headers.get("Content-Length");
+  return { stream: body, total: length === null ? undefined : Number(length), headers };
+}
+
+/**
+ * Opens a file, and unpacks it when it is compressed with gzip. Its errors have messages for people.
+ *
+ * @param data - The file, or its address.
+ * @param web - Loads it from its address.
+ * @param options - How large it can be, and who is told how much arrived.
+ * @returns What the file is, and its bytes in chunks, which are only loaded while they are read.
+ */
+export async function openSource(
+  data: string | Blob,
+  web: Web,
+  options: SourceOptions,
+): Promise<OpenSource> {
+  const { maxBytes = Number.POSITIVE_INFINITY, onBytes = () => {}, signal } = options;
+  const { stream, total, headers } = await streamOf(data, web, options);
   const all = stream === null ? undefined : chunksOf(stream, signal);
-  const first = all === undefined ? undefined : await startOf(all, 2);
-  if (all === undefined || first === undefined || first.length === 0) {
+  const start = all === undefined ? undefined : await startOf(all, START);
+  if (all === undefined || start === undefined || start.length === 0) {
     throw new Error("The file is empty");
   }
-  const chunks = counted(first, all, onBytes);
-  return { total, chunks: limited(isGzip(first) ? unpacked(chunks, signal) : chunks, maxBytes) };
+  const packed = counted(start, all, onBytes);
+  const chunks = limited(isGzip(start) ? unpacked(packed, signal) : packed, maxBytes);
+  return { total, start, headers, chunks };
+}
+
+/** All chunks of a file in one piece. */
+export async function bytesOf(chunks: AsyncIterable<Uint8Array>): Promise<Bytes> {
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  for await (const chunk of chunks) {
+    parts.push(chunk);
+    length += chunk.length;
+  }
+  const bytes = new Uint8Array(length);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
 }

@@ -13,12 +13,12 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/toolkit";
 import { DRAWABLE_CRSS } from "@map-worker/toolkit/drawing";
+import { Web } from "@map-worker/toolkit/loading";
+import { foundFeatures } from "@map-worker/toolkit/store";
 
 import type { AvwxContract, AvwxLayer, AvwxProduct } from "../types.js";
 import { openLayer, PRODUCTS } from "./products.js";
-import { downloader, importFetcher } from "./web.js";
 import type { WeatherSource } from "./weather-layer.js";
 
 type Found = AvwxContract["info"]["application/geo+json"];
@@ -54,10 +54,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
     if (!(refreshMinutes >= 1 && Number.isFinite(refreshMinutes))) {
       throw new RangeError("refreshMinutes has to be at least 1");
     }
-    const download = downloader({
-      proxy,
-      fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
-    });
+    const web = await Web.open({ proxy, fetcher });
     this.#layers = new Map(
       layers.map(layerOf).map((layer) => {
         const { product, name = product, title } = layer;
@@ -65,7 +62,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
           product,
           name,
           title,
-          download,
+          web,
           base,
           everyMs: refreshMinutes * MINUTE,
           // A change can move the texts of other reports, so it is not only where the change is.
@@ -118,14 +115,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
     const { layer, i, j, featureCount: count } = request;
     const weather = this.#layerOf(layer);
     const ids = await weather.idsAt(request, { i, j, count }, signal);
-    if (ids.length === 0) {
-      return undefined;
-    }
-    const page = await weather.store.query({ layer, ids, limit: ids.length }, signal);
-    const features = page.features
-      .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((feature): FoundFeature => ({ type: "Feature", ...feature }));
-    return { type: "FeatureCollection", features };
+    return foundFeatures(weather.store, { layer, ids }, signal);
   }
 
   /** The reports, for protocols. They can only be read. */

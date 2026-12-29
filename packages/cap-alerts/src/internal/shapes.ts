@@ -1,7 +1,6 @@
 /** The shapes that an application has for the codes of areas. */
 import type { ToGeoJsonOptions } from "@cap-alerts-ts/geojson";
-
-import type { Download } from "./web.js";
+import type { Web } from "@map-worker/toolkit/loading";
 
 type ShapeOf = NonNullable<ToGeoJsonOptions["shapeOf"]>;
 type Shape = NonNullable<ReturnType<ShapeOf>>;
@@ -35,19 +34,19 @@ function read(json: string): ReadonlyMap<string, Shape> {
 export class Shapes {
   readonly kind: string;
   readonly #url: string;
-  readonly #download: Download;
+  readonly #web: Pick<Web, "bytes">;
   #shapes: ReadonlyMap<string, Shape> | undefined;
 
-  constructor(kind: string, url: string, download: Download) {
+  constructor(kind: string, url: string, web: Pick<Web, "bytes">) {
     this.kind = kind;
     this.#url = url;
-    this.#download = download;
+    this.#web = web;
   }
 
   /** @throws Error with a message for people, when the file cannot be loaded or read. */
   async load(signal: AbortSignal): Promise<void> {
     try {
-      this.#shapes = read(new TextDecoder().decode(await this.#download(this.#url, signal)));
+      this.#shapes = read(new TextDecoder().decode(await this.#web.bytes(this.#url, signal)));
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       throw new Error(`The file with the shapes of ${this.kind} cannot be used: ${why}`, {

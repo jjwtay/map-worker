@@ -1,7 +1,7 @@
 /** Where a layer has its shapes from. */
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { overlaps } from "@map-worker/toolkit/drawing";
 
-import { overlaps } from "./boxes.js";
 import type { Prepared } from "./prepare.js";
 
 export interface ShapeSource {

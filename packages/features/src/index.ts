@@ -4,4 +4,10 @@
 export { deleteSavedFeatures } from "./internal/delete-saved-features.js";
 export { features, type FeaturesOptions } from "./internal/features.js";
 export type { FeatureData, FeatureLayer, FeaturesContract } from "./types.js";
-export type { FeatureRule, FeatureStyle, FoundFeature, NamedStyle } from "@map-worker/toolkit";
+export type {
+  FeatureRule,
+  FeatureStyle,
+  FoundFeature,
+  FoundFeatures,
+  NamedStyle,
+} from "@map-worker/toolkit";

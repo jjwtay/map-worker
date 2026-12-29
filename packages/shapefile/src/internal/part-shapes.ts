@@ -1,10 +1,11 @@
 /** Reads the shapes of a large file as images need them, and keeps them. */
 import { type BoundingBox, yieldToMessages } from "@map-worker/core/plugin";
+import { union } from "@map-worker/toolkit/drawing";
+import { Pace } from "@map-worker/toolkit/loading";
 import type { OpenShapefile } from "@shapefile-ts/parser";
 
-import { sizeOf, union } from "./boxes.js";
+import { sizeOf } from "./boxes.js";
 import type { Budget } from "./budget.js";
-import { Pace } from "./pace.js";
 import { prepare, type Prepared } from "./prepare.js";
 import { ShapeCache } from "./shape-cache.js";
 import type { ShapeSource } from "./shape-source.js";

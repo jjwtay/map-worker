@@ -19,7 +19,7 @@ function start(alerts: Readonly<Record<string, TestAlert | string>>) {
     updated.set(link(name), time);
   };
   for (const [name, alert] of Object.entries(alerts)) put(name, alert);
-  const inbox = new Inbox(FEED, async (url) => {
+  const bytes = async (url: string) => {
     asked.push(url.slice(FEED.length - 4));
     atOnce += 1;
     mostAtOnce = Math.max(mostAtOnce, atOnce);
@@ -28,7 +28,8 @@ function start(alerts: Readonly<Record<string, TestAlert | string>>) {
     const text = url === FEED ? feedXml(Object.fromEntries(updated)) : files.get(url);
     if (text === undefined) throw new Error("not there");
     return new TextEncoder().encode(text);
-  });
+  };
+  const inbox = new Inbox(FEED, { bytes });
   const load = async (onSome: () => void = () => {}) => {
     asked.length = 0;
     await inbox.load(signal, onSome);
@@ -36,6 +37,8 @@ function start(alerts: Readonly<Record<string, TestAlert | string>>) {
   const names = () => inbox.alerts.map(({ identifier }) => identifier).toSorted();
   return { inbox, files, updated, asked, put, load, names, most: () => mostAtOnce };
 }
+
+const noFeed = async () => new TextEncoder().encode("<html></html>");
 
 describe("Inbox", () => {
   it("loads the feed, and then each alert once", async () => {
@@ -47,6 +50,23 @@ describe("Inbox", () => {
     await load();
     expect(asked).toEqual(["feed"]);
     expect(names()).toEqual(["a", "b"]);
+  });
+
+  it("loads links that are relative to the feed", async () => {
+    const asked: string[] = [];
+    const files: Readonly<Record<string, string>> = {
+      "https://a.example/caps/feed.atom": feedXml({ "one.xml": "", "/two.xml": "" }),
+      "https://a.example/caps/one.xml": alertXml({ identifier: "one" }),
+      "https://a.example/two.xml": alertXml({ identifier: "two" }),
+    };
+    const bytes = async (url: string) => {
+      asked.push(url);
+      return new TextEncoder().encode(files[url]);
+    };
+    const inbox = new Inbox("https://a.example/caps/feed.atom", { bytes });
+    await inbox.load(signal, () => {});
+    expect(asked).toEqual(Object.keys(files));
+    expect(inbox.alerts.map(({ identifier }) => identifier)).toEqual(["one", "two"]);
   });
 
   it("loads what is new or changed, and forgets what the feed does not have any more", async () => {
@@ -131,7 +151,7 @@ describe("Inbox", () => {
   });
 
   it("fails for something that is no feed", async () => {
-    const inbox = new Inbox(FEED, async () => new TextEncoder().encode("<html></html>"));
+    const inbox = new Inbox(FEED, { bytes: noFeed });
     await expect(inbox.load(signal, () => {})).rejects.toThrow();
   });
 
@@ -140,10 +160,11 @@ describe("Inbox", () => {
     const feed = `<rss version="2.0"><channel><title>All</title>
       <item><title>One</title><link>https://a.example/page</link>${inside}</item></channel></rss>`;
     const asked: string[] = [];
-    const inbox = new Inbox(FEED, async (url) => {
+    const bytes = async (url: string) => {
       asked.push(url);
       return new TextEncoder().encode(feed);
-    });
+    };
+    const inbox = new Inbox(FEED, { bytes });
     await inbox.load(signal, () => {});
     expect(inbox.alerts.map(({ identifier }) => identifier)).toEqual(["x"]);
     expect(asked).toEqual([FEED]);

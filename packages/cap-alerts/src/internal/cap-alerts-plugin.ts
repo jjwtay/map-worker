@@ -13,13 +13,13 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/toolkit";
 import { DRAWABLE_CRSS } from "@map-worker/toolkit/drawing";
+import { Web } from "@map-worker/toolkit/loading";
+import { foundFeatures } from "@map-worker/toolkit/store";
 
 import type { CapAlertsContract } from "../types.js";
 import { AlertLayer } from "./alert-layer.js";
 import { alertLegend } from "./legend.js";
-import { downloader, importFetcher } from "./web.js";
 
 type Found = CapAlertsContract["info"]["application/geo+json"];
 
@@ -44,16 +44,13 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
     if (!(refreshMinutes >= 1 && Number.isFinite(refreshMinutes))) {
       throw new RangeError("refreshMinutes has to be at least 1");
     }
-    const download = downloader({
-      proxy,
-      fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
-    });
+    const web = await Web.open({ proxy, fetcher });
     this.#layers = new Map(
       layers.map((layer) => {
         const { name } = layer;
         const alerts = new AlertLayer({
           ...layer,
-          download,
+          web,
           everyMs: refreshMinutes * MINUTE,
           // A change can move the texts of other alerts, so it is not only where the change is.
           onChanged: () => this.#host.invalidate({ layer: name }),
@@ -107,14 +104,7 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
     const { layer, i, j, featureCount: count } = request;
     const found = this.#layerOf(layer);
     const ids = await found.idsAt(request, { i, j, count }, signal);
-    if (ids.length === 0) {
-      return undefined;
-    }
-    const page = await found.store.query({ layer, ids, limit: ids.length }, signal);
-    const features = page.features
-      .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((feature): FoundFeature => ({ type: "Feature", ...feature }));
-    return { type: "FeatureCollection", features };
+    return foundFeatures(found.store, { layer, ids }, signal);
   }
 
   /** The alerts, for protocols. They can only be read. */

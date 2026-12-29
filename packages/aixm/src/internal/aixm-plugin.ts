@@ -17,18 +17,18 @@ import {
   type RequestType,
   yieldToMessages,
 } from "@map-worker/core/plugin";
-import { DRAWABLE_CRSS } from "@map-worker/toolkit/drawing";
+import { DRAWABLE_CRSS, union } from "@map-worker/toolkit/drawing";
 import { Alarm } from "@map-worker/toolkit/live";
+import { AtOnce, Web } from "@map-worker/toolkit/loading";
+import { foundFeatures } from "@map-worker/toolkit/store";
 
 import type { AixmContract, AixmFile } from "../types.js";
 import { affectedBy } from "./affected.js";
 import { Archive } from "./archive.js";
-import { AtOnce } from "./at-once.js";
-import { boxOf, union } from "./boxes.js";
+import { boxOf } from "./boxes.js";
 import { itemsOf } from "./items.js";
 import { Layer } from "./layer.js";
 import { type Contents, LoadedFile } from "./loaded-file.js";
-import { importFetcher, Web } from "./web.js";
 
 type Answer = RequestAnswer<AixmContract, RequestType<AixmContract>>;
 type Found = AixmContract["info"]["application/geo+json"];
@@ -87,9 +87,8 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** Begins to load the files of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { files = [], proxy, fetcher: url } = this.#options;
-    const fetcher = url === undefined ? undefined : await importFetcher(url);
-    this.#web = new Web({ proxy, fetcher });
+    const { files = [], proxy, fetcher } = this.#options;
+    this.#web = await Web.open({ proxy, fetcher });
     this.#load(files);
   }
 
@@ -130,19 +129,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
     const { i, j, featureCount: count } = request;
     const layer = this.#layerOf(request.layer);
     const ids = await layer.idsAt(request, { i, j, count }, signal);
-    if (ids.length === 0) {
-      return undefined;
-    }
-    const { features } = await layer.store.query(
-      { layer: layer.name, ids, limit: ids.length, geometry: false },
-      signal,
-    );
-    return {
-      type: "FeatureCollection",
-      features: features
-        .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-        .map((feature) => ({ type: "Feature", ...feature })),
-    };
+    return foundFeatures(layer.store, { layer: layer.name, ids, geometry: false }, signal);
   }
 
   /** The features, for WFS. They can only be read. */

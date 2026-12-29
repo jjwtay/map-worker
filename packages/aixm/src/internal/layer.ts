@@ -10,12 +10,12 @@ import {
   toDegrees,
 } from "@map-worker/toolkit/drawing";
 import { type DrawnReport, ReportLayer } from "@map-worker/toolkit/live";
+import { Pace } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
 import type { AixmLayer } from "../types.js";
 import { FIELDS } from "./fields.js";
 import type { Item } from "./items.js";
-import { Pace } from "./pace.js";
 import { aixmLegend } from "./legend.js";
 import { aixmPainter } from "./painter.js";
 import { type AixmReport, reportOf } from "./reports.js";
@@ -77,7 +77,9 @@ export class Layer {
         isDifferent = true;
         const report = reportOf(item, role, changedBy, this.#source);
         next.set(item.id, { item, context, report });
-        await pace.restIfTired();
+        if (pace.isTired()) {
+          await pace.rest();
+        }
       }
     }
     if (!isDifferent && next.size === this.#made.size) {
