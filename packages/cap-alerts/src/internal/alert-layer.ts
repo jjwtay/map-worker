@@ -13,8 +13,9 @@ import type { MemoryStore } from "@map-worker/features/store";
 import type { CapAlertsLayer, CapAlertsStatus } from "../types.js";
 import { alertPainter } from "./alert-painter.js";
 import { Inbox } from "./inbox.js";
-import { ALERT_FIELDS, type AlertReport, nextLook, reportsOf, shownAt } from "./reports.js";
-import type { Download } from "./web.js";
+import { ALERT_FIELDS, type AlertReport, nextLook, ReportMaker, shownAt } from "./reports.js";
+import { Shapes } from "./shapes.js";
+import { type Download, downloader } from "./web.js";
 
 /** The first loading can be of many hundred alerts. */
 const LIMIT = 10 * 60_000;
@@ -40,12 +41,27 @@ export class AlertLayer {
   readonly #next = new Alarm();
   #status: CapAlertsStatus = { type: "loading", alerts: 0 };
   #loadedAt: number | undefined;
+  readonly #shapes: Shapes | undefined;
+  #maker: ReportMaker;
+  /** Is done when all is shown that was to be shown so far. It never rejects. */
+  #showing: Promise<void> = Promise.resolve();
+  /** The loading of the shapes. It never rejects. */
+  #gettingShapes: Promise<void> | undefined;
+  #shapesProblem: string | undefined;
+  readonly #stopped = new AbortController();
 
   constructor(options: AlertLayerOptions) {
-    const { name, title = name, feed, download, everyMs } = options;
+    const { name, title = name, feed, download, everyMs, languages = [], shapes = {} } = options;
+    const [file, another] = Object.entries(shapes);
+    if (another !== undefined) {
+      throw new TypeError(`The layer "${name}" has shapes for more than one kind of code`);
+    }
     this.title = title;
     this.#options = options;
     this.#inbox = new Inbox(feed, download);
+    // It is a file of the application, which needs no way around.
+    this.#shapes = file && new Shapes(...file, downloader({}));
+    this.#maker = new ReportMaker({ languages });
     this.#reports = new ReportLayer(name, ALERT_FIELDS);
     this.#feed = new Feed({
       everyMs,
@@ -100,25 +116,30 @@ export class AlertLayer {
   stop(): void {
     this.#feed.stop();
     this.#next.clear();
+    this.#stopped.abort();
   }
 
   async #load(signal: AbortSignal): Promise<void> {
+    if (this.#shapesProblem !== undefined) {
+      this.#shapesProblem = undefined;
+      this.#gettingShapes = undefined;
+    }
     await this.#inbox.load(signal, () => {
       // What is wrong here is so at the end as well, where it is said.
-      this.#show().catch(() => {});
-      if (this.#loadedAt === undefined) {
-        const { alerts } = this.#counts();
-        this.#tell({ type: "loading", alerts, missing: this.#inbox.missing });
-      }
+      this.#update().catch(() => {});
     });
     signal.throwIfAborted();
     this.#loadedAt = Date.now();
     await this.#show();
+    await this.#gettingShapes;
+    signal.throwIfAborted();
+    const shapesProblem = this.#shapesProblem;
     this.#tell({
       type: "loaded",
       loadedAt: iso(this.#loadedAt),
       ...this.#counts(),
       problems: this.#inbox.problems,
+      ...(shapesProblem !== undefined && { shapesProblem }),
     });
   }
 
@@ -135,25 +156,56 @@ export class AlertLayer {
     this.#options.onStatus(status);
   }
 
-  /** Shows what is in force now, and looks again when the next one can be over. */
+  /** Shows what is in force now, after what is being shown already. */
   async #show(): Promise<void> {
+    const shown = this.#showing.then(async () => this.#showNow());
+    this.#showing = shown.catch(() => {});
+    return shown;
+  }
+
+  /** Shows what is in force, and looks again when the next one can be over. */
+  async #showNow(): Promise<void> {
     const now = Date.now();
     const loadedAt = this.#loadedAt ?? now;
     const { alerts } = this.#inbox;
-    const reports = reportsOf(shownAt(alerts, now, loadedAt), this.#options.languages ?? []);
-    this.#next.set(nextLook(alerts, now, loadedAt), () => void this.#update());
+    const reports = await this.#maker.reportsOf(shownAt(alerts, now, loadedAt));
+    if (reports.some(({ geometry }) => geometry === null)) {
+      this.#gettingShapes ??= this.#getShapes();
+    }
+    this.#next.set(nextLook(alerts, now, loadedAt), () => {
+      this.#update().catch(() => {});
+    });
     if (await this.#reports.replace(reports, now)) {
       this.#painter.show(this.#reports.reports);
       this.#options.onChanged();
     }
   }
 
+  /** Loads the shapes, and shows the alerts that need them. */
+  async #getShapes(): Promise<void> {
+    const shapes = this.#shapes;
+    if (shapes === undefined) {
+      return;
+    }
+    try {
+      await shapes.load(this.#stopped.signal);
+      const { languages = [] } = this.#options;
+      this.#maker = new ReportMaker({ languages, shapeOf: shapes.shapeOf });
+      await this.#show();
+    } catch (error) {
+      this.#shapesProblem = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  /** Shows what is in force now, and says so when that changes the status. */
   async #update(): Promise<void> {
     await this.#show();
     const status = this.#status;
-    const counts = this.#counts();
-    if (status.type !== "loading" && status.alerts !== counts.alerts) {
-      this.#tell({ ...status, ...counts });
+    const { alerts, withoutShape } = this.#counts();
+    if (status.type === "loading") {
+      this.#tell({ type: "loading", alerts, missing: this.#inbox.missing });
+    } else if (status.alerts !== alerts || status.withoutShape !== withoutShape) {
+      this.#tell({ ...status, alerts, withoutShape });
     }
   }
 

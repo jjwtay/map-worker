@@ -8,8 +8,10 @@ import type { Download } from "./web.js";
 
 type Alert = ReturnType<typeof parseAlert>;
 
-/** How many alerts are loaded at once. Nearly all of the time is waiting for the server. */
-const AT_ONCE = 24;
+/** How many alerts are loaded at once. More is faster, but a server can block who asks for too many. */
+const AT_ONCE = 6;
+/** After so many failures without a success in between, the server is not asked for the others. */
+const ENOUGH = 6;
 /** How long to wait before showing what has come in the meantime. */
 const PAUSE = 2000;
 /** The longest that one download can take. */
@@ -51,6 +53,8 @@ export class Inbox {
   #known = new Map<string, Known>();
   #missing = 0;
   #failed = 0;
+  /** The links that failed the last time. They come last, so that they cannot hold up the others. */
+  #refused: ReadonlySet<string> = new Set();
 
   constructor(feed: string, download: Download) {
     this.#feed = feed;
@@ -86,10 +90,12 @@ export class Inbox {
     signal.throwIfAborted();
     const { entries } = parseFeed(xml, saxAdapter);
     const links = linksOf(entries);
-    const waiting = [...links].filter(([link, updated]) => {
-      const known = this.#known.get(link);
-      return known === undefined || known.updated !== updated;
-    });
+    const waiting = [...links]
+      .filter(([link, updated]) => {
+        const known = this.#known.get(link);
+        return known === undefined || known.updated !== updated;
+      })
+      .toSorted(([a], [b]) => Number(this.#refused.has(a)) - Number(this.#refused.has(b)));
     this.#inside = entries.flatMap(({ alert }) => alert ?? []);
     this.#known = new Map([...this.#known].filter(([link]) => links.has(link)));
     this.#missing = waiting.length;
@@ -109,17 +115,28 @@ export class Inbox {
     const rest = waiting.values();
     let shownAt = Date.now();
     let problem: unknown;
+    let inARow = 0;
+    const refused = new Set<string>();
+    this.#refused = refused;
     const loadSome = async (): Promise<void> => {
       // All of these take from the same list.
       for (const [link, updated] of rest) {
+        if (inARow >= ENOUGH) {
+          this.#failed += 1;
+          this.#missing -= 1;
+          continue;
+        }
         try {
           const alert = read(await this.#textOf(link, signal));
           signal.throwIfAborted();
           this.#known.set(link, { updated, alert });
+          inARow = 0;
         } catch (error) {
           signal.throwIfAborted();
           problem = error;
           this.#failed += 1;
+          inARow += 1;
+          refused.add(link);
         }
         this.#missing -= 1;
         if (this.#missing > 0 && Date.now() - shownAt >= PAUSE) {

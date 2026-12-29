@@ -46,6 +46,10 @@
     "@map-worker/features": "^0.12.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
+  "devDependencies": {
+    "@shapefile-ts/parser": "^0.8.0",
+    "@shapefile-ts/zip-adapter-fflate": "^0.8.0"
+  },
   "peerDependencies": {
     "@map-worker/core": "^0.12.0"
   },

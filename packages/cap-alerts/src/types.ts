@@ -25,6 +25,14 @@ export interface CapAlertsLayer {
    * @defaultValue None: the one that each alert has first.
    */
   readonly languages?: readonly string[];
+  /**
+   * The shapes for areas that only have a code, as the address of a GeoJSON file for **one** kind of
+   * code, such as `{ UGC: "/us-zones.json" }`. The `id` of each feature is the code. The file is loaded
+   * once, when an alert needs it, and never through the `proxy` or the `fetcher`.
+   *
+   * @defaultValue None: such areas are not on the map.
+   */
+  readonly shapes?: Readonly<Record<string, string>>;
 }
 
 /** How the loading of a layer goes. */
@@ -47,6 +55,8 @@ export type CapAlertsStatus =
       readonly withoutShape: number;
       /** How many alerts could not be loaded or read, and **are missing**. */
       readonly problems: number;
+      /** Why the file with the shapes cannot be used, for people. Not there when it can be. */
+      readonly shapesProblem?: string;
     }
   | {
       /** The layer keeps the alerts from before that are not over, so **new ones are missing**. */

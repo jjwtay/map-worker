@@ -36,12 +36,31 @@ await client.addLayers(alerts);
 
 ## Loading
 
-It loads the feed every 2 minutes, and then only the alerts that are new, 24 at once. `refreshMinutes` changes that, to 1 at the least. At first that can be many hundred, so alerts are shown as they come.
+It loads the feed every 2 minutes, and then only the alerts that are new, 6 at once. When a server refuses several in a row, it is not asked for the others until the next loading. `refreshMinutes` changes that, to 1 at the least. At first that can be many hundred, so alerts are shown as they come.
 
 The National Weather Service of the United States allows requests of a page. Most other agencies do not (CORS). There are two ways around it:
 
 - **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`.
 - **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own. Its default export is a `CapAlertsFetcher`.
+
+## Shapes for codes
+
+Many alerts have no shape, and only name their area with a code, such as `MDC031` for a county. In the United States those are most. The shapes belong to the agencies, so your application gives them, as a GeoJSON file whose features have the code as their `id`:
+
+```ts
+layers: [
+  {
+    name: "warnings",
+    feed: "https://api.weather.gov/alerts/active.atom",
+    shapes: { UGC: "/us-zones.json" },
+  },
+],
+```
+
+- **Give one kind of code.** Many alerts have the same area in several kinds, such as `SAME` and `UGC`.
+- **The file is loaded once,** when an alert needs it, and not through the `proxy` or the `fetcher`. When it cannot be used, `shapesProblem` of the status says why, and it is tried again with the next loading.
+- **For the United States,** [`make-zones.ts`](https://github.com/jjwtay/map-worker/blob/main/packages/cap-alerts/examples/map/zones/make-zones.ts) in the repository makes such a file of the [shapefiles of the National Weather Service](https://www.weather.gov/gis/), and [the file itself](https://github.com/jjwtay/map-worker/blob/main/packages/cap-alerts/examples/map/public/us-zones.json) is there too: 8,635 zones of April 2026 in 2.3 MB with gzip. Its borders are at most half a kilometer or so off. The zones change about once or twice a year.
+- **Two fire weather zones in it are not exact:** `NCZ051` and `NCZ052`, in North Carolina, are smaller than the forecast zones with the same code, which are in the file.
 
 ## What is missing
 
@@ -57,8 +76,8 @@ alerts.on("message", ({ layer, status }) => {
 });
 ```
 
-- **`withoutShape`** is how many areas only have a code, such as that of a county. In the United States those are most. They are not on the map, and WFS has them, with `null` as their geometry.
-- **`problems`** is how many alerts could not be loaded or read.
+- **`withoutShape`** is how many areas only have a code for which there is no [shape](#shapes-for-codes). They are not on the map, and WFS has them, with `null` as their geometry.
+- **`problems`** is how many alerts could not be loaded or read, and `shapesProblem` why the file with the shapes cannot be used.
 - **When loading fails, the alerts from before stay until they are over,** and it tries again after 1 minute. One without an end goes away after a day.
 
 | Request   | What it does                                                                        |

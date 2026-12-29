@@ -11,6 +11,12 @@ const ORANGE = [239, 108, 0, 255];
 const BLUE = [30, 136, 229, 255];
 const NOTHING = [0, 0, 0, 0];
 
+/** The options for a layer with shapes. */
+const withShapes = (shapes: Readonly<Record<string, string>>): Partial<CapAlertsOptions> => ({
+  fetcher: plugin("fetcher"),
+  layers: [{ name: "alerts", feed: "https://a.example/feed", shapes }],
+});
+
 async function start(more: Partial<CapAlertsOptions> = { fetcher: plugin("fetcher") }) {
   const worker = new MapWorker();
   onTestFinished(() => worker.close());
@@ -94,6 +100,35 @@ describe("alerts", () => {
     expect(snow?.properties).toMatchObject({ event: "Snow", areaDesc: "Somewhere" });
   });
 
+  it("take the shape of a code from a file of the application", async () => {
+    const geometry = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [120, -10],
+          [140, -10],
+          [140, 10],
+          [120, 10],
+          [120, -10],
+        ],
+      ],
+    };
+    const file = { type: "FeatureCollection", features: [{ id: "MDC031", geometry }] };
+    const { settled, picture } = await start(
+      withShapes({ UGC: `data:application/json,${JSON.stringify(file)}` }),
+    );
+    expect(await settled()).toMatchObject({ type: "loaded", alerts: 4, withoutShape: 0 });
+    expect((await picture([110, -20, 150, 20]))(150, 100)).toEqual(ORANGE);
+  });
+
+  it("are still there when the file with the shapes cannot be used", async () => {
+    const { settled, picture } = await start(withShapes({ UGC: "data:application/json,{}" }));
+    const status = await settled();
+    expect(status).toMatchObject({ type: "loaded", alerts: 4, withoutShape: 1 });
+    expect(status).toHaveProperty("shapesProblem", expect.stringMatching(/shapes of UGC.*no feat/));
+    expect((await picture([-20, -20, 20, 20]))(150, 100)).toEqual(BLUE);
+  });
+
   it("go away by themselves when they are over", async () => {
     const { settled, picture, alerts } = await start();
     await settled();
@@ -115,6 +150,9 @@ describe("alerts", () => {
   it("refuse options that cannot work", async () => {
     const layer = { name: "alerts", feed: "https://a.example/feed" };
     await expect(start({ layers: [layer, layer] })).rejects.toThrow(/same name/);
+    await expect(start(withShapes({ UGC: "/a.json", SAME: "/b.json" }))).rejects.toThrow(
+      /one kind/,
+    );
     await expect(start({ refreshMinutes: 0 })).rejects.toThrow(/refreshMinutes/);
   });
 });
