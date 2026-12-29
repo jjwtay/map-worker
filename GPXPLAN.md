@@ -56,21 +56,36 @@ An image of 256 by 256 pixels with `features`, in milliseconds. It is the median
 - **A map has some 10 to 25 images,** so 300 tracks would take many seconds without this.
 - **What is outside of the image is still in the last row.** The pieces of `shapefile` leave that out as well.
 
+### With the package
+
+300 files of one hour, 341 MB in all, 4 at the same time:
+
+|                                         | Chromium | Firefox | WebKit |
+| --------------------------------------- | -------- | ------- | ------ |
+| The first one is loaded, in ms          | 371      | 457     | 346    |
+| All are loaded, in seconds              | 13       | 39      | 17     |
+| A message waits meanwhile, median in ms | 12       | 13      | 15     |
+| A message waits, the longest of 100     | 34       | 66      | 35     |
+| An image of all from far away, in ms    | 13       | 18      | 41     |
+| An image with all of them close, in ms  | 113      | 133     | 192    |
+
+Firefox was measured before the files shared their turns, and its first, third and fourth row after that with 100 files.
+
 ## Before it
 
 ### `gpx-ts` reads in pieces
 
-A new `parseGpxStream` in `@gpx-ts/parser`, as `parseKmlStream` of `kml-ts`, and a release with it:
+`parseGpxStream` in `@gpx-ts/parser` 0.3.0, as `parseKmlStream` of `kml-ts`:
 
 - **Each piece is a document,** and says which track, route and segment goes on from the one before.
 - **It takes a stream,** so a file need not be in memory as a whole.
-- **It takes xmlez 0.20.** `gpx-ts` has 0.18 now, so two versions of `@xmlez/adapter` would be installed.
+- **It takes xmlez 0.20,** so that only one version of `@xmlez/adapter` is installed.
 
 In the plugin instead, it would have to know the namespaces of both versions of GPX, and what is forgiven in files that are not valid. `gpx-ts` knows that already.
 
 ### The positions that can be seen
 
-`shapefile` has the code that cuts shapes into pieces and leaves out what cannot be seen. It moves to `@map-worker/features/drawing`, without any other change, and both use it. Its images must stay the same, which its tests check.
+`shapefile` had the code that cuts shapes into pieces and leaves out what cannot be seen. It is now in `@map-worker/features/drawing`, as `prepareShape` and `visibleWkb`, and both use it.
 
 ## Layers and files
 
@@ -82,7 +97,7 @@ In the plugin instead, it would have to know the namespaces of both versions of 
 | `files`           | Each with an `id`, and `data`: a URL, or a `Blob` such as a dropped file |
 | `style`, `rules`  | As for `features`, with the same types                                   |
 
-- **`load` and `remove`** add and take away files later, and `status` says how far a file is, as in KML.
+- **`load` and `remove`** add and take away files later, any number of them at once with `load`. `status` says how far each file of a layer is.
 - **`proxy` and `fetcher`** are those of the other packages, with a small copy of that code, as agreed for `avwx`.
 - **`.gpx.gz` works too,** since browsers can unpack it themselves. Exports of Strava have it.
 - **One file that cannot be read does not stop the others.** What is left out of a file is counted in `problems`.
@@ -104,7 +119,7 @@ There is one feature for each track, route and waypoint, in a `MemoryStore`. The
 | `file`, `kind`                                        | The `id` of the file, and `track`, `route` or `waypoint` |
 | `name`, `cmt`, `desc`, `src`, `type`, `number`, `sym` | As in the file                                           |
 | `links`                                               | A list, as JSON                                          |
-| `time`                                                | Of a waypoint                                            |
+| `time`, `elevation`                                   | Of a waypoint                                            |
 | `start`, `end`, `duration`, `movingDuration`          | Of a track or route with times, in seconds               |
 | `distance`                                            | In meters                                                |
 | `gain`, `loss`, `lowest`, `highest`                   | In meters                                                |
@@ -166,9 +181,9 @@ A map with tracks that are made up, a list of them with their distance and climb
 
 Each step is a pull request, with tests first:
 
-1. **`parseGpxStream` in `gpx-ts`,** and its release.
-2. **The positions that can be seen,** from `shapefile` to `features`.
-3. **The package:** loading, drawing, clicks and WFS, with the numbers of each track. Then 300 files are measured in a browser.
+1. **`parseGpxStream` in `gpx-ts`,** and its release. Done.
+2. **The positions that can be seen,** from `shapefile` to `features`. Done.
+3. **The package:** loading, drawing, clicks and WFS, with the numbers of each track. Then 300 files are measured in a browser. Done.
 4. **The profile.**
 5. **The legend, the demo and the documentation.** Then the release.
 

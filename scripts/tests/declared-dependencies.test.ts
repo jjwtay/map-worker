@@ -31,7 +31,7 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(11);
+    expect(packages).toHaveLength(12);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.
@@ -52,6 +52,14 @@ describe("the packages", () => {
       "@cap-alerts-ts/lifecycle",
       "@cap-alerts-ts/parser",
       "@cap-alerts-ts/symbols",
+      "@map-worker/core",
+      "@map-worker/features",
+      "@xmlez/adapter-sax",
+    ]);
+    expect(importsOf("@map-worker/gpx")).toEqual([
+      "@gpx-ts/extensions",
+      "@gpx-ts/parser",
+      "@gpx-ts/stats",
       "@map-worker/core",
       "@map-worker/features",
       "@xmlez/adapter-sax",
