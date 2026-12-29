@@ -34,14 +34,12 @@ await client.addLayers(roads);
 
 `data` is one of these:
 
-- **The URL of a `.shp`.** The worker also loads the `.dbf`, `.prj` and `.cpg` beside it. Any of them can be missing.
+- **The URL of a `.shp`.** The worker also loads the `.dbf`, `.prj` and `.cpg` beside it, and for [large files](#large-files) the `.shx` and `.qix`. Any of them can be missing.
 - **The URL of a zip,** whatever its name is.
 - **A `Blob` or `File`** with a zip, or with a `.shp` alone.
 - **A list of files,** as from `<input type="file" multiple>`.
 
 When a zip or a list has several shapefiles, `path` says which one it is, such as `"data/roads"`. Without it, the layer fails with a message that lists them.
-
-Files are loaded whole, and stay in memory. Those of a layer can have up to 250 MB together, unpacked, or as many as `maxBytes` of `shapefile()` says.
 
 More layers can come and go later:
 
@@ -67,7 +65,7 @@ roads.on("message", ({ layer, status }) => {
 ```
 
 - **`loading`** has the `bytes` so far, and the `total` when the server says it.
-- **`loaded`** has the number of `shapes`, the `bbox` in degrees, and how many `problems` the files had. A shape that cannot be read is left out, and so is one whose row in the table is deleted.
+- **`loaded`** has the number of `shapes`, the `bbox` in degrees, how many `problems` the files had, how many bytes were `read` so far, and `warnings` for people. A shape that cannot be read is left out, and so is one whose row in the table is deleted.
 - **`failed`** has a message for people.
 
 ## Where the shapes are
@@ -75,7 +73,7 @@ roads.on("message", ({ layer, status }) => {
 - **Degrees are drawn as they are.** A file without a `.prj` has to be in degrees.
 - **Web mercator** is converted.
 - **Other systems,** such as UTM and state plane, are not possible yet. The layer fails with the name of the system, and is never drawn in the wrong place.
-- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a `warning`.
+- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a warning.
 
 ## Clicks
 
@@ -95,12 +93,58 @@ For anything else, such as a login, `fetcher` is the URL of a module of yours th
 // src/fetcher.ts
 import type { ShapefileFetcher } from "@map-worker/shapefile";
 
-const fetcher: ShapefileFetcher = async (url, { signal }) =>
-  fetch(`/files?from=${encodeURIComponent(url)}`, { signal, credentials: "include" });
+const fetcher: ShapefileFetcher = async (url, { signal, headers = {} }) =>
+  fetch(`/files?from=${encodeURIComponent(url)}`, { signal, headers, credentials: "include" });
 
 export default fetcher;
 ```
 
+The `headers` have the `Range` for a part of a large file. A proxy has to pass that on, or the file is loaded whole.
+
 ## Large files
 
-What cannot be seen in an image is left out before it is drawn: shapes and parts of shapes that are outside, and positions that are less than half a pixel apart. All shores of the world in full resolution, with 9.5 million positions in 161 MB, are loaded within 2 to 6 seconds from a fast server. After that, an image of 256 by 256 pixels takes 10 to 40 ms in Chromium and Firefox, and 40 to 190 ms in WebKit.
+A `.shp` on a server with more than 1 MB is read in parts: only the shapes that the map needs, once it needs them. The table is loaded with the first click.
+
+- **The server has to answer range requests,** as most servers for files do. Otherwise the file is loaded whole.
+- **It needs the `.shx`,** which says where each record is. Without it, the file is loaded whole.
+- **A `.qix` makes it much faster.** It says which shapes are where. Without it, or an `.sbn` of ArcGIS, the first image has to look at every shape, and the status has a warning. `ogrinfo` makes one: `ogrinfo roads.shp -sql "CREATE SPATIAL INDEX ON roads"`.
+- **Deleted records are drawn,** since only the table knows them. A click does not give them.
+- **Shapes stay in memory,** up to 200 MB for all layers together, or as many bytes as `cacheBytes` of `shapefile()` says. Those that were not used for longest go first.
+- **When the file changes on the server,** the layer is loaded again.
+
+Files of the user with more than 50 MB are read in parts as well. What is loaded whole can have up to 250 MB for each shapefile, unpacked, or as many bytes as `maxBytes` says.
+
+For a server that is far away, `requests` of a layer sets how the parts are asked for, such as `{ maxGap: 65_536, atOnce: 8 }`.
+
+### Files for each scale
+
+Far away, a map needs nearly all shapes of a file, but only little of each. So a large file needs coarser ones beside it, as a layer with `levels`:
+
+```ts
+shapefile({
+  url: "/shapefile.js",
+  layers: [
+    {
+      name: "shores",
+      levels: [
+        { data: "/GSHHS_f_L1.shp", maxScaleDenominator: 1_000_000 },
+        { data: "/GSHHS_i_L1.shp", maxScaleDenominator: 20_000_000 },
+        { data: "/GSHHS_c_L1.shp" },
+      ],
+    },
+  ],
+});
+```
+
+- **The nearest scale comes first,** and each level is used up to its `maxScaleDenominator`. When the last one has one too, the layer is empty beyond it, and nothing is read. That works with a single level as well.
+- **Each file is opened when the map needs it.** Until then, a coarser one is drawn in its place.
+- **Clicks only have an `id` on the first level,** since a shape has another number in each file.
+
+These are the shores of the world of [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/), with 161 MB in full resolution. On a network with 50 Mbit/s that takes 20 ms to answer, the first map of 1536 by 1024 pixels is there after:
+
+| Map                          | Chromium | Firefox | WebKit |
+| ---------------------------- | -------- | ------- | ------ |
+| The full file, at zoom 10    | 6.0 s    | 7.0 s   | 6.4 s  |
+| The world, from a small file | 0.2 s    | 0.2 s   | 0.5 s  |
+
+The full file has Europe, Asia and Africa as one shape of 19 MB, which every map of a coast there needs. When the map is moved after that, it is there within 0.1 seconds if the shapes are in memory.

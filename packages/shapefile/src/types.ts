@@ -1,9 +1,50 @@
 /** Shared public types of @map-worker/shapefile. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureStyle, FoundFeature } from "@map-worker/features";
+import type { FeatureStyle } from "@map-worker/features";
 
-/** A layer with one shapefile. */
-export interface ShapefileLayer {
+/** Where a shapefile is. */
+export interface ShapefileData {
+  /**
+   * The URL of a `.shp` or a zip, a `Blob` of one of them, or a list of files as from an
+   * `<input>`. For a URL of a `.shp`, the worker also loads the files beside it: `.dbf`, `.prj` and
+   * `.cpg`, and for a large one `.shx` and `.qix` or `.sbn`. In a `load` request, a URL has to be a
+   * complete one, since the worker does not know the page.
+   */
+  readonly data: string | Blob | readonly File[];
+  /** Which shapefile it is, when a zip or a list has several, such as `"data/roads"`. */
+  readonly path?: string;
+}
+
+/** One of several shapefiles with the same in it, for some scales. */
+export interface ShapefileLevel extends ShapefileData {
+  /**
+   * The scale at which it ends, such as 1,000,000 for 1:1,000,000. It is not used at that scale
+   * itself. A larger one is further away.
+   *
+   * @defaultValue None: also from as far as can be.
+   */
+  readonly maxScaleDenominator?: number;
+}
+
+/** How files are asked for, when they are read in parts. */
+export interface ShapefileRequests {
+  /**
+   * Parts with at most this many bytes between them come with one request. More of it is faster
+   * with a server that is far away, and slower with one that is near.
+   *
+   * @defaultValue `16384`
+   */
+  readonly maxGap?: number;
+  /**
+   * How many requests for the same file there can be at the same time.
+   *
+   * @defaultValue `8`
+   */
+  readonly atOnce?: number;
+}
+
+/** What all layers have. */
+export interface ShapefileLayerDetails {
   /** What the layer is asked for with. No two layers in a worker have the same. */
   readonly name: string;
   /**
@@ -12,14 +53,6 @@ export interface ShapefileLayer {
    * @defaultValue The name.
    */
   readonly title?: string;
-  /**
-   * The URL of a `.shp` or a zip, a `Blob` of one of them, or a list of files as from an
-   * `<input>`. For a URL of a `.shp`, the worker also loads the `.dbf`, `.prj` and `.cpg` beside it.
-   * In a `load` request, a URL has to be a complete one, since the worker does not know the page.
-   */
-  readonly data: string | Blob | readonly File[];
-  /** Which shapefile it is, when a zip or a list has several, such as `"data/roads"`. */
-  readonly path?: string;
   /** How its shapes look, as for the layers of `@map-worker/features`. */
   readonly style?: FeatureStyle;
   /**
@@ -28,6 +61,35 @@ export interface ShapefileLayer {
    * @defaultValue What the `.cpg` or the table says, or else UTF-8 or Windows-1252.
    */
   readonly encoding?: string;
+  /** How its files are asked for, when they are read in parts. */
+  readonly requests?: ShapefileRequests;
+}
+
+/**
+ * A layer: with one shapefile as its `data`, or with several in `levels`, the one for the nearest
+ * scales first. An image has the first level that fits its scale, and beyond the last one it is
+ * empty. Until a level is there, one for further away is drawn in its place.
+ */
+export type ShapefileLayer = ShapefileLayerDetails &
+  (
+    | (ShapefileData & { readonly levels?: undefined })
+    | {
+        readonly levels: readonly ShapefileLevel[];
+        readonly data?: undefined;
+        readonly path?: undefined;
+      }
+  );
+
+/** A record that is at a pixel, as in GeoJSON. */
+export interface FoundRecord {
+  readonly type: "Feature";
+  /**
+   * The number of the record in the file, from 1. With `levels`, only those of the first one have
+   * it, since the same shape has another number in each file.
+   */
+  readonly id?: string;
+  readonly geometry: null;
+  readonly properties: Readonly<Record<string, unknown>>;
 }
 
 /** How the loading of a layer goes. */
@@ -43,14 +105,22 @@ export type ShapefileStatus =
       readonly type: "loaded";
       /** How long it took. */
       readonly milliseconds: number;
-      /** How many records have a shape. */
+      /**
+       * How many shapes there are. For a file that is read in parts, this is the number of its
+       * records. With `levels`, it is that of the file with the most.
+       */
       readonly shapes: number;
-      /** How many parts of the files could not be read, or had to be repaired. */
+      /** How many parts of the files could not be read, or had to be repaired, so far. */
       readonly problems: number;
+      /** How many bytes were read so far. A large file is read further as the map needs it. */
+      readonly read: number;
       /** The box around all shapes, in degrees. There is none without a shape. */
       readonly bbox?: BoundingBox;
-      /** Why the shapes can be somewhat beside their place, for people. */
-      readonly warning?: string;
+      /**
+       * What could be better, for people: the shapes can be somewhat beside their place, or it takes
+       * long to find them.
+       */
+      readonly warnings: readonly string[];
     }
   | {
       readonly type: "failed";
@@ -64,7 +134,11 @@ export type ShapefileStatus =
  */
 export type ShapefileFetcher = (
   url: string,
-  init: { readonly signal: AbortSignal },
+  init: {
+    readonly signal: AbortSignal;
+    /** Has the `Range` for a part of a file. The server has to get it. */
+    readonly headers?: Readonly<Record<string, string>>;
+  },
 ) => Promise<Response>;
 
 /** What the plugin and the page say to each other. */
@@ -76,8 +150,10 @@ export interface ShapefileContract extends PluginContract {
         readonly proxy?: string;
         /** The complete URL of a module that downloads, which the worker imports. */
         readonly fetcher?: string;
-        /** The most bytes that the files of a layer can have, unpacked. */
+        /** The most bytes that a shapefile can have that is loaded whole, unpacked. */
         readonly maxBytes?: number;
+        /** How much of the shapes of large files stays in memory, in bytes. */
+        readonly cacheBytes?: number;
       }
     | undefined;
   readonly messages: never;
@@ -99,13 +175,10 @@ export interface ShapefileContract extends PluginContract {
     readonly status: ShapefileStatus;
   };
   readonly info: {
-    /**
-     * What is at a pixel, the topmost first. The `id` of each is the number of its record in the
-     * file, from 1. The `geometry` is `null`.
-     */
+    /** What is at a pixel, the topmost first. */
     readonly "application/geo+json": {
       readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
+      readonly features: readonly FoundRecord[];
     };
   };
 }

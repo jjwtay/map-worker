@@ -1,6 +1,6 @@
 import type { ClientPlugin, PluginHandle } from "@map-worker/core";
 
-import type { ShapefileContract, ShapefileLayer } from "../types.js";
+import type { ShapefileContract, ShapefileData, ShapefileLayer } from "../types.js";
 
 /** The options of {@link shapefile}. */
 export interface ShapefileOptions {
@@ -28,19 +28,33 @@ export interface ShapefileOptions {
    */
   readonly fetcher?: string | URL;
   /**
-   * The most bytes that the files of a layer can have together, unpacked. A layer with more fails.
+   * The most bytes that a shapefile can have that is loaded whole, all of its files together and
+   * unpacked: one in a zip, or on a server that has no parts. A layer with more fails.
    *
    * @defaultValue `250_000_000`
    */
   readonly maxBytes?: number;
+  /**
+   * How much of the shapes of large files stays in memory, in bytes, for all layers together. An
+   * image that needs more is still complete, but the next one reads them again.
+   *
+   * @defaultValue `200_000_000`
+   */
+  readonly cacheBytes?: number;
 }
 
-/** The layer with a URL that the worker, whose own base is another one, can load. */
-function forWorker(layer: ShapefileLayer): ShapefileLayer {
-  const { data } = layer;
+/** The same with a URL that the worker, whose own base is another one, can load. */
+function complete<T extends ShapefileData>(source: T): T {
+  const { data } = source;
   return typeof data === "string"
-    ? { ...layer, data: new URL(data, document.baseURI).href }
-    : layer;
+    ? { ...source, data: new URL(data, document.baseURI).href }
+    : source;
+}
+
+function forWorker(layer: ShapefileLayer): ShapefileLayer {
+  return layer.levels === undefined
+    ? complete(layer)
+    : { ...layer, levels: layer.levels.map(complete) };
 }
 
 /**
@@ -65,6 +79,7 @@ export function shapefile({
   proxy,
   fetcher,
   maxBytes,
+  cacheBytes,
 }: ShapefileOptions): ClientPlugin<PluginHandle<ShapefileContract>> {
   return async (worker) =>
     worker.addPlugin<ShapefileContract>({
@@ -73,6 +88,7 @@ export function shapefile({
         layers: layers.map(forWorker),
         ...(proxy !== undefined && { proxy }),
         ...(maxBytes !== undefined && { maxBytes }),
+        ...(cacheBytes !== undefined && { cacheBytes }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
       },
     });

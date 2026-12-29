@@ -1,25 +1,78 @@
 /** Finds the files of a layer: on a server, in a zip, or among those that the user has chosen. */
+import type { ReadRange } from "@shapefile-ts/parser";
 import { fflateAdapter } from "@shapefile-ts/zip-adapter-fflate";
 
-import type { ShapefileLayer } from "../types.js";
+import type { ShapefileData } from "../types.js";
+import { loadWhole, openRemote } from "./remote-file.js";
 import type { Web } from "./web.js";
 
-/** The files that are used, by their extension. */
-const EXTENSIONS = ["shp", "dbf", "prj", "cpg", "dbt", "fpt"] as const;
-type Extension = (typeof EXTENSIONS)[number];
-/** Those that are asked for beside a `.shp` on a server. Few tables have memos. */
-const BESIDE = ["dbf", "prj", "cpg"] as const;
-
+/** A file that is in memory, or on the computer of the user. */
 type Content = Uint8Array<ArrayBuffer> | Blob;
+type Source = Content | ReadRange;
+
+/** The table, with what is needed to read it. */
+export interface TableFiles {
+  readonly dbf?: Source;
+  readonly cpg?: Content;
+  readonly dbt?: Content;
+  readonly fpt?: Content;
+}
+/** The shapes, with what is needed to find them. */
+export interface ShapeFiles {
+  readonly shp: Source;
+  readonly shx?: Source;
+  readonly qix?: Source;
+  readonly sbn?: Source;
+  readonly prj?: Content;
+}
 /** The files of one shapefile. */
-export type Files = Partial<Record<Extension, Content>> & { readonly shp: Content };
+export interface Files {
+  readonly shapes: ShapeFiles;
+  /** Whether all shapes should be read at once, and stay in memory. */
+  readonly isWhole: boolean;
+  /** The table. When the shapes are read in parts, it is only loaded once this is called. */
+  readonly table: () => Promise<TableFiles>;
+}
 
 export interface FindOptions {
-  /** The most bytes that all files can have together. */
+  /** The most bytes that all files can have together that are loaded whole. */
   readonly maxBytes: number;
   /** Is called with how much there is so far, and how much there will be when that is known. */
   readonly onBytes: (bytes: number, total: number | undefined) => void;
   readonly signal: AbortSignal;
+  /** Whether they were read before, and one of them has changed. */
+  readonly isAgain?: boolean;
+}
+
+/** A `.shp` on a server that is not larger than this is loaded whole, with one request. */
+const FIRST_BYTES = 1_000_000;
+/** The same for an index. All of it is needed sooner or later, and most are smaller. */
+const INDEX_BYTES = 8_000_000;
+/** Files of the user that are not larger than this are read whole, since that is faster later. */
+const WHOLE_BYTES = 50_000_000;
+
+/** The files that are used of a zip or a list, by their extension. */
+const EXTENSIONS = ["shp", "shx", "dbf", "prj", "cpg", "qix", "sbn", "dbt", "fpt"] as const;
+type Extension = (typeof EXTENSIONS)[number];
+type Found = Partial<Record<Extension, Content>> & { readonly shp: Content };
+
+const sizeOf = (content: Content | undefined): number =>
+  content instanceof Blob ? content.size : (content?.length ?? 0);
+
+/** The files that were found, without those that were not. */
+function present<T extends object>(files: { readonly [K in keyof T]: T[K] | undefined }): T {
+  return Object.fromEntries(
+    Object.entries(files).filter(([, content]) => content !== undefined),
+  ) as T;
+}
+
+/** The files of a zip or a list. */
+function filesOf({ shp, shx, dbf, prj, cpg, qix, sbn, dbt, fpt }: Found, isWhole: boolean): Files {
+  return {
+    shapes: present<ShapeFiles>({ shp, shx, prj, qix, sbn }),
+    isWhole,
+    table: async () => present<TableFiles>({ dbf, cpg, dbt, fpt }),
+  };
 }
 
 /** A file with its path, which is read when it is needed. */
@@ -39,6 +92,8 @@ class Progress {
   readonly #options: FindOptions;
   #waiting = 0;
   #bytes = 0;
+  /** How much of it is of files that are loaded whole. */
+  #whole = 0;
   #total: number | undefined = 0;
 
   constructor(options: FindOptions) {
@@ -59,9 +114,11 @@ class Progress {
     this.#tell();
   }
 
-  add(bytes: number): void {
+  /** @param isWhole - Whether it is of a file that is loaded whole. */
+  add(bytes: number, isWhole: boolean): void {
     this.#bytes += bytes;
-    this.#check(this.#bytes);
+    this.#whole += isWhole ? bytes : 0;
+    this.#check(this.#whole);
     this.#tell();
   }
 
@@ -74,61 +131,6 @@ class Progress {
       throw new TooLarge(this.#options.maxBytes);
     }
   }
-}
-
-/** The bytes of an answer. Safari cannot go through a stream with `for await`. */
-async function bodyOf({ body }: Response, progress: Progress): Promise<Uint8Array<ArrayBuffer>> {
-  const reader = body?.getReader();
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  try {
-    for (;;) {
-      const next = await reader?.read();
-      if (next === undefined || next.done) {
-        break;
-      }
-      progress.add(next.value.length);
-      chunks.push(next.value);
-    }
-  } finally {
-    await reader?.cancel().catch(() => {});
-  }
-  return new Uint8Array(await new Blob(chunks).arrayBuffer());
-}
-
-/** Some servers have a page for whatever is not there, with a status as if it were. */
-const isPage = ({ headers }: Response): boolean =>
-  /^text\/html\b/i.test(headers.get("Content-Type") ?? "");
-
-/** Loads a file. Gives nothing for one that is not there, unless it `isNeeded`. */
-async function download(
-  url: string,
-  web: Web,
-  progress: Progress,
-  signal: AbortSignal,
-  isNeeded: boolean,
-): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  progress.asked();
-  const answer = await web.get(url, signal);
-  // S3 answers with 403 when it does not want to say that a file is not there.
-  const isMissing = [403, 404, 410].includes(answer.status) || (answer.ok && isPage(answer));
-  if (!answer.ok || isMissing) {
-    await answer.body?.cancel();
-    if (isMissing && !isNeeded) {
-      progress.answered(0);
-      return undefined;
-    }
-    throw new Error(
-      answer.ok
-        ? `The server answered with a web page, and not with "${url}"`
-        : `The server answered to "${url}" with status ${answer.status}`,
-    );
-  }
-  // The length is that of what is sent, which is less than what arrives here when it is compressed.
-  const length = answer.headers.get("Content-Encoding")
-    ? null
-    : answer.headers.get("Content-Length");
-  progress.answered(length === null ? undefined : Number(length));
-  return bodyOf(answer, progress);
 }
 
 const SHP = /\.shp$/i;
@@ -144,23 +146,86 @@ function besides(url: string, extension: string): string {
   return address.href;
 }
 
+/** Loads files from a server, and counts what comes. */
+class Loader {
+  readonly #web: Web;
+  readonly #progress: Progress;
+  readonly #options: { readonly signal: AbortSignal; readonly isAgain: boolean };
+
+  constructor(web: Web, options: FindOptions, signal = options.signal) {
+    this.#web = web;
+    this.#progress = new Progress(options);
+    this.#options = { signal, isAgain: options.isAgain ?? false };
+  }
+
+  async whole(url: string, isNeeded: boolean): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    return loadWhole(url, this.#web, this.#asked(isNeeded, true));
+  }
+
+  /** The file, or a function that reads its parts when it is larger than `firstBytes`. */
+  async open(
+    url: string,
+    firstBytes: number,
+    isNeeded = false,
+  ): Promise<Uint8Array<ArrayBuffer> | ReadRange | undefined> {
+    return openRemote(url, this.#web, { firstBytes, ...this.#asked(isNeeded, false) });
+  }
+
+  #asked(isNeeded: boolean, isWhole: boolean) {
+    let isAll = isWhole;
+    this.#progress.asked();
+    return {
+      ...this.#options,
+      isNeeded,
+      onAnswer: (isAnswerWhole: boolean, bytes: number | undefined) => {
+        isAll ||= isAnswerWhole;
+        this.#progress.answered(bytes);
+      },
+      onBytes: (count: number) => this.#progress.add(count, isAll),
+    };
+  }
+}
+
+/**
+ * Opens a `.shp` on a server. A large one is read in parts, when the server has parts and there is a
+ * `.shx`. Without that, all of it would have to be read to find the first shape.
+ */
 async function fromServer(url: string, web: Web, options: FindOptions): Promise<Files> {
-  const progress = new Progress(options);
   // When one of them fails, the others are not needed any more.
   const own = new AbortController();
-  const signal = AbortSignal.any([options.signal, own.signal]);
+  const loader = new Loader(web, options, AbortSignal.any([options.signal, own.signal]));
+  const beside = (extension: string): string => besides(url, extension);
   try {
-    const [shp, ...others] = await Promise.all([
-      download(url, web, progress, signal, true),
-      ...BESIDE.map(async (extension) =>
-        download(besides(url, extension), web, progress, signal, false),
-      ),
+    const [start, shx, qix, prj] = await Promise.all([
+      loader.open(url, FIRST_BYTES, true),
+      loader.open(beside("shx"), INDEX_BYTES),
+      loader.open(beside("qix"), INDEX_BYTES),
+      loader.whole(beside("prj"), false),
     ]);
-    const found = BESIDE.flatMap((extension, index) => {
-      const content = others[index];
-      return content === undefined ? [] : [[extension, content] as const];
-    });
-    return { shp: shp ?? new Uint8Array(0), ...Object.fromEntries(found) };
+    if (typeof start === "function" && shx !== undefined) {
+      const sbn = qix === undefined ? await loader.open(beside("sbn"), INDEX_BYTES) : undefined;
+      return {
+        shapes: present<ShapeFiles>({ shp: start, shx, qix, sbn, prj }),
+        isWhole: false,
+        table: async () => {
+          const [dbf, cpg] = await Promise.all([
+            loader.open(beside("dbf"), FIRST_BYTES),
+            loader.whole(beside("cpg"), false),
+          ]);
+          return present<TableFiles>({ dbf, cpg });
+        },
+      };
+    }
+    const [shp, dbf, cpg] = await Promise.all([
+      typeof start === "function" ? loader.whole(url, true) : start,
+      loader.whole(beside("dbf"), false),
+      loader.whole(beside("cpg"), false),
+    ]);
+    return {
+      shapes: present<ShapeFiles>({ shp: shp ?? new Uint8Array(0), prj }),
+      isWhole: true,
+      table: async () => present<TableFiles>({ dbf, cpg }),
+    };
   } catch (error) {
     own.abort();
     throw error;
@@ -229,7 +294,7 @@ async function fromEntries(
   entries: readonly Entry[],
   path: string | undefined,
   { maxBytes, onBytes, signal }: FindOptions,
-): Promise<Files> {
+): Promise<Found> {
   const name = chosen(entries, path);
   const found: Partial<Record<Extension, Content>> = {};
   let bytes = 0;
@@ -238,15 +303,32 @@ async function fromEntries(
     if (entry !== undefined) {
       const content = await entry.read(maxBytes - bytes);
       signal.throwIfAborted();
-      bytes += content instanceof Blob ? content.size : content.length;
-      if (bytes > maxBytes) {
-        throw new TooLarge(maxBytes);
-      }
+      bytes += sizeOf(content);
       found[extension] = content;
     }
   }
   onBytes(bytes, bytes);
   return { ...found, shp: found.shp ?? new Uint8Array(0) };
+}
+
+/** Those of the user can stay where they are, and be read in parts. */
+async function fromUser(
+  entries: readonly Entry[],
+  path: string | undefined,
+  options: FindOptions,
+): Promise<Files> {
+  // Nothing is read yet, so there is no limit and no progress.
+  const found = await fromEntries(entries, path, {
+    ...options,
+    maxBytes: Infinity,
+    onBytes: () => {},
+  });
+  const bytes = sizeOf(found.shp) + sizeOf(found.dbf);
+  const isWhole = bytes <= WHOLE_BYTES;
+  if (isWhole && bytes > options.maxBytes) {
+    throw new TooLarge(options.maxBytes);
+  }
+  return filesOf(found, isWhole);
 }
 
 /** A zip, or a `.shp` alone. */
@@ -260,21 +342,22 @@ async function fromContent(
     throw new Error("The file is empty");
   }
   if (startsWith(start, 0x50, 0x4b)) {
-    return fromEntries(await entriesOfZip(content, options.maxBytes), path, options);
+    const entries = await entriesOfZip(content, options.maxBytes);
+    return filesOf(await fromEntries(entries, path, options), true);
   }
   if (!startsWith(start, 0, 0, 0x27, 0x0a)) {
     throw new Error("The file is neither a .shp nor a zip");
   }
-  return fromEntries([{ path: "file.shp", read: async () => content }], undefined, options);
+  return fromUser([{ path: "file.shp", read: async () => content }], undefined, options);
 }
 
 /**
- * Finds the files of a layer, and loads those that are on a server or in a zip.
+ * Finds the files of a shapefile, and loads those that have to be in memory.
  *
  * @throws Error with a message for people.
  */
 export async function findFiles(
-  { data, path }: Pick<ShapefileLayer, "name" | "data" | "path">,
+  { data, path }: ShapefileData,
   web: Web,
   options: FindOptions,
 ): Promise<Files> {
@@ -282,7 +365,7 @@ export async function findFiles(
     if (SHP.test(new URL(data).pathname)) {
       return fromServer(data, web, options);
     }
-    const content = await download(data, web, new Progress(options), options.signal, true);
+    const content = await new Loader(web, options).whole(data, true);
     return fromContent(content ?? new Uint8Array(0), path, options);
   }
   if (data instanceof Blob) {
@@ -291,7 +374,7 @@ export async function findFiles(
   const [only] = data;
   return only !== undefined && data.length === 1 && !/\.(?:dbf|prj|cpg)$/i.test(only.name)
     ? fromContent(only, path, options)
-    : fromEntries(
+    : fromUser(
         data.map((file) => ({ path: file.name, read: async () => file })),
         path,
         options,

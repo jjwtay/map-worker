@@ -1,10 +1,13 @@
 /** Finds out from the `.prj` where the positions of a file are. */
+import type { BoundingBox } from "@map-worker/core/plugin";
 import { type Crs, parseWkt, type Project, readCrs, type WktNode } from "@shapefile-ts/parser";
-import { projectionOf, WEB_MERCATOR } from "@map-worker/features/drawing";
+import { fromDegrees, projectionOf, WEB_MERCATOR } from "@map-worker/features/drawing";
 
 export interface Placement {
   /** Makes degrees of the positions. Without it, they are in degrees already. */
   readonly project?: Project;
+  /** Makes a box in degrees one of the file. */
+  readonly toFile?: (box: BoundingBox) => BoundingBox;
   /** Why the shapes can be somewhat beside their place. */
   readonly warning?: string;
 }
@@ -49,8 +52,11 @@ export function placementOf(prj: string | undefined): Placement {
   }
   const { crs, meridian } = read(prj);
   if (crs.epsg === 3857) {
-    const { longitude, latitude } = projectionOf(WEB_MERCATOR);
-    return { project: (x, y) => [longitude(x), latitude(y)] };
+    const projection = projectionOf(WEB_MERCATOR);
+    return {
+      project: (x, y) => [projection.longitude(x), projection.latitude(y)],
+      toFile: (box) => fromDegrees(projection, box, 0),
+    };
   }
   if (!crs.isDegrees || meridian !== 0) {
     throw new Error(
