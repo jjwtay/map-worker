@@ -62,7 +62,9 @@ Nearly all of it is waiting, about half a second for each answer, so it depends 
 | 12      | 4.1 s | 29 s               |
 | 24      | 2.5 s | 18 s               |
 
-NWS refused none of them. **Agreed:** 24 at once.
+NWS refused none of these 100, but **more at once is not safe.** Trials of all 713 alerts with 24 at once, in two browsers at the same time, worked once. The next one, a few minutes later, was refused for 207 and 79 alerts, and then NWS blocked the address with status 403. Which rate it allows is not known. **So it stays at 6,** which loaded all alerts, and after 6 failures in a row the server is not asked for the others until the next loading.
+
+With shapes, on a local server that waits half a second before each of 713 alerts, 6 at once: 60 seconds in Chromium and in WebKit, and no image of the map took longer than 62 and 151 ms.
 
 ### Shapes of zones
 
@@ -70,7 +72,7 @@ The 606 alerts name 954 different zones. NWS gives the shape of each one, and pa
 
 - **One request for each zone.** The request for several zones gave no shapes, also when asked for them.
 - **They are very detailed:** the mean of 60 zones was 13.6 kB with gzip, and the largest one had 17,928 positions. All 954 would be about 13 MB.
-- **There are some 8,000 zones** in all: 4,779 for forecasts and 3,269 counties.
+- **There are some 8,600 zones** in all, as shapefiles too, which are the source of the file: 4,779 for forecasts and 3,269 counties.
 
 With fewer positions, for the same 60 kinds of zones:
 
@@ -110,7 +112,7 @@ shapes: {
 ## Loading
 
 - **Every 2 minutes by default,** and never more than once a minute. A warning of a tornado is short, so the 5 minutes of `avwx` are too long.
-- **The feed first, then the alerts that are new or have another `updated`,** 24 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
+- **The feed first, then the alerts that are new or have another `updated`,** 6 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
 - **They are shown as they come,** in groups, and not only when all are there. The status says how many are still missing.
 - **One alert that cannot be read does not stop the others.** It is counted in `problems`.
 - **The messages are those of `avwx`:** `status` as an event and a request, and `refresh`.
@@ -175,7 +177,7 @@ Each step is a pull request, with tests first. The tests use documents of their 
 
 1. **The shared code:** from `avwx` to `features`, without any other change. **Done.**
 2. **The alerts:** loading, what is in force, drawing, clicks and WFS, for alerts with a shape. Then the first load is measured in a browser. **Done,** and [measured](#the-first-load-in-a-browser).
-3. **The shapes for codes,** and the script that makes the file of the zones.
+3. **The shapes for codes,** and the script that makes the file of the zones. **Done.** The borders of neighbors stay the same, so there are no gaps.
 4. **The legend, the demo and the documentation.** Then the release.
 
 ## Decided
