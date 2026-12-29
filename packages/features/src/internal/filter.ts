@@ -1,11 +1,14 @@
-/** Runs filters on the properties of features. */
+/** Runs filters on features. */
 import {
+  type BoundingBox,
   type FeatureField,
   type FeatureFilter,
   type FeatureValue,
   MapWorkerError,
 } from "@map-worker/core/plugin";
 
+import { around } from "./edge-tree.js";
+import { spatialTestOf } from "./spatial.js";
 import { comparable } from "./values.js";
 
 /** The conditions that there are here. */
@@ -21,12 +24,29 @@ export const FILTERS = [
   ">=",
   "like",
   "isNull",
+  "intersects",
+  "disjoint",
+  "dwithin",
 ] as const satisfies readonly FeatureFilter["op"][];
 
 type Properties = Readonly<Record<string, FeatureValue>>;
 
-/** As in SQL, it is not known whether `null` fulfills a condition: then it gives `undefined`. */
-type Test = (properties: Properties) => boolean | undefined;
+/** What a condition can be about. */
+export interface Tested {
+  readonly properties: Properties;
+  readonly wkb: Uint8Array | undefined;
+  readonly box?: BoundingBox;
+}
+
+/** A filter that is ready to be used. */
+export interface Condition {
+  /** As in SQL, it is not known whether `null` fulfills a condition: then it gives `undefined`. */
+  readonly test: (feature: Tested) => boolean | undefined;
+  /** What the box of each feature touches that fulfills it. Without it, any can. */
+  readonly box?: BoundingBox;
+  /** Whether it looks at geometries, which takes longer. */
+  readonly isSpatial: boolean;
+}
 
 type Comparison = Extract<FeatureFilter, { readonly value: unknown }>;
 
@@ -49,38 +69,78 @@ function patternOf(like: string): RegExp {
   return new RegExp(`^${source}$`, "su");
 }
 
-/** Makes a function of a filter. */
-export function testOf(filter: FeatureFilter, fields: readonly FeatureField[]): Test {
+/** How large a box is, to find the one with the fewest features. */
+const sizeOf = ([west, south, east, north]: BoundingBox): number => east - west + (north - south);
+
+/** The smallest of the boxes, when there are any. */
+export function smallest(boxes: readonly (BoundingBox | undefined)[]): BoundingBox | undefined {
+  return boxes
+    .filter((box) => box !== undefined)
+    .reduce<BoundingBox | undefined>(
+      (best, box) => (best === undefined || sizeOf(box) < sizeOf(best) ? box : best),
+      undefined,
+    );
+}
+
+/** All or one of the conditions, those first that are fast. */
+function combined(op: "and" | "or", all: readonly Condition[]): Condition {
+  const conditions = all.toSorted((a, b) => Number(a.isSpatial) - Number(b.isSpatial));
+  const decides = op === "or";
+  const test: Condition["test"] = (feature) => {
+    let isKnown = true;
+    for (const condition of conditions) {
+      const result = condition.test(feature);
+      if (result === decides) {
+        return decides;
+      }
+      isKnown &&= result !== undefined;
+    }
+    return isKnown ? !decides : undefined;
+  };
+  const boxes = conditions.map(({ box }) => box).filter((box) => box !== undefined);
+  // A feature that touches two boxes need not touch what is in both, so one of them has to do.
+  const box =
+    op === "and" ? smallest(boxes) : boxes.length === conditions.length ? around(boxes) : undefined;
+  return {
+    test,
+    ...(box !== undefined && { box }),
+    isSpatial: conditions.some(({ isSpatial }) => isSpatial),
+  };
+}
+
+/** A condition on the properties. */
+const onProperties = (test: (properties: Properties) => boolean | undefined): Condition => ({
+  test: ({ properties }) => test(properties),
+  isSpatial: false,
+});
+
+/** Makes a condition of a filter. */
+export function conditionOf(filter: FeatureFilter, fields: readonly FeatureField[]): Condition {
   switch (filter.op) {
-    case "and": {
-      const tests = filter.filters.map((one) => testOf(one, fields));
-      return (properties) => {
-        const results = tests.map((test) => test(properties));
-        return results.includes(false) ? false : results.includes(undefined) ? undefined : true;
-      };
-    }
-    case "or": {
-      const tests = filter.filters.map((one) => testOf(one, fields));
-      return (properties) => {
-        const results = tests.map((test) => test(properties));
-        return results.includes(true) ? true : results.includes(undefined) ? undefined : false;
-      };
-    }
+    case "and":
+    case "or":
+      return combined(
+        filter.op,
+        filter.filters.map((one) => conditionOf(one, fields)),
+      );
     case "not": {
-      const test = testOf(filter.filter, fields);
-      return (properties) => {
-        const result = test(properties);
-        return result === undefined ? undefined : !result;
+      const { test, isSpatial } = conditionOf(filter.filter, fields);
+      return {
+        test: (feature) => {
+          const result = test(feature);
+          return result === undefined ? undefined : !result;
+        },
+        isSpatial,
       };
     }
     case "isNull":
-      return (properties) => (properties[filter.field] ?? null) === null;
+      return onProperties((properties) => (properties[filter.field] ?? null) === null);
     case "like": {
       const pattern = patternOf(filter.pattern);
-      return (properties) => {
+      return onProperties((properties) => {
         const value = properties[filter.field] ?? null;
         return value === null ? undefined : pattern.test(String(value));
-      };
+      });
     }
     case "=":
     case "<>":
@@ -96,12 +156,23 @@ export function testOf(filter: FeatureFilter, fields: readonly FeatureField[]): 
         throw new MapWorkerError("InvalidFilter", message);
       }
       const compare = COMPARE[op];
-      return (properties) => {
+      return onProperties((properties) => {
         const value = comparable(properties[field] ?? null, type);
         return value === undefined ? undefined : compare(value, expected);
+      });
+    }
+    default: {
+      const spatial = spatialTestOf(filter);
+      if (spatial === undefined) {
+        throw new MapWorkerError("InvalidFilter", `"${filter.op}" is not possible here`);
+      }
+      const { test, box } = spatial;
+      return {
+        test: (feature) =>
+          feature.wkb === undefined ? undefined : test({ wkb: feature.wkb, box: feature.box }),
+        ...(box !== undefined && { box }),
+        isSpatial: true,
       };
     }
-    default:
-      throw new MapWorkerError("InvalidFilter", `"${filter.op}" is not possible here`);
   }
 }

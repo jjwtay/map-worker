@@ -202,6 +202,24 @@ describe("the rules of a layer", () => {
     expect(await colors(client)).toEqual([RED, CLEAR, CLEAR]);
   });
 
+  it("can be for what is in an area, or near a place", async () => {
+    const near = { op: "dwithin", geometry: point(-1), meters: 50_000 } as const;
+    const { client, wfs: editor } = await start([{ filter: near, style: blue }]);
+    expect(await colors(client)).toEqual([BLUE, CLEAR, CLEAR]);
+    const line = {
+      type: "LineString",
+      coordinates: [
+        [-0.5, 0],
+        [2, 0],
+      ],
+    } as const;
+    const { features: found } = await editor.getFeature({
+      typeName: "towns",
+      filter: { op: "intersects", geometry: line },
+    });
+    expect(found.map(({ id }) => id)).toEqual(["large", "unknown"]);
+  });
+
   it("make an edit reach as far as the largest of them", async () => {
     const { client, wfs: editor } = await start([{ filter: many, style: { pointRadius: 15 } }]);
     // The town in the middle reaches into the image to the east of it.
@@ -216,7 +234,7 @@ describe("the rules of a layer", () => {
     const message = expect.stringMatching(/rule 2 .*"towns"/u);
     const field = { op: "=", field: "peple", value: 1 } as const;
     const inside = { op: "not", filter: { op: "and", filters: [field] } } as const;
-    const spatial = { op: "intersects", geometry: point(0) } as const;
+    const spatial = { op: "intersects", geometry: point(Number.NaN) } as const;
     for (const filter of [
       field,
       inside,

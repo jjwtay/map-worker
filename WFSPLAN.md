@@ -267,7 +267,7 @@ The nearest place of an edge is found on a plane around the other shape. That is
 
 ### How it works
 
-- **The index first.** A condition gives a box that a feature has to touch: that of the geometry, and for `dwithin` a larger one. With `and` it is where all of the boxes overlap, and with `or` the box around them. `disjoint` and `not` have none, so they look at all features.
+- **The index first.** A condition gives a box that a feature has to touch: that of the geometry, and for `dwithin` a larger one. With `and` it is the smallest of the boxes, since a large feature can touch two that are far from each other. With `or` it is the box around them. `disjoint` and `not` have none, so they look at all features.
 - **Then an exact test** of those that are left. Most are answered by their box, or by the first edge that crosses.
 - **The geometry is prepared once** for each query, with its edges in order, so that one with thousands of positions is not gone through for each feature. For a rule it is kept, since each tile asks again.
 - **Which side of a line a point is on is calculated exactly,** with more digits when the usual ones do not say. Otherwise neighbors that touch would sometimes overlap.

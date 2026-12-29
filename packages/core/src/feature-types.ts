@@ -46,10 +46,15 @@ export type FeatureFilter =
   /** `%` is any text, and `_` any character. */
   | { readonly op: "like"; readonly field: string; readonly pattern: string }
   | { readonly op: "isNull"; readonly field: string }
+  /**
+   * How the feature lies to the geometry: `within` is for features that are within it, and `contains`
+   * for those that have it in them.
+   */
   | {
       readonly op: "intersects" | "within" | "contains" | "disjoint";
       readonly geometry: FeatureGeometry;
     }
+  /** Features that are at most so many meters from the geometry. */
   | { readonly op: "dwithin"; readonly geometry: FeatureGeometry; readonly meters: number };
 
 /** What a layer says about its features. */

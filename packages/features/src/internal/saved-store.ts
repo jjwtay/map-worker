@@ -70,21 +70,21 @@ export class SavedStore implements FeatureStore {
     return this.#tables.describe(layer);
   }
 
-  async query(query: FeatureQuery, _signal: AbortSignal): Promise<FeaturePage> {
-    return this.#tables.query(query);
+  async query(query: FeatureQuery, signal: AbortSignal): Promise<FeaturePage> {
+    return this.#tables.query(query, signal);
   }
 
-  async count(selection: FeatureSelection, _signal: AbortSignal): Promise<number> {
-    return this.#tables.count(selection);
+  async count(selection: FeatureSelection, signal: AbortSignal): Promise<number> {
+    return this.#tables.count(selection, signal);
   }
 
   async shapes(
     layer: string,
     boxes: readonly BoundingBox[],
-    _signal: AbortSignal,
+    signal: AbortSignal,
     filters?: readonly (FeatureFilter | undefined)[],
   ): Promise<readonly (readonly Shape[])[]> {
-    return this.#tables.shapes(layer, boxes, filters);
+    return this.#tables.shapes(layer, boxes, signal, filters);
   }
 
   /** Makes the edits after those that came before, whose changes they build on. */
