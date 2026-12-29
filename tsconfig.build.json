@@ -20,6 +20,9 @@
       "path": "packages/cap-alerts/tsconfig.build.json"
     },
     {
+      "path": "packages/gpx/tsconfig.build.json"
+    },
+    {
       "path": "packages/wms/tsconfig.build.json"
     },
     {

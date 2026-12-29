@@ -26,6 +26,9 @@ export default defineConfig({
       "@cap-alerts-ts/lifecycle",
       "@cap-alerts-ts/parser",
       "@cap-alerts-ts/symbols",
+      "@gpx-ts/extensions/topografix-style",
+      "@gpx-ts/parser",
+      "@gpx-ts/stats",
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
@@ -42,6 +45,7 @@ export default defineConfig({
       // It has a newer one than the examples.
       "@map-worker/avwx > @xmlez/adapter-sax",
       "@map-worker/cap-alerts > @xmlez/adapter-sax",
+      "@map-worker/gpx > @xmlez/adapter-sax",
     ],
   },
   resolve: {
