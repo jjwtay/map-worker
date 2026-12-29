@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/wmts",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "WMTS for @map-worker/core: a WMTS server in a web worker, and its client.",
   "license": "MIT",
   "repository": {
@@ -42,7 +42,7 @@
     "@wmts-ts/wmts100": "^0.3.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.10.0"
+    "@map-worker/core": "^0.11.0"
   },
   "engines": {
     "node": ">=20"

@@ -1,5 +1,15 @@
 # @map-worker/features
 
+## 0.11.0
+
+### Minor Changes
+
+- 477497b: Features can be found by where they are: with `intersects`, `disjoint`, `within`, `contains` and `dwithin` in filters, also in the rules of a layer.
+
+### Patch Changes
+
+- @map-worker/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
