@@ -72,8 +72,30 @@ roads.on("message", ({ layer, status }) => {
 
 - **Degrees are drawn as they are.** A file without a `.prj` has to be in degrees.
 - **Web mercator** is converted.
-- **Other systems,** such as UTM and state plane, are not possible yet. The layer fails with the name of the system, and is never drawn in the wrong place.
-- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a warning.
+- **Other systems,** such as UTM and state plane, need a `projector`. Without one, the layer fails with the name of the system, and is never drawn in the wrong place.
+- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a warning. A `projector` is asked for these as well.
+
+The `projector` is the URL of a module of yours, which the worker imports. It gets the text of the `.prj`, and gives the functions that convert. [proj4](https://github.com/proj4js/proj4js) does that:
+
+```ts
+// src/projector.ts
+import type { ShapefileProjector } from "@map-worker/shapefile";
+import proj4 from "proj4";
+
+const projector: ShapefileProjector = (prj) => proj4(prj, "EPSG:4326");
+
+export default projector;
+```
+
+```ts
+shapefile({ url: "/shapefile.js", projector: "/projector.js" });
+```
+
+- **It has to be a file of its own,** built as the plugin is, with `proj4` in it.
+- **When it gives `undefined`,** it is as if there were none for that file.
+- **Shapes can cross 180 degrees or have a pole inside,** as in files for Alaska and Antarctica. They are drawn on both sides of the map.
+- **Lines are straight on the map,** between the positions of the file. In the system of the file they would be curves, which can be seen for very long ones.
+- **How exact an old datum is** depends on your function. `proj4` needs a grid for some of them, such as NAD27.
 
 ## Clicks
 

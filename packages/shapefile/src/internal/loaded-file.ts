@@ -7,7 +7,12 @@ import {
   type ShapefileReport,
 } from "@shapefile-ts/parser";
 
-import type { ShapefileData, ShapefileLayerDetails, ShapefileStatus } from "../types.js";
+import type {
+  ShapefileData,
+  ShapefileLayerDetails,
+  ShapefileProjector,
+  ShapefileStatus,
+} from "../types.js";
 import type { Budget } from "./budget.js";
 import { union } from "./boxes.js";
 import { type Files, findFiles, type TableFiles } from "./files.js";
@@ -29,6 +34,8 @@ export interface Shared {
   readonly web: Web;
   readonly budget: Budget;
   readonly maxBytes: number;
+  /** The function of the application for other coordinate systems. */
+  readonly projector?: ShapefileProjector | undefined;
 }
 
 export type FileStatus = ShapefileStatus | { readonly type: "waiting" };
@@ -52,7 +59,8 @@ interface Opened {
   readonly source: ShapeSource;
   readonly shapes: number;
   readonly bbox: BoundingBox | undefined;
-  readonly warnings: readonly string[];
+  /** For people. There can be more of them when more was read. */
+  readonly warnings: () => readonly string[];
   readonly problems: Problems;
   readonly milliseconds: number;
   /** The table, which is opened once it is needed. Nothing when there is none that can be read. */
@@ -70,14 +78,15 @@ function checkPlace(prj: string | undefined, bbox: BoundingBox | undefined): voi
   }
 }
 
-/** The box that the header states, in degrees. It can be anything when there are no shapes. */
-function statedBox({ box, type }: OpenShapefile, { project }: Placement): BoundingBox | undefined {
-  if (box === null || type === null || !box.every(Number.isFinite)) {
-    return undefined;
-  }
-  const [west = 0, south = 0] = project?.(box[0], box[1]) ?? box;
-  const [east = 0, north = 0] = project?.(box[2], box[3]) ?? box.slice(2);
-  return west <= east && south <= north ? [west, south, east, north] : undefined;
+/** The box that the header states. It can be anything when there are no shapes. */
+function statedBox({ box, type }: OpenShapefile): BoundingBox | undefined {
+  return box === null ||
+    type === null ||
+    !box.every(Number.isFinite) ||
+    box[0] > box[2] ||
+    box[1] > box[3]
+    ? undefined
+    : box;
 }
 
 /** Makes something once, when it is first asked for. When that fails, it is tried again. */
@@ -128,7 +137,12 @@ export class LoadedFile {
       return this.#status;
     }
     // It is read further, so these numbers change.
-    return { ...this.#status, problems: opened.problems.count, read: this.#read };
+    return {
+      ...this.#status,
+      problems: opened.problems.count,
+      read: this.#read,
+      warnings: opened.warnings(),
+    };
   }
 
   get isLoaded(): boolean {
@@ -220,7 +234,7 @@ export class LoadedFile {
         shapes,
         problems: problems.count,
         read: this.#read,
-        warnings,
+        warnings: warnings(),
         ...(bbox !== undefined && { bbox }),
       };
     } catch (error) {
@@ -253,7 +267,7 @@ export class LoadedFile {
         // The table is only read to find out which records are deleted.
         fields: [],
         projectFrom: (text) => {
-          placement = placementOf(text);
+          placement = placementOf(text, this.#shared.projector);
           return placement.project;
         },
       },
@@ -273,10 +287,12 @@ export class LoadedFile {
             },
           );
     });
-    const shapes = files.isWhole ? await this.#readAll(file, signal) : undefined;
-    const bbox = shapes?.bbox ?? (files.isWhole ? undefined : statedBox(file, placement));
+    const shapes = files.isWhole ? await this.#readAll(file, placement, signal) : undefined;
+    const stated = statedBox(file);
+    const place = files.isWhole ? undefined : placement.within?.(stated);
+    const bbox = files.isWhole ? shapes?.bbox : place === undefined ? stated : place.bbox;
     checkPlace(file.prj, bbox);
-    const { warning, toFile } = placement;
+    const { warning, isConverted, hasFailed } = placement;
     const { qix, sbn } = files.shapes;
     const isSlow =
       !files.isWhole &&
@@ -284,13 +300,17 @@ export class LoadedFile {
       qix === undefined &&
       sbn === undefined;
     return {
-      source: shapes?.source ?? new PartShapes(file, this.#shared.budget, toFile),
+      source:
+        shapes?.source ?? new PartShapes(file, this.#shared.budget, place?.toFile, isConverted),
       shapes: shapes?.count ?? file.count,
       bbox,
       problems,
       table,
-      warnings: [
+      warnings: () => [
         ...(warning === undefined ? [] : [warning]),
+        ...(hasFailed?.() === true
+          ? ["Some positions could not be converted to degrees, and are left out"]
+          : []),
         ...(isSlow
           ? ["There is no .qix beside the .shp, so the first image has to look at every shape"]
           : []),
@@ -301,6 +321,7 @@ export class LoadedFile {
 
   async #readAll(
     file: OpenShapefile,
+    { isConverted }: Placement,
     signal: AbortSignal,
   ): Promise<{
     readonly source: ShapeSource;
@@ -312,7 +333,7 @@ export class LoadedFile {
     let count = 0;
     let bbox: BoundingBox | undefined;
     for await (const { number, shape } of file.records({ signal })) {
-      const found = shape === null ? [] : prepare(number, shape);
+      const found = shape === null ? [] : prepare(number, shape, isConverted);
       count += found.length === 0 ? 0 : 1;
       for (const one of found) {
         shapes.push(one);
