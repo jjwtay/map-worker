@@ -141,6 +141,22 @@ export type ShapefileFetcher = (
   },
 ) => Promise<Response>;
 
+/** Converts between the coordinate system of a file and degrees, as what `proj4` gives. */
+export interface ShapefileConversion {
+  /** Gives the longitude and latitude in WGS 84 of a position in the file, x first. */
+  readonly forward: (position: number[]) => readonly number[];
+  /** Gives the position in the file of a longitude and latitude. */
+  readonly inverse: (position: number[]) => readonly number[];
+}
+
+/**
+ * Gives the conversion for a coordinate system: the default export of the module for `projector`.
+ *
+ * @param prj - The text of the `.prj`, as WKT.
+ * @returns Nothing for a system that it does not know.
+ */
+export type ShapefileProjector = (prj: string) => ShapefileConversion | undefined;
+
 /** What the plugin and the page say to each other. */
 export interface ShapefileContract extends PluginContract {
   readonly options:
@@ -150,6 +166,8 @@ export interface ShapefileContract extends PluginContract {
         readonly proxy?: string;
         /** The complete URL of a module that downloads, which the worker imports. */
         readonly fetcher?: string;
+        /** The complete URL of a module for other coordinate systems, which the worker imports. */
+        readonly projector?: string;
         /** The most bytes that a shapefile can have that is loaded whole, unpacked. */
         readonly maxBytes?: number;
         /** How much of the shapes of large files stays in memory, in bytes. */

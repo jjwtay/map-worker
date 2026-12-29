@@ -12,6 +12,7 @@ import { wms } from "@map-worker/wms";
 import { type RecordInput, wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { zipSync } from "fflate";
 import { LARGE_COUNT, largeRecords } from "../large-records.ts";
+import { polar, projected, sinusoidal } from "../projections.ts";
 import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
@@ -225,6 +226,42 @@ describe("the shapefile plugin", () => {
     expect(new Set(parts[0]).size).toBeGreaterThan(1);
     const status = await plugin.request({ type: "status", layer: "test" });
     expect(status.type === "loaded" && status.read).toBeLessThan((files.shp?.length ?? 0) / 2);
+  });
+
+  it("draws files in other systems with the function of the application", async () => {
+    const projector = new URL("./plugins/projector.ts", here).href;
+    const { load, pixels, click } = await start([], { projector });
+    const [x = 0, y = 0] = sinusoidal.inverse([100, 60]);
+    const file = zipOf([area("north", square(x, y, 1))], projected("Sinusoidal"));
+    expect(await load(file)).toMatchObject({ type: "loaded", warnings: [] });
+    const bbox: BoundingBox = [90, 50, 110, 70];
+    expect((await pixels({ bbox }))(50, 50)).toEqual(RED);
+    // This is 1.3 degrees beside the middle. A degree of the file is two on the map there.
+    expect((await pixels({ bbox }))(56, 50)).toEqual(RED);
+    expect((await pixels({ bbox }))(50, 58)).toEqual(NOTHING);
+    // Around the pole, and with an island at 180 degrees.
+    const land = Array.from({ length: 73 }, (_, i) => polar.inverse([-5 * i, -70])).flat();
+    const island = square(0, -30, 2);
+    const south = zipOf([area("land", land), area("island", island)], projected("Polar"));
+    expect(await load(south, { name: "south" })).toMatchObject({ type: "loaded" });
+    const whole = await pixels({ bbox: [-180, -90, 180, 90] }, "south");
+    for (const column of [0, 25, 50, 75, 99]) {
+      expect(whole(column, 95)).toEqual(RED);
+      expect(whole(column, 80)).toEqual(NOTHING);
+    }
+    expect(whole(0, 83)).toEqual(RED);
+    expect(whole(99, 83)).toEqual(RED);
+    expect(whole(50, 83)).toEqual(NOTHING);
+    const other = zipOf([area("other", square(0, 0, 1))], projected("Bonne"));
+    expect(await load(other, { name: "other" })).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/Bonne/),
+    });
+    expect(await click(50, 50)).toEqual([]);
+  });
+
+  it("says when the module for other systems is not there", async () => {
+    await expect(start([], { projector: "/nowhere.js" })).rejects.toThrow();
   });
 
   it("has a file for each scale, and nothing beyond the last one", async () => {

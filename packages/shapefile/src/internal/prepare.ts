@@ -2,6 +2,7 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 import type { Shape } from "@shapefile-ts/parser";
 
+import { acrossSeam } from "./seam.js";
 import { type Rings, surfacesOf } from "./surfaces.js";
 
 /** How many positions a piece has. The next one begins where it ends. */
@@ -90,8 +91,14 @@ function piecesAround({ positions, parts }: Rings): Float64Array {
   return pieces;
 }
 
-function prepared(number: number, kind: Prepared["kind"], shape: Rings): readonly Prepared[] {
-  const rings = cleaned(shape);
+function prepared(
+  number: number,
+  kind: Prepared["kind"],
+  shape: Rings,
+  isConverted: boolean,
+): readonly Prepared[] {
+  const clean = cleaned(shape);
+  const rings = isConverted && kind !== "point" ? acrossSeam(clean, kind === "area") : clean;
   const { positions } = rings;
   if (positions.length === 0) {
     return [];
@@ -106,20 +113,29 @@ function prepared(number: number, kind: Prepared["kind"], shape: Rings): readonl
 
 const ONE_PART = Uint32Array.of(0);
 
-/** Gives what to draw for the shape of a record. */
-export function prepare(number: number, shape: Shape): readonly Prepared[] {
+/**
+ * Gives what to draw for the shape of a record.
+ *
+ * @param isConverted - Whether it is from another system, in which it can cross 180 degrees.
+ */
+export function prepare(number: number, shape: Shape, isConverted = false): readonly Prepared[] {
   switch (shape.type) {
     case "point": {
       const positions = Float64Array.of(shape.x, shape.y);
-      return prepared(number, "point", { positions, parts: ONE_PART });
+      return prepared(number, "point", { positions, parts: ONE_PART }, isConverted);
     }
     case "multipoint":
-      return prepared(number, "point", { positions: shape.positions, parts: ONE_PART });
+      return prepared(
+        number,
+        "point",
+        { positions: shape.positions, parts: ONE_PART },
+        isConverted,
+      );
     case "polyline":
-      return prepared(number, "line", shape);
+      return prepared(number, "line", shape, isConverted);
     case "polygon":
-      return prepared(number, "area", shape);
+      return prepared(number, "area", shape, isConverted);
     case "multipatch":
-      return surfacesOf(shape).flatMap((surface) => prepared(number, "area", surface));
+      return surfacesOf(shape).flatMap((surface) => prepared(number, "area", surface, isConverted));
   }
 }

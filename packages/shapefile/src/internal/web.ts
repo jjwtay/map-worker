@@ -2,16 +2,6 @@
 import type { ShapefileFetcher } from "../types.js";
 import { proxyProblem, throughProxy } from "./proxy-address.js";
 
-/** The function of an application's own module. */
-export async function importFetcher(url: string): Promise<ShapefileFetcher> {
-  const module: unknown = await import(/* @vite-ignore */ /* webpackIgnore: true */ url);
-  const hasDefault = typeof module === "object" && module !== null && "default" in module;
-  if (!hasDefault || typeof module.default !== "function") {
-    throw new TypeError(`The default export of the fetcher "${url}" is not a function`);
-  }
-  return module.default as ShapefileFetcher;
-}
-
 /** Where the worker is from. A test in Node.js has no location. */
 const HERE = (globalThis as { readonly location?: Location }).location?.href ?? "http://localhost/";
 

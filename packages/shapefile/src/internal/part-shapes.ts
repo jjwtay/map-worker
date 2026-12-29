@@ -48,20 +48,24 @@ export class PartShapes implements ShapeSource {
   readonly #file: OpenShapefile;
   readonly #budget: Budget;
   readonly #cache: ShapeCache;
-  /** Makes a box in degrees one of the file. */
-  readonly #toFile: (box: BoundingBox) => BoundingBox;
+  /** Makes a box in degrees one of the file. Nothing when the file has nothing there. */
+  readonly #toFile: (box: BoundingBox) => BoundingBox | undefined;
+  /** Whether the shapes are from another system, as for {@link prepare}. */
+  readonly #isConverted: boolean;
   #waiting: readonly Waiting[] = [];
   #isReading = false;
 
   constructor(
     file: OpenShapefile,
     budget: Budget,
-    toFile: (box: BoundingBox) => BoundingBox = (box) => box,
+    toFile: (box: BoundingBox) => BoundingBox | undefined = (box) => box,
+    isConverted = false,
   ) {
     this.#file = file;
     this.#budget = budget;
     this.#cache = new ShapeCache(budget);
     this.#toFile = toFile;
+    this.#isConverted = isConverted;
   }
 
   async near(
@@ -145,14 +149,18 @@ export class PartShapes implements ShapeSource {
     cache.isBusy = true;
     try {
       const pace = new Pace(own.signal);
-      const records = this.#file.records({
-        attributes: false,
-        box: this.#toFile(box),
-        without: (number) => cache.has(number),
-        signal: own.signal,
-      });
+      const inFile = this.#toFile(box);
+      const records =
+        inFile === undefined
+          ? []
+          : this.#file.records({
+              attributes: false,
+              box: inFile,
+              without: (number) => cache.has(number),
+              signal: own.signal,
+            });
       for await (const { number, shape } of records) {
-        cache.add(number, shape === null ? [] : prepare(number, shape));
+        cache.add(number, shape === null ? [] : prepare(number, shape, this.#isConverted));
         if (pace.isTired()) {
           await pace.rest();
         }

@@ -23,8 +23,9 @@ import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
 import { Layer } from "./layer.js";
 import type { Shared } from "./loaded-file.js";
+import { importFunction } from "./modules.js";
 import { Dots, SeenArea } from "./visible.js";
-import { importFetcher, Web } from "./web.js";
+import { Web } from "./web.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
 
@@ -51,12 +52,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** Begins to load the layers of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { layers = [], proxy, fetcher } = this.#options ?? {};
-    const web = new Web({
-      proxy,
-      fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
-    });
-    this.#shared = { ...this.#shared, web };
+    const { layers = [], proxy, ...urls } = this.#options ?? {};
+    const [fetcher, projector] = await Promise.all([
+      importFunction("fetcher", urls.fetcher),
+      importFunction("projector", urls.projector),
+    ]);
+    this.#shared = { ...this.#shared, web: new Web({ proxy, fetcher }), projector };
     for (const layer of layers.map((source) => this.#add(source))) {
       layer.start();
     }
