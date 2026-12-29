@@ -68,9 +68,13 @@ With `rules`, a layer has other features or another style for some of them, by t
   data: "/cities.geojson",
   style: { fill: "#e76f51", stroke: "white" },
   rules: [
-    { filter: { op: ">", field: "people", value: 5_000_000 }, style: { pointRadius: 8 } },
-    { filter: { op: ">", field: "people", value: 1_000_000 } },
-    { maxScaleDenominator: 20_000_000 },
+    {
+      title: "More than 5 million",
+      filter: { op: ">", field: "people", value: 5_000_000 },
+      style: { pointRadius: 8 },
+    },
+    { title: "More than 1 million", filter: { op: ">", field: "people", value: 1_000_000 } },
+    { title: "Others", maxScaleDenominator: 20_000_000 },
   ],
 }
 ```
@@ -82,6 +86,7 @@ From far away, this draws the cities with more than a million people, and those 
 - **`filter` has the conditions of a query.** What is `null` meets no comparison.
 - **`minScaleDenominator` is the nearest scale, and `maxScaleDenominator` where it ends,** as in WMS: `25_000` is 1:25,000, and a larger number is further away. A rule is used at the first, but not at the second.
 - **`style` only needs what is different** from the `style` of the layer.
+- **`title` is for the [legend](#legend).**
 - **A mistake is an error when the plugin is added,** such as a field that is not there.
 
 The scale is that of the equator, for a pixel of 0.28 mm, as OGC has it. In web mercator, with tiles of 256 pixels:
@@ -97,6 +102,19 @@ The scale is that of the equator, for a pixel of 0.28 mm, as OGC has it. In web 
 | 6    | 1:8,735,660   | 15   | 1:17,062    |
 | 7    | 1:4,367,830   | 16   | 1:8,531     |
 | 8    | 1:2,183,915   | 17   | 1:4,265     |
+
+## Legend
+
+[`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS gives the legend of a layer:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "cities", output: "entries" });
+```
+
+- **Each rule is an entry,** in their order, with its `title`. A rule without one has only its symbol. With a `scale`, there are only the rules for it.
+- **A layer without `rules`** has one entry, with the title of the layer.
+- **The symbol is a circle, a line or a box,** as the first feature is that fits the rule, or else the first one of the layer. Without any, it is a box. It is drawn as on the map, so a circle that is larger than the symbol is cut off: ask for a larger `width` and `height` then.
+- **Rules with the same title and symbol are one entry,** such as one for near and one for far. One that draws nothing has none.
 
 ## What is at a pixel
 

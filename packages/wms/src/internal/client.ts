@@ -157,7 +157,7 @@ export class WmsClient {
   async getLegendGraphic(
     options: GetLegendGraphicOptions,
   ): Promise<LegendEntries | LegendImage<ImageBitmap | Blob>> {
-    const { layer, format, output } = options;
+    const { layer, format, output, scale } = options;
     const answer = await this.#ask(legendRequest(options), this.#limits(options));
     // The server always answers this request with one of the two.
     if (output === "entries") {
@@ -165,7 +165,8 @@ export class WmsClient {
     }
     const { image } = answer as LegendSheetAnswer;
     if (image === undefined) {
-      const message = `The layer "${layer}" has no legend`;
+      const where = scale === undefined ? "" : ` at the scale 1:${scale}`;
+      const message = `The layer "${layer}" has no legend${where}`;
       throw new MapWorkerError("OperationNotSupported", message, layer);
     }
     // A browser gives a PNG for a format that it does not have.
