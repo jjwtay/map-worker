@@ -159,6 +159,7 @@ const { features: landfall } = await features.getFeature({
 - **Data called `node`, `name` or `description`** has `data.` in front, as in `data.name`. So has data without a name, data whose name begins with `kml.`, and data with a name that every object has, such as `constructor`.
 - **The fields grow while a file loads,** since the last placemark can have a new one. All are there when the status is `loaded`. A field that is not known yet is an error in a filter.
 - **A file has up to 1000 of them** besides the first three. The values of any more are left out, and count as problems.
+- **Filters can be spatial too,** with the [conditions](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions) of `@map-worker/features`.
 - **Ground overlays are not in it.** They are images, not features.
 
 ## Files from other sites

@@ -89,7 +89,17 @@ const filter: FeatureFilter = {
 };
 ```
 
-There are `=`, `<>`, `<`, `<=`, `>`, `>=`, `like` (`%` is any text, and `_` one character), `isNull`, `and`, `or` and `not`, and spatial ones. Which of them a layer has is in the `filters` of its feature type. Others are refused with the code `InvalidFilter`. `@map-worker/features` has no spatial ones yet, only `bbox`.
+There are `=`, `<>`, `<`, `<=`, `>`, `>=`, `like` (`%` is any text, and `_` one character), `isNull`, `and`, `or` and `not`, and spatial ones. Which of them a layer has is in the `filters` of its feature type. Others are refused with the code `InvalidFilter`. The spatial ones have a geometry as in GeoJSON, in degrees:
+
+```ts
+const nearby: FeatureFilter = {
+  op: "dwithin",
+  geometry: { type: "Point", coordinates: [5.1, 52.1] },
+  meters: 500,
+};
+```
+
+[`@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions) has `intersects`, `disjoint` and `dwithin`, and so do the files of `@map-worker/kml`. They do not have `within` and `contains` yet.
 
 ## Edits
 

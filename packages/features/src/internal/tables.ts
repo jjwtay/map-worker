@@ -43,26 +43,27 @@ export class Tables {
     this.#get(layer).addFields(fields);
   }
 
-  query(query: FeatureQuery): FeaturePage {
+  async query(query: FeatureQuery, signal: AbortSignal): Promise<FeaturePage> {
     const { limit, offset = 0, sortBy } = query;
     const layer = this.#get(query.layer);
-    const found = layer.sort(layer.select(query), sortBy);
+    const found = layer.sort(await layer.select(query, signal), sortBy);
     return {
       features: found.slice(offset, offset + limit).map((row) => layer.read(row, query)),
       more: found.length > offset + limit,
     };
   }
 
-  count(selection: FeatureSelection): number {
-    return this.#get(selection.layer).select(selection).length;
+  async count(selection: FeatureSelection, signal: AbortSignal): Promise<number> {
+    return (await this.#get(selection.layer).select(selection, signal)).length;
   }
 
-  shapes(
+  async shapes(
     layer: string,
     boxes: readonly BoundingBox[],
+    signal: AbortSignal,
     filters?: readonly (FeatureFilter | undefined)[],
-  ): readonly (readonly Shape[])[] {
-    return this.#get(layer).shapes(boxes, filters);
+  ): Promise<readonly (readonly Shape[])[]> {
+    return this.#get(layer).shapes(boxes, filters, signal);
   }
 
   /** Finds out what the edits change, without making the changes. Throws when one is refused. */

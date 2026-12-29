@@ -136,9 +136,36 @@ const map = await worker.use(
 
 The plugin has the [`features`](https://jjwtay.github.io/map-worker/packages/core#features) of the core, so every protocol that asks for features can query and edit its layers. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) does both. After an edit, the images of that area are outdated, and the page hears of it.
 
+### Spatial conditions
+
+A filter can have a geometry, as in GeoJSON, in degrees. It works in queries and in the `filter` of a [rule](#rules), also with `and`, `or` and `not`:
+
+| Condition    | Finds features that                                                      |
+| ------------ | ------------------------------------------------------------------------ |
+| `intersects` | Have any point in common with the geometry, also when they only touch it |
+| `disjoint`   | Have none                                                                |
+| `dwithin`    | Are at most so many `meters` from it, at any place                       |
+
+```ts
+const filter = {
+  op: "dwithin",
+  geometry: { type: "Point", coordinates: [5.1, 52.1] },
+  meters: 500,
+} as const;
+```
+
+- **The answers are those of PostGIS,** whose results the tests have.
+- **Meters are on a sphere,** which is up to about 0.5% off: 2.5 meters in 500. That is enough to find what is near, and not to measure land.
+- **Lines between two positions are straight in degrees,** and not the shortest way over the earth.
+- **A feature without a geometry** is not found, nor with `not`, as with `null` in SQL.
+- **The antimeridian:** `dwithin` finds what is on the other side of it. For the others, split a geometry there, as GeoJSON says.
+- **A query that takes long can be stopped,** and lets other requests go on.
+
+There are no `within` and `contains` yet.
+
 ## The store
 
-Features are kept in memory: without `persist`, they are gone when the worker ends. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. There are no spatial conditions, such as `intersects`.
+Features are kept in memory: without `persist`, they are gone when the worker ends. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. It also has some [spatial conditions](#spatial-conditions).
 
 A layer plugin of yours can use the store without the rest, with `MemoryStore` of `@map-worker/features/store`:
 

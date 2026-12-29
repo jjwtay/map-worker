@@ -15,12 +15,18 @@ import {
 import type { Shape, StoreLayer } from "../store-types.js";
 import type { SavedLayer } from "./database.js";
 import { BoxIndex, overlaps } from "./box-index.js";
-import { testOf } from "./filter.js";
+import { type Condition, conditionOf, smallest } from "./filter.js";
 import { invalidFeature } from "./invalid-feature.js";
+import { Pace } from "./pace.js";
 import { comparable, problemOf } from "./values.js";
 import { readWkb, writeWkb } from "./wkb.js";
 
 type Properties = Readonly<Record<string, FeatureValue>>;
+
+/** What all features fulfill. */
+const ALL: Condition = { test: () => true, isSpatial: false };
+/** After how many features to look at the time. */
+const CHUNK = 8;
 
 /** A feature as it is kept. It is never changed, only replaced. */
 export interface Row {
@@ -151,41 +157,71 @@ export class MemoryLayer {
   }
 
   /** What there is to draw in some boxes, the lowest first. */
-  shapes(
+  async shapes(
     boxes: readonly BoundingBox[],
     filters: readonly (FeatureFilter | undefined)[] | undefined,
-  ): readonly (readonly Shape[])[] {
+    signal: AbortSignal,
+  ): Promise<readonly (readonly Shape[])[]> {
+    const pace = new Pace(signal);
     const found = boxes.map((box) => this.#index.search(box).toSorted((a, b) => a.order - b.order));
     if (filters === undefined) {
       return found;
     }
-    const tests = filters.map((filter) =>
-      filter === undefined ? () => true : testOf(filter, this.fields),
+    const conditions = filters.map((filter) =>
+      filter === undefined ? ALL : conditionOf(filter, this.fields),
     );
-    return found.map((rows) =>
-      rows.flatMap(({ id, wkb, properties }) => {
-        const rule = tests.findIndex((test) => test(properties) === true);
-        return rule === -1 ? [] : [{ id, wkb, rule }];
-      }),
-    );
+    const isSpatial = conditions.some((condition) => condition.isSpatial);
+    const answer: (readonly Shape[])[] = [];
+    for (const rows of found) {
+      const shapes: Shape[] = [];
+      for (const [index, row] of rows.entries()) {
+        if (isSpatial && index % CHUNK === 0 && pace.isDue) {
+          await pace.pause();
+        }
+        const rule = conditions.findIndex(({ test }) => test(row) === true);
+        if (rule !== -1) {
+          shapes.push({ id: row.id, wkb: row.wkb, rule });
+        }
+      }
+      answer.push(shapes);
+    }
+    return answer;
   }
 
-  select({ ids, bbox, filter }: FeatureSelection): readonly Row[] {
+  /** The rows that fit, as they were when this was called. */
+  async select(
+    { ids, bbox, filter }: FeatureSelection,
+    signal: AbortSignal,
+  ): Promise<readonly Row[]> {
+    const pace = new Pace(signal);
+    const condition = filter === undefined ? ALL : conditionOf(filter, this.fields);
+    const box = smallest([bbox, condition.box]);
     const rows =
       ids !== undefined
         ? [...new Set(ids)].map((id) => this.#rows.get(id)).filter((row) => row !== undefined)
-        : bbox !== undefined
-          ? this.#index.search(bbox)
+        : box !== undefined
+          ? this.#index.search(box)
           : [...this.#rows.values()];
     const inBox =
-      ids === undefined || bbox === undefined
+      bbox === undefined || (ids === undefined && box === bbox)
         ? rows
         : rows.filter((row) => isPlaced(row) && overlaps(row.box, bbox));
-    if (filter === undefined) {
+    if (condition === ALL) {
       return inBox;
     }
-    const test = testOf(filter, this.fields);
-    return inBox.filter(({ properties }) => test(properties) === true);
+    if (!condition.isSpatial) {
+      return inBox.filter((row) => condition.test(row) === true);
+    }
+    const found: Row[] = [];
+    for (const [index, row] of inBox.entries()) {
+      if (index % CHUNK === 0 && pace.isDue) {
+        await pace.pause();
+      }
+      if (condition.test(row) === true) {
+        found.push(row);
+      }
+    }
+    return found;
   }
 
   /** As Postgres does, `null` is taken as larger than all others. */

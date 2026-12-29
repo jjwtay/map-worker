@@ -227,6 +227,86 @@ An image of 1024 by 1024 pixels with 100,000 polygons, drawn without the cache, 
 | Three rules with filters    | 478      | 839     |
 | A rule that no polygon fits | 14       | 60      |
 
+## Spatial conditions
+
+Agreed on December 28, 2026. The core has had the conditions `intersects`, `disjoint`, `within`, `contains` and `dwithin` since `wfs` was built, but no store has them, so they are refused. The memory store should have them. The [store for kenro](https://github.com/jjwtay/map-worker/issues/15) stays on hold: it is then only needed for data that does not fit in memory.
+
+```ts
+await wfsClient.getFeature({
+  typeName: "parcels",
+  filter: { op: "dwithin", geometry: { type: "Point", coordinates: [5.1, 52.1] }, meters: 500 },
+});
+```
+
+They also work in the `rules` of styles, and with `and`, `or` and `not`, since all of these use the same filters. So do the features of KML files, which are in the same store.
+
+### What they mean
+
+The feature comes first: `within` finds features that are within the geometry, and `contains` those that have the geometry in them. The answers are those of PostGIS for the function of the same name, such as `ST_Within`.
+
+| Condition    | Finds features that                                 | Those that only touch it |
+| ------------ | --------------------------------------------------- | ------------------------ |
+| `intersects` | Have any point in common with the geometry          | Are found                |
+| `disjoint`   | Have none                                           | Are not found            |
+| `within`     | Have no point outside of it, and share some inside  | Are not found            |
+| `contains`   | The same, with the feature and the geometry swapped | Are not found            |
+| `dwithin`    | Are at most so many meters from it, at any place    | Are found                |
+
+- **A point on the edge of a polygon** intersects it, but is not within it.
+- **Lines between two positions are straight in degrees,** as in `geometry` of PostGIS, and not the shortest way over the earth. For a very long edge that is not quite what web mercator draws.
+- **There is no tolerance.** Parcels that share the same positions touch. Two that should, but were rounded in different ways, can overlap a little or have a gap.
+- **A feature without a geometry fits none of them,** nor their opposite with `not`, as with `null` in SQL.
+- **A polygon that crosses itself** has the inside that is drawn, with the even-odd rule. PostGIS gives an error for some of these.
+- **The antimeridian:** `dwithin` finds what is on the other side of it. For the other conditions, a geometry has to be split there, as GeoJSON says.
+
+### Meters
+
+The distance is on a sphere, with the mean radius of the earth: 6,371,008.8 meters. That is up to about 0.5% off, so 2.5 meters in 500. It is enough to find what is near, and not to measure land. PostGIS has the same choice, with `use_spheroid = false`.
+
+The nearest place of an edge is found on a plane around the other shape. That is exact enough for some hundreds of kilometers at most; how exact is to be measured, and the documentation has to say it.
+
+### How it works
+
+- **The index first.** A condition gives a box that a feature has to touch: that of the geometry, and for `dwithin` a larger one. With `and` it is the smallest of the boxes, since a large feature can touch two that are far from each other. With `or` it is the box around them. `disjoint` and `not` have none, so they look at all features.
+- **Then an exact test** of those that are left. Most are answered by their box, or by the first edge that crosses.
+- **The geometry is prepared once** for each query, with its edges in order, so that one with thousands of positions is not gone through for each feature. For a rule it is kept, since each tile asks again.
+- **Which side of a line a point is on is calculated exactly,** with more digits when the usual ones do not say. Otherwise neighbors that touch would sometimes overlap.
+- **It yields.** A query with many shapes looks at the messages now and then, so that it can be stopped and does not hold up images for long. Queries without spatial conditions stay as they are.
+
+### What changes
+
+- **Only `features`:** a new file for each idea in `internal`, and `filter.ts`, whose tests get the geometry besides the properties.
+- **The core only gets comments** that say which of the two shapes comes first.
+- **WFS and KML have no change** but in their documentation. The `filters` of a feature type say that a layer has the conditions, so an application that looks at these sees them.
+- **No dependency.** JSTS and Turf have these tests as well, but would be the first runtime dependency of `features`, and work with objects and not with WKB.
+- **`InvalidFilter`** is the error for a geometry that cannot be read, or a distance that is not a number from 0.
+
+### Tests and goals
+
+- **PostGIS gives the expected answers.** A script asks it once, in Docker, for pairs of points, lines and polygons: apart, touching at a corner or along an edge, overlapping, equal, with holes, and with several parts. The answers are committed, so that the tests need no database.
+- **Rules that always hold** are tested with random shapes: `disjoint` is the opposite of `intersects`, and `within` is `contains` with the shapes swapped.
+- **Speed,** with the 100,000 polygons of [what was measured](#what-was-measured) and the circle of 40 points: `intersects` in at most 20 ms, and `dwithin` in 5. kenro took 199 and 7, and PostGIS 9 and 1.3. These are goals, and not measured.
+- **No request waits** for more than about 10 ms because of a query, also one that looks at all features.
+
+### Order
+
+Each step is a pull request, with tests first:
+
+1. **`intersects`, `disjoint` and `dwithin`,** with the index and yielding.
+2. **`within` and `contains`,** which are harder, since they have to know what is on an edge.
+3. **Measuring** in a built application, in Chromium and Firefox. Then the release.
+
+### Not in the first version
+
+- **Other conditions,** such as `touches`, `crosses` and `overlaps`. The core does not have them.
+- **Making shapes,** such as a buffer or the area that two share.
+- **Distances in the answer,** and sorting by them.
+
+### Decided
+
+1. **As PostGIS for what only touches,** so that a database gives the same answers. One rule for all conditions would be easier to explain.
+2. **A sphere for meters.** The ellipsoid is more exact, but slower and more code.
+
 ## Order
 
 1. **Try the databases.** **Done:** see [what was measured](#what-was-measured).
@@ -236,7 +316,8 @@ An image of 1024 by 1024 pixels with 100,000 polygons, drawn without the cache, 
 5. **Transactions,** and a demo in which an edit changes the images of WMS. **Done:** `npm run demo`.
 6. **Saving the memory store** in IndexedDB. **Done.**
 7. **[Rules for styles](#rules-for-styles).** **Done.**
-8. **On hold, only when it is asked for:** [the kenro store](https://github.com/jjwtay/map-worker/issues/15), and then **the PGlite store,** which is for those who need all of PostGIS.
+8. **[Spatial conditions](#spatial-conditions)** in the memory store.
+9. **On hold, only when it is asked for:** [the kenro store](https://github.com/jjwtay/map-worker/issues/15), and then **the PGlite store,** which is for those who need all of PostGIS.
 
 All of this but the stores on hold comes before OGC API – Tiles and – Maps, which come after [KML](KMLPLAN.md): OGC API – Features needs the same methods of the core.
 
