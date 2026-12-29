@@ -35,7 +35,8 @@ type Found = AixmContract["info"]["application/geo+json"];
 
 /** How many files are read at the same time, so that a slow server does not hold up the others. */
 const FILES_AT_ONCE = 4;
-const MAX_BYTES = 500_000_000;
+/** The airports of the FAA are 722 MB. */
+const MAX_BYTES = 1_000_000_000;
 /** How often the page hears how far a file is, in milliseconds. */
 const PROGRESS = 200;
 /** The time between two changes of the map while files are loading. It doubles up to the longest one. */

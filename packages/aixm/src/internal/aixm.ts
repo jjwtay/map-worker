@@ -40,7 +40,7 @@ export interface AixmOptions {
   /**
    * The most bytes that a file can have, unpacked. One with more fails.
    *
-   * @defaultValue `500_000_000`
+   * @defaultValue `1_000_000_000`
    */
   readonly maxBytes?: number;
 }
