@@ -401,6 +401,60 @@ describe("the AIXM plugin", () => {
     expect(pixelsOf(await imageOf())(100, 200).slice(0, 3)).toEqual([255, 0, 0]);
   });
 
+  it("has a legend with what a layer draws at a scale", async () => {
+    const { maps } = await start({
+      layers: [
+        { name: "all" },
+        { name: "areas", types: ["Airspace"], colors: { lines: "#ff0000" }, marksChanges: false },
+        { name: "aprons", types: ["TaxiwayElement", "ApronElement"] },
+        { name: "nothing", types: ["Runway"] },
+      ],
+    });
+    const legendOf = async (layer: string, scaleDenominator?: number) => {
+      const { entries } = await maps.getLegendGraphic({
+        layer,
+        output: "entries",
+        width: 48,
+        height: 48,
+        pixelRatio: 2,
+        ...(scaleDenominator !== undefined && { scale: scaleDenominator }),
+      });
+      return entries.map(({ title, image }) => {
+        const context = new OffscreenCanvas(48, 48).getContext("2d");
+        context?.drawImage(image, 0, 0);
+        const drawn = context?.getImageData(0, 0, 48, 48) ?? new ImageData(48, 48);
+        return { title, count: drawnIn(drawn, [0, 0, 48, 48]), pixel: pixelsOf(drawn) };
+      });
+    };
+    const all = await legendOf("all");
+    const titles = all.map(({ title }) => title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "Control zone",
+        "Route segment",
+        "VOR/DME",
+        "Obstacle",
+        "Holding pattern",
+      ]),
+    );
+    expect(all.filter(({ count }) => count < 30)).toEqual([]);
+    expect(titles.at(-1)).toContain("NOTAM");
+
+    const far = (await legendOf("all", 8_000_000)).map(({ title }) => title);
+    expect(far).toContain("VOR/DME");
+    expect(far).not.toContain("Runway");
+
+    const areas = await legendOf("areas");
+    expect(areas.every(({ title }) => !title?.includes("NOTAM"))).toBe(true);
+    expect(areas[0]?.pixel(24, 3).slice(0, 3)).toEqual([255, 0, 0]);
+    expect((await legendOf("aprons")).map(({ title }) => title)).toEqual([
+      "Taxiway, apron",
+      expect.stringContaining("NOTAM"),
+    ]);
+    expect(await legendOf("nothing")).toEqual([]);
+  });
+
   it("says why a file cannot be loaded, and keeps the others", async () => {
     const { load, designators } = await start({ files: [fileOf("a", navaid(1, "A", [0, 0]))] });
     const all = await load(

@@ -20,8 +20,9 @@ library, such as Leaflet or OpenLayers.
   pixels, and does not know who asked. There is one already for GeoJSON, in
   [`features`](/packages/features), for KML and KMZ files in
   [`kml`](/packages/kml), for shapefiles in [`shapefile`](/packages/shapefile), for GPX files in
-  [`gpx`](/packages/gpx), for the weather for aviation in [`avwx`](/packages/avwx), and for public
-  alerts in [`cap-alerts`](/packages/cap-alerts).
+  [`gpx`](/packages/gpx), for the weather for aviation in [`avwx`](/packages/avwx), for
+  aeronautical data in [`aixm`](/packages/aixm), and for public alerts in
+  [`cap-alerts`](/packages/cap-alerts).
 - A **protocol** is how images are asked for: [`xyz()`](/packages/xyz), [`wmts()`](/packages/wmts)
   or [`wms()`](/packages/wms) for maps, and [`view()`](/packages/view) for the view of a 3D globe.
 

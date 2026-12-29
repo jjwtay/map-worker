@@ -1,6 +1,6 @@
 /** Marks what is temporary, in a color that charts do not have. */
-import type { FeatureGeometry } from "@map-worker/core/plugin";
-import { type DrawingView, pixelsOf } from "@map-worker/features/drawing";
+import type { FeatureGeometry, LegendRequest } from "@map-worker/core/plugin";
+import { contextOf, type DrawingView, pixelsOf } from "@map-worker/features/drawing";
 
 import type { PointReport, ShapeReport } from "./reports.js";
 
@@ -104,4 +104,15 @@ export function markSymbols(
     }
   }
   context.restore();
+}
+
+/** A ring, for the legend. */
+export function changeSymbol({ width, height, pixelRatio }: LegendRequest): OffscreenCanvas {
+  const context = contextOf(width, height);
+  context.strokeStyle = COLOR;
+  context.lineWidth = RING * pixelRatio;
+  const radius = Math.max(0, Math.min(width, height) / 2 - RING * pixelRatio);
+  context.arc(width / 2, height / 2, radius, 0, 2 * Math.PI);
+  context.stroke();
+  return context.canvas;
 }

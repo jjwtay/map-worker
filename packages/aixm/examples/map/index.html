@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>Aeronautical data in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="Data">
+      <header>
+        <h1>Aeronautical data in a web worker</h1>
+        <p>
+          The worker reads AIXM files and draws them as aeronautical charts do. This page only gets
+          images. Donlon is a country that
+          <a href="https://github.com/aixm/Donlon_2025">EUROCONTROL and the FAA</a> made up.
+        </p>
+        <output id="status">Loading Donlon…</output>
+        <output id="error" role="alert"></output>
+      </header>
+      <section aria-labelledby="notams-title">
+        <h2 id="notams-title">Digital NOTAMs</h2>
+        <p class="hint">Each changes the data for a time. What it changes is marked in orange.</p>
+        <fieldset id="notams" aria-labelledby="notams-title"></fieldset>
+        <div id="time" hidden>
+          <label for="date">Shown: <output id="date-text" for="date"></output></label>
+          <input id="date" type="range" />
+          <p class="hint ends"><span id="first"></span><span id="last"></span></p>
+          <div id="changes" aria-live="polite"></div>
+        </div>
+      </section>
+      <section aria-label="At the place of a click">
+        <h2>Here</h2>
+        <div id="found" aria-live="polite">
+          <p class="hint">Click on the map to see what is there.</p>
+        </div>
+      </section>
+      <section id="layers" aria-label="Layers"><h2>Layers</h2></section>
+      <section aria-label="Files">
+        <h2>Files</h2>
+        <div id="files"></div>
+        <button id="open" type="button">Open AIXM files…</button>
+        <input id="input" type="file" accept=".xml,.gz,.aixm" multiple hidden />
+        <p class="hint">
+          Or drop them on the map: AIXM 5.1, 5.1.1 or 5.2. They stay on your computer.
+        </p>
+      </section>
+    </aside>
+    <main id="drop">
+      <p class="banner">Not for navigation. Donlon is made up.</p>
+      <leaflet-map id="map" center="52.3, -32" zoom="7" min-zoom="2" max-zoom="18">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, Donlon &copy; <a href='https://github.com/aixm/Donlon_2025'>EUROCONTROL &amp; FAA</a>"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="chart">
+          <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
+        </leaflet-pane>
+      </leaflet-map>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

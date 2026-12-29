@@ -284,6 +284,19 @@ describe("the fields", () => {
     });
   });
 
+  it("have a label with the designator or the name, and not both", async () => {
+    const named = airspace({ id: 1, designator: "EAMN1", type: "TMA" }).replace(
+      "<aixm:designator>",
+      "<aixm:name>MAGNETO</aixm:name><aixm:designator>",
+    );
+    const { label, designator, name } = await fieldsOf(named);
+    expect([label, designator, name]).toEqual([
+      "Terminal control area MAGNETO, GND to 5000 ft MSL",
+      "EAMN1",
+      "MAGNETO",
+    ]);
+  });
+
   it("have all others as JSON", async () => {
     const { properties, lower, upperFeet } = await fieldsOf(waypoint(1, "ABC", [1, 2]));
     expect(JSON.parse(String(properties))).toMatchObject({ designator: "ABC" });

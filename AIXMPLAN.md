@@ -160,7 +160,7 @@ Each step is a pull request, with tests first:
 2. **Done: the drawing of symbols** from `avwx` to `features/drawing`. The images of `avwx` stay the same.
 3. **Done: the package:** loading, layers, symbols and areas, texts and scales, clicks and WFS. Then a file of a real country is measured.
 4. **Done: time:** the date, NOTAMs, and the changes by themselves.
-5. **The legend, the demo and the documentation.** Then the release.
+5. **Done: the legend, the demo and the documentation.** Then the release.
 
 ## Decided
 
