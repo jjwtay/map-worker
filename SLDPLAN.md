@@ -1,6 +1,6 @@
 # Plan: SLD
 
-**A proposal of December 29, 2026. Nothing is built yet.** What is [decided](#decided) and what is [open](#open-decisions) is at the end. [PLAN.md](PLAN.md) has the design that this adds to.
+Agreed on December 29, 2026, with the [decisions](#decided) at the end. Nothing is built yet: the [order](#order) says what comes when. [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -58,20 +58,16 @@ What they have that map-worker does not draw:
 
 ## Order
 
-1. **`features`:** filters accept a number as text for a field with numbers.
+1. **`features` and `shapefile`:** filters accept a number as text for a field with numbers, and the request `styles` replaces the styles of a layer.
 2. **`@map-worker/sld`** with `stylesOf`, its tests and its documentation.
-3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out.
+3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out. Then the release.
 
 What could come later: [labels](https://github.com/jjwtay/map-worker/issues/87), dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.
 
 ## Decided
 
 - **A function on the page translates a style.** It works for all layers with `styles`, without a change of their plugins, and only pages that use SLD load it.
-
 - **What cannot be drawn is left out, with a report.** The page says what to do with it. A style that only misses its labels is still useful.
 - **A rule whose filter cannot be translated is left out as a whole,** with a report. Without its filter it would color the wrong features.
 - **Labels come later,** for all layers and not only for SLD: see [the issue](https://github.com/jjwtay/map-worker/issues/87).
-
-## Open decisions
-
-1. **How a loaded layer gets a new style:** with a new request, or by loading the layer again.
+- **A request replaces the styles of a loaded layer,** in `shapefile` and in `features`: `{ type: "styles", layer, styles }`. The shapes are not read again. With a mistake, such as a field that is not there, it is refused, and the layer keeps the styles that it had.
