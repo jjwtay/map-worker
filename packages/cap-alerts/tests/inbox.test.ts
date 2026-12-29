@@ -63,14 +63,14 @@ describe("Inbox", () => {
     expect(names()).toEqual(["b2", "c"]);
   });
 
-  it("asks for no more than 24 at once, and says how many are missing at first", async () => {
+  it("asks for no more than 6 at once, and says how many are missing at first", async () => {
     const many = Object.fromEntries(
       Array.from({ length: 40 }, (_, index) => [`n${index}`, { identifier: `${index}` }]),
     );
     const { load, inbox, most, names } = start(many);
     const missing: number[] = [];
     await load(() => missing.push(inbox.missing));
-    expect(most()).toBe(24);
+    expect(most()).toBe(6);
     expect(missing[0]).toBe(40);
     expect(missing.at(-1)).toBe(0);
     expect(names()).toHaveLength(40);
@@ -99,6 +99,25 @@ describe("Inbox", () => {
     await load();
     expect(asked).toEqual(["feed", "b"]);
     expect(names()).toEqual(["a", "b"]);
+    expect(inbox.problems).toBe(0);
+  });
+
+  it("stops asking a server that refuses, and begins with the others the next time", async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 100 }, (_, index) => [`n${index}`, { identifier: `${index}` }]),
+    );
+    const { load, inbox, asked, files, names } = start({ a: { identifier: "a" }, ...many });
+    const all = new Map(files);
+    for (const url of all.keys()) if (url !== link("a")) files.delete(url);
+    await load();
+    expect(asked.length).toBeLessThan(20);
+    expect(inbox.problems).toBe(100);
+    expect(inbox.missing).toBe(0);
+    const refused = new Set(asked.slice(2));
+    for (const [url, text] of all) files.set(url, text);
+    await load();
+    expect(asked.slice(1, 7).some((name) => refused.has(name))).toBe(false);
+    expect(names()).toHaveLength(101);
     expect(inbox.problems).toBe(0);
   });
 

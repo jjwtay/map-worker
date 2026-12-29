@@ -1,9 +1,13 @@
 /** From alerts to what is drawn and found. */
-import { type AlertProperties, alertsToGeoJson } from "@cap-alerts-ts/geojson";
+import {
+  type AlertProperties,
+  alertsToGeoJson,
+  type ToGeoJsonOptions,
+} from "@cap-alerts-ts/geojson";
 import { alertsInForce } from "@cap-alerts-ts/lifecycle";
 import type { parseAlert } from "@cap-alerts-ts/parser";
 import { type AlertStyle, alertStyle } from "@cap-alerts-ts/symbols";
-import type { FeatureField, FeatureValue } from "@map-worker/core/plugin";
+import { type FeatureField, type FeatureValue, yieldToMessages } from "@map-worker/core/plugin";
 import { type AreaReport, labelPlace } from "@map-worker/features/drawing";
 import type { Report } from "@map-worker/features/live";
 
@@ -12,6 +16,8 @@ type Alert = ReturnType<typeof parseAlert>;
 const DAY = 24 * 3_600_000;
 /** The longest until it is looked again which alerts are over. */
 const LONGEST = 10 * 60_000;
+/** How long to work before letting others go first, in milliseconds. */
+const PACE = 8;
 /** A time at which every alert with an end is over. */
 const NEVER = new Date(8.64e15);
 /** Where some agencies have the end of the event. */
@@ -132,27 +138,49 @@ export function nextLook(alerts: readonly Alert[], now: number, loadedAt: number
   return next;
 }
 
-/** The areas of alerts, each once. */
-export function reportsOf(
-  alerts: readonly Alert[],
-  languages: readonly string[],
-): readonly AlertReport[] {
-  const reports = new Map<string, AlertReport>();
-  for (const { id, geometry, properties } of alertsToGeoJson(alerts, { languages }).features) {
+/** What to know for turning alerts into reports. */
+export type ReportOptions = Pick<ToGeoJsonOptions, "languages" | "shapeOf">;
+
+function reportsOf(alert: Alert, options: ReportOptions): readonly AlertReport[] {
+  return alertsToGeoJson([alert], options).features.map(({ id, geometry, properties }) => {
     const style = alertStyle(properties);
     const sentAt = Date.parse(properties.sent);
-    const alert = {
+    const report = {
       id: String(id),
       properties: { ...valuesOf(properties), label: style.label },
       style,
       sentAt: Number.isNaN(sentAt) ? 0 : sentAt,
     };
-    reports.set(
-      alert.id,
-      geometry === null
-        ? { ...alert, geometry }
-        : { ...alert, geometry, label: labelPlace(geometry) },
-    );
+    return geometry === null
+      ? { ...report, geometry }
+      : { ...report, geometry, label: labelPlace(geometry) };
+  });
+}
+
+/** Turns alerts into reports. It keeps them, since an area can have thousands of positions. */
+export class ReportMaker {
+  readonly #options: ReportOptions;
+  readonly #kept = new WeakMap<Alert, readonly AlertReport[]>();
+
+  constructor(options: ReportOptions) {
+    this.#options = options;
   }
-  return [...reports.values()];
+
+  /** The areas of alerts, each once. It lets images go first in between. */
+  async reportsOf(alerts: readonly Alert[]): Promise<readonly AlertReport[]> {
+    const all = new Map<string, AlertReport>();
+    let since = performance.now();
+    for (const alert of alerts) {
+      const reports = this.#kept.get(alert) ?? reportsOf(alert, this.#options);
+      this.#kept.set(alert, reports);
+      for (const report of reports) {
+        all.set(report.id, report);
+      }
+      if (performance.now() - since > PACE) {
+        await yieldToMessages();
+        since = performance.now();
+      }
+    }
+    return [...all.values()];
+  }
 }

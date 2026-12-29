@@ -6,7 +6,7 @@ import type { CapAlertsContract, CapAlertsLayer } from "../types.js";
 export interface CapAlertsOptions {
   /** The URL of a module of yours whose default export is that of `@map-worker/cap-alerts/plugin`. */
   readonly url: string | URL;
-  /** The layers, each with a feed. The address of a feed can be relative to the page. */
+  /** The layers, each with a feed. The addresses in them can be relative to the page. */
   readonly layers: readonly CapAlertsLayer[];
   /**
    * The address of a proxy, for agencies that do not allow requests of a page (CORS), which are most:
@@ -65,7 +65,15 @@ export function capAlerts({
     worker.addPlugin<CapAlertsContract>({
       url,
       options: {
-        layers: layers.map((layer) => ({ ...layer, feed: complete(layer.feed) })),
+        layers: layers.map(({ feed, shapes, ...layer }) => ({
+          ...layer,
+          feed: complete(feed),
+          ...(shapes !== undefined && {
+            shapes: Object.fromEntries(
+              Object.entries(shapes).map(([kind, file]) => [kind, complete(file)]),
+            ),
+          }),
+        })),
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: complete(fetcher) }),
         ...(refreshMinutes !== undefined && { refreshMinutes }),

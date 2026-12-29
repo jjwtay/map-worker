@@ -3,12 +3,26 @@ import { ReportLayer } from "@map-worker/features/live";
 import { saxAdapter } from "@xmlez/adapter-sax";
 import { describe, expect, it } from "vitest";
 
-import { ALERT_FIELDS, nextLook, reportsOf, shownAt } from "../src/internal/reports.ts";
+import {
+  ALERT_FIELDS,
+  nextLook,
+  ReportMaker,
+  type ReportOptions,
+  shownAt,
+} from "../src/internal/reports.ts";
 import { alertXml, type TestAlert } from "./alert-xml.ts";
 
+const SQUARE = [
+  [50, 0],
+  [60, 0],
+  [60, 10],
+  [50, 0],
+] as const;
 const HOUR = 3_600_000;
 const read = (alerts: readonly TestAlert[]) =>
   alerts.map((alert) => parseAlert(alertXml(alert), saxAdapter));
+const reportsOf = async (alerts: ReturnType<typeof read>, options: ReportOptions = {}) =>
+  new ReportMaker(options).reportsOf(alerts);
 const shown = (alerts: readonly TestAlert[], loadedHoursAgo = 0, now = Date.now()) =>
   shownAt(read(alerts), now, now - loadedHoursAgo * HOUR).map(({ identifier }) => identifier);
 
@@ -49,9 +63,9 @@ describe("nextLook", () => {
   });
 });
 
-describe("reportsOf", () => {
-  it("has what the alert says, its style and a place for its text", () => {
-    const [report] = reportsOf(read([{ certainty: "Possible" }]), []);
+describe("ReportMaker", () => {
+  it("has what the alert says, its style and a place for its text", async () => {
+    const [report] = await reportsOf(read([{ certainty: "Possible" }]));
     expect(report?.properties).toMatchObject({
       event: "Flood",
       severity: "Severe",
@@ -65,29 +79,47 @@ describe("reportsOf", () => {
     expect(report?.label?.places.length).toBeGreaterThan(0);
   });
 
-  it("keeps an alert without a shape", () => {
-    expect(reportsOf(read([{ box: null }]), [])).toMatchObject([
+  it("keeps an alert without a shape", async () => {
+    expect(await reportsOf(read([{ box: null }]))).toMatchObject([
       { geometry: null, properties: { areaDesc: "Somewhere" } },
     ]);
   });
 
-  it("has the language that is wanted", () => {
-    const alerts = read([{ translated: { fr: "Inondation" } }]);
-    const events = (languages: readonly string[]) =>
-      reportsOf(alerts, languages).map(({ properties }) => properties["event"]);
-    expect(events([])).toEqual(["Flood"]);
-    expect(events(["fr", "en"])).toEqual(["Inondation"]);
+  it("takes the shape of a code when there is none in the alert", async () => {
+    const shape = { type: "Polygon", coordinates: [SQUARE] } as const;
+    const shapeOf: ReportOptions["shapeOf"] = ({ kind, code }) =>
+      kind === "UGC" && code === "MDC031"
+        ? { ...shape, coordinates: shape.coordinates.map((ring) => ring.map((at) => [...at])) }
+        : undefined;
+    const [coded, own] = await reportsOf(read([{ box: null }, { identifier: "2" }]), { shapeOf });
+    expect(coded?.geometry).toEqual(shape);
+    expect(own?.geometry).not.toEqual(shape);
   });
 
-  it("has an alert once that is there twice", () => {
-    expect(reportsOf(read([{}, {}]), [])).toHaveLength(1);
+  it("makes the reports of an alert once", async () => {
+    const alerts = read([{}]);
+    const maker = new ReportMaker({});
+    const [first] = await maker.reportsOf(alerts);
+    expect((await maker.reportsOf(alerts))[0]).toBe(first);
+  });
+
+  it("has the language that is wanted", async () => {
+    const alerts = read([{ translated: { fr: "Inondation" } }]);
+    const events = async (languages: readonly string[]) =>
+      (await reportsOf(alerts, { languages })).map(({ properties }) => properties["event"]);
+    expect(await events([])).toEqual(["Flood"]);
+    expect(await events(["fr", "en"])).toEqual(["Inondation"]);
+  });
+
+  it("has an alert once that is there twice", async () => {
+    expect(await reportsOf(read([{}, {}]))).toHaveLength(1);
   });
 
   it("fits the fields, also with a time that cannot be read", async () => {
     const [alert] = read([{}]);
     if (alert === undefined) throw new Error("no alert");
     const info = alert.info?.map((each) => ({ ...each, onset: "soon" })) ?? [];
-    const reports = reportsOf([{ ...alert, info }], []);
+    const reports = await reportsOf([{ ...alert, info }]);
     expect(reports[0]?.properties).not.toHaveProperty("onset");
     const layer = new ReportLayer("alerts", ALERT_FIELDS);
     expect(await layer.replace(reports, Date.now())).toBe(true);
