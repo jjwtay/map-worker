@@ -39,5 +39,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # It takes a minute at most, but sometimes hangs. Then run the failed job again.
       - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+        timeout-minutes: 3
       - run: npm run test:browser -- --project ${{ matrix.browser }}
