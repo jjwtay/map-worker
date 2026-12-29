@@ -200,6 +200,15 @@ export interface ShapefileContract extends PluginContract {
     readonly load: { readonly message: { readonly layer: ShapefileLayer }; readonly answer: void };
     /** Takes a layer away, also while it is loading. */
     readonly remove: { readonly message: { readonly layer: string }; readonly answer: void };
+    /**
+     * Replaces the `styles` of a layer, once it is loaded. The shapes are not read again. When a rule
+     * is wrong, it is refused, and the layer keeps those that it had. A file of `levels` that no map
+     * needed yet is not loaded to find that out.
+     */
+    readonly styles: {
+      readonly message: { readonly layer: string; readonly styles: readonly NamedStyle[] };
+      readonly answer: void;
+    };
     /** Says how far a layer is. */
     readonly status: {
       readonly message: { readonly layer: string };

@@ -1,6 +1,6 @@
 # Plan: SLD
 
-Agreed on December 29, 2026, with the [decisions](#decided) at the end. Nothing is built yet: the [order](#order) says what comes when. [PLAN.md](PLAN.md) has the design that this adds to.
+Agreed on December 29, 2026, with the [decisions](#decided) at the end. The [order](#order) says what is built. [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -54,11 +54,11 @@ What they have that map-worker does not draw:
 - **`sld-ts` is not changed.** `drawRules` of `@sld-ts/evaluate` says what each rule draws, and the filters are in the document that `@sld-ts/parser` gives.
 - **A rule becomes a rule:** its title, its scales, its filter, and its fill, stroke, width and radius. Opacity goes into the color.
 - **Only one rule is used for a feature here,** the first that fits. In SLD all that fit are drawn, the last on top. So the rules are put in the opposite order, which gives the same for areas without transparency. `ElseFilter` becomes the last rule.
-- **Numbers are text in SLD.** `<Literal>7</Literal>` can be a number or a text, and only the layer knows what the field is. So the filters of `features` have to accept the text `"7"` for a field with numbers. Today that is an error.
+- **Numbers are text in SLD.** `<Literal>7</Literal>` can be a number or a text, and only the layer knows what the field is. So the filters of `features` have to accept the text `"7"` for a field with numbers. Before, that was an error.
 
 ## Order
 
-1. **`features` and `shapefile`:** filters accept a number as text for a field with numbers, and the request `styles` replaces the styles of a layer.
+1. **`features` and `shapefile` (done):** filters accept a number or a boolean as text for a field of that type, and the request `styles` replaces the styles of a layer.
 2. **`@map-worker/sld`** with `stylesOf`, its tests and its documentation.
 3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out. Then the release.
 

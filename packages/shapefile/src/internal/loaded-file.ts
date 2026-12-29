@@ -1,5 +1,6 @@
 /** One shapefile: opens it, and gives its shapes and the attributes of its records. */
-import type { BoundingBox, FeatureDescription } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureDescription, FeatureField } from "@map-worker/core/plugin";
+import type { NamedStyle } from "@map-worker/features";
 import {
   type Attributes,
   openShapefile,
@@ -84,9 +85,22 @@ interface Opened {
   readonly table: OpenShapefile | undefined;
   /** The records, for WFS. */
   readonly records: Records;
+  readonly fields: readonly FeatureField[];
+  /** How many records there are. */
+  readonly count: number;
   readonly rules: RuleChoice;
   /** What its symbol in a legend is. */
   readonly kind: SymbolKind;
+}
+
+/** Finds out whether the rules can be used with the fields of a table. */
+async function checkFields(
+  layer: Parameters<typeof checkRules>[0],
+  fields: readonly FeatureField[],
+): Promise<void> {
+  await checkRules(layer, { fields, filters: PROPERTY_FILTERS }, async (filter) =>
+    propertyTest(filter, fields),
+  );
 }
 
 const areDegrees = ([west, south, east, north]: BoundingBox): boolean =>
@@ -125,7 +139,7 @@ function statedBox({ box, type }: OpenShapefile): BoundingBox | undefined {
 
 export class LoadedFile {
   readonly #data: ShapefileData;
-  readonly #details: FileDetails;
+  #details: FileDetails;
   readonly #shared: Shared;
   readonly #onChange: (isNew: boolean) => void;
   readonly #stop = new AbortController();
@@ -237,6 +251,30 @@ export class LoadedFile {
     return this.#whenOpened(async ({ kind }) => kind, signal);
   }
 
+  /**
+   * Finds out whether styles can be used with this file. Waits for it when it is loading, but does not
+   * begin to load it.
+   *
+   * @throws Error when a rule is wrong, or the file cannot be loaded.
+   */
+  async checkStyles(styles: readonly NamedStyle[]): Promise<void> {
+    if (this.#status.type !== "waiting") {
+      const { name = "" } = this.#details;
+      await this.#whenOpened(
+        async ({ fields }) => checkFields({ name, styles }, fields),
+        this.#stop.signal,
+      );
+    }
+  }
+
+  /** Uses other styles from now on, which {@link checkStyles} found to be right. */
+  setStyles(styles: readonly NamedStyle[]): void {
+    this.#details = { ...this.#details, styles };
+    if (this.#opened !== undefined) {
+      this.#opened = { ...this.#opened, rules: this.#ruleChoice(this.#opened) };
+    }
+  }
+
   async #whenOpened<T>(work: (opened: Opened) => Promise<T>, signal: AbortSignal): Promise<T> {
     this.start();
     await this.#opening;
@@ -261,7 +299,8 @@ export class LoadedFile {
       if (!(error instanceof FileChanged)) {
         throw error;
       }
-      if (this.#opened === opened) {
+      // With other styles, it is still the same file.
+      if (this.#opened?.source === opened.source) {
         if (this.#opening === undefined && performance.now() - this.#openedAt < LEAST_BETWEEN) {
           throw error;
         }
@@ -297,7 +336,8 @@ export class LoadedFile {
       const files = await findFiles(this.#data, web, { maxBytes, onBytes, signal, isAgain });
       const opened = await this.#openFiles(files, signal, start);
       signal.throwIfAborted();
-      this.#opened = opened;
+      // Made last, since the styles can be other ones than when it began.
+      this.#opened = { ...opened, rules: this.#ruleChoice(opened) };
       const { shapes, bbox, warnings, milliseconds, problems } = opened;
       this.#status = {
         type: "loaded",
@@ -320,7 +360,17 @@ export class LoadedFile {
     }
   }
 
-  async #openFiles(files: Files, signal: AbortSignal, start: number): Promise<Opened> {
+  #ruleChoice({ table, fields, count }: Omit<Opened, "rules">): RuleChoice {
+    const { rules = [], styles = [] } = this.#details;
+    const all = [...rules, ...styles.flatMap((style) => style.rules ?? [])];
+    return new RuleChoice(all, table, fields, count);
+  }
+
+  async #openFiles(
+    files: Files,
+    signal: AbortSignal,
+    start: number,
+  ): Promise<Omit<Opened, "rules">> {
     const problems = new Problems();
     const { encoding, requests } = this.#details;
     const options = {
@@ -356,11 +406,7 @@ export class LoadedFile {
     const table = await opening;
     const { name = "", rules = [], styles = [] } = this.#details;
     const fields = fieldsOf(table?.fields ?? []);
-    await checkRules(
-      { name, rules, styles },
-      { fields, filters: PROPERTY_FILTERS },
-      async (filter) => propertyTest(filter, fields),
-    );
+    await checkFields({ name, rules, styles }, fields);
     const source = shapes?.source ?? new PartShapes(file, this.#shared.budget, toFile, isConverted);
     const { qix, sbn } = files.shapes;
     const isSlow =
@@ -371,12 +417,8 @@ export class LoadedFile {
     return {
       source,
       records: new Records({ file, table, source, toFile, isConverted }),
-      rules: new RuleChoice(
-        [...rules, ...styles.flatMap((style) => style.rules ?? [])],
-        table,
-        fields,
-        file.count,
-      ),
+      fields,
+      count: file.count,
       kind: kindOf(file.type),
       shapes: shapes?.count ?? file.count,
       bbox,

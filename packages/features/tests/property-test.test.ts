@@ -31,4 +31,23 @@ describe("a test of properties", () => {
     expect(() => propertyTest({ op: "intersects", geometry }, fields)).toThrow(/geometry/);
     expect(() => propertyTest({ op: "=", field: "people", value: "x" }, fields)).toThrow(/people/);
   });
+
+  it("takes numbers and booleans as text, which is all that some formats have", () => {
+    const all = [...fields, { name: "isCapital", type: "boolean" }] as const;
+    const test = (field: string, value: string) => propertyTest({ op: "=", field, value }, all);
+    expect(test("people", "7")({ people: 7 })).toBe(true);
+    expect(test("people", " 7.0 ")({ people: 7 })).toBe(true);
+    expect(test("people", "7")({ people: 8 })).toBe(false);
+    expect(test("isCapital", "true")({ isCapital: true })).toBe(true);
+    expect(test("isCapital", "false")({ isCapital: true })).toBe(false);
+    // In a field with text, it stays text.
+    expect(test("name", "7")({ name: "7.0" })).toBe(false);
+    for (const [field, value] of [
+      ["people", ""],
+      ["people", "Infinity"],
+      ["isCapital", "yes"],
+    ] as const) {
+      expect(() => test(field, value)).toThrow(field);
+    }
+  });
 });

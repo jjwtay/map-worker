@@ -16,6 +16,7 @@ import {
   type SeenDots,
   visibleWkb,
 } from "@map-worker/features/drawing";
+import type { NamedStyle } from "@map-worker/features";
 import type { Shape } from "@map-worker/features/store";
 
 import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
@@ -84,13 +85,17 @@ function combined(all: readonly Loaded[]): Loaded | undefined {
 export class Layer {
   readonly name: string;
   readonly title: string;
-  readonly #styles: LayerStyles;
+  readonly #source: ShapefileLayer;
+  #styles: LayerStyles;
+  /** The latest request for other styles. The next one waits for it, so that the last one counts. */
+  #restyling: Promise<void> = Promise.resolve();
   readonly #levels: readonly Level[];
 
   /** @param onChange - As for a {@link LoadedFile}. */
   constructor(source: ShapefileLayer, shared: Shared, onChange: (isNew: boolean) => void) {
     this.name = source.name;
     this.title = source.title ?? source.name;
+    this.#source = source;
     this.#styles = new LayerStyles(source);
     this.#levels = levelsOf(source).map((level) => ({
       file: new LoadedFile(level, source, shared, onChange),
@@ -101,6 +106,26 @@ export class Layer {
   /** The names of its styles, for people who choose one. */
   get styles(): readonly MapStyle[] {
     return this.#styles.names;
+  }
+
+  /**
+   * Replaces the styles with a name, once the files are there that are loading.
+   *
+   * @throws Error when a rule is wrong, or a file cannot be loaded. Then the styles stay as they were.
+   */
+  async restyle(styles: readonly NamedStyle[]): Promise<void> {
+    const before = this.#restyling;
+    const done = (async () => {
+      await before;
+      const made = new LayerStyles({ ...this.#source, styles });
+      await Promise.all(this.#levels.map(async ({ file }) => file.checkStyles(styles)));
+      for (const { file } of this.#levels) {
+        file.setStyles(styles);
+      }
+      this.#styles = made;
+    })();
+    this.#restyling = done.catch(() => {});
+    return done;
   }
 
   /** Failed when any file is, or else loading as long as any is. Those that wait do not count. */

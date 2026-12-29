@@ -119,7 +119,8 @@ describe("a query of the memory store", () => {
     );
     expect(await find(store, { op: "<", field: "since", value: "2000-01-01" })).toBe("b");
     expect(await find(store, { op: "isNull", field: "people" })).toBe("c");
-    await expect(find(store, { op: "=", field: "people", value: "100" })).rejects.toMatchObject({
+    expect(await find(store, { op: "=", field: "people", value: "100" })).toBe("a");
+    await expect(find(store, { op: "=", field: "people", value: "many" })).rejects.toMatchObject({
       code: "InvalidFilter",
     });
   });

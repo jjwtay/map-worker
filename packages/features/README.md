@@ -136,6 +136,20 @@ const { image } = await client.getMap({ ...map, layers: ["cities"], styles: ["si
 - **Each has its own legend,** with `style` in `getLegendGraphic`, and a click finds what it draws.
 - **The capabilities have them,** with their titles.
 
+A request replaces the styles of a layer that is on the map, such as for people who choose their own colors:
+
+```ts
+await cities.request({
+  type: "styles",
+  layer: "cities",
+  styles: [{ name: "mine", style: { fill: "#0a7" } }],
+});
+```
+
+- **It has all styles of the layer.** One that is not in it is gone. The `style` and the `rules` of the layer stay.
+- **Maps are drawn again,** and ask for the styles that they had. When one is gone, that fails with `StyleNotDefined`, so keep its name or change the `styles` of the map too.
+- **With a mistake it is refused,** such as a rule about a field that is not there. The layer keeps the styles that it had.
+
 ## Legend
 
 [`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS gives the legend of a layer:
