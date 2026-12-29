@@ -145,9 +145,13 @@ export function layerRules(passes: readonly ReadPass[], report: Report): readonl
     from: Math.min(...all.map(({ from }) => from)),
     to: Math.max(...all.map(({ to }) => to)),
   };
+  // Then each feature has a rule already, which these are a part of.
+  const isCovered = some
+    .flat()
+    .some(({ isRest, from, to }) => isRest && from <= whole.from && to >= whole.to);
   return [
     // The last one is on top. When that does not matter, a legend has them as the document does.
     ...(areSeparate ? some : some.toReversed()).flat().flatMap((rule) => together(rule, rule)),
-    ...(all.length === 0 ? [] : together(undefined, whole)),
+    ...(all.length === 0 || isCovered ? [] : together(undefined, whole)),
   ];
 }

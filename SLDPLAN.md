@@ -62,7 +62,7 @@ What they have that map-worker does not draw:
 
 1. **`features` and `shapefile` (done):** filters accept a number or a boolean as text for a field of that type, and the request `styles` replaces the styles of a layer.
 2. **`@map-worker/sld` (done)** with `stylesOf`, its tests and its documentation.
-3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out. Then the release.
+3. **The demo (done):** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out. Then the release.
 
 What could come later: [labels](https://github.com/jjwtay/map-worker/issues/87), dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.
 

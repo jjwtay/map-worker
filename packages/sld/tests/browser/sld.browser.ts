@@ -72,5 +72,5 @@ it("draws a layer that is on the map as the document says", async () => {
     style: "test",
     output: "entries",
   });
-  expect(entries.map(({ title }) => title)).toEqual(["Few", "Others", "Border"]);
+  expect(entries.map(({ title }) => title)).toEqual(["Few", "Others"]);
 });

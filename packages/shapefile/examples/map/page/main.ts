@@ -14,6 +14,7 @@ import { LayerList } from "./layer-list.js";
 import { legendOf } from "./legend.js";
 import { FIRST_LAYERS } from "./natural-earth.js";
 import { layersOf } from "./own-files.js";
+import { colorsOf, type FileColors, isStyleFile, reportList } from "./style-files.js";
 
 /** How often to ask how much was read, in milliseconds. */
 const EVERY = 500;
@@ -67,6 +68,9 @@ function addLegend(name: string): void {
 }
 
 let countryLegend: HTMLDetailsElement | undefined;
+let countryReports: HTMLDetailsElement | undefined;
+/** The sets of colors from files. */
+let fileColors: readonly FileColors[] = [];
 
 /** Shows the countries in a set of colors, with its legend. */
 async function choose(name: string): Promise<void> {
@@ -79,6 +83,12 @@ async function choose(name: string): Promise<void> {
     countryLegend?.remove();
     list.append(COUNTRY_NAME, legend);
     countryLegend = legend;
+    countryReports?.remove();
+    const { reports = [] } = fileColors.find((one) => one.name === name) ?? {};
+    countryReports = reports.length === 0 ? undefined : reportList(reports);
+    if (countryReports !== undefined) {
+      list.append(COUNTRY_NAME, countryReports);
+    }
   }
 }
 
@@ -88,12 +98,10 @@ list.add({
   bytes: COUNTRY_LAYER.bytes,
   hint: COUNTRY_LAYER.hint,
 });
-list.append(
-  COUNTRY_NAME,
-  colorPicker(COLOR_SETS, (name) => {
-    choose(name).catch(showError);
-  }),
-);
+const picker = colorPicker(COLOR_SETS, (name) => {
+  choose(name).catch(showError);
+});
+list.append(COUNTRY_NAME, picker.element);
 choose(colors).catch(showError);
 
 for (const { layer, bytes, hint } of FIRST_LAYERS) {
@@ -151,11 +159,39 @@ async function add(layer: ShapefileLayer & { readonly title: string }): Promise<
   });
 }
 
+/** Adds the styles of a file to the countries, which refuse those that do not fit them. */
+async function addColors(file: File): Promise<void> {
+  try {
+    const colorSets = await colorsOf(file);
+    const all = [...fileColors, ...colorSets];
+    const styles = [...COLOR_SETS, ...all];
+    await shapes.request({ type: "styles", layer: COUNTRY_NAME, styles });
+    fileColors = all;
+    picker.add(colorSets);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`"${file.name}" cannot be used for the countries: ${message}`, {
+      cause: error,
+    });
+  }
+}
+
+/** One file after the other, since each request has the styles of all. */
+let adding: Promise<void> = Promise.resolve();
+function addAllColors(files: readonly File[]): void {
+  for (const file of files) {
+    adding = adding.then(async () => addColors(file)).catch(showError);
+  }
+}
+
 function open(files: Iterable<File>): void {
   errorOutput.value = "";
-  const layers = layersOf(files);
-  if (layers.length === 0) {
-    showError(new Error("There is no .shp and no zip among these files"));
+  const all = [...files];
+  const colorFiles = all.filter(isStyleFile);
+  addAllColors(colorFiles);
+  const layers = layersOf(all);
+  if (layers.length === 0 && colorFiles.length === 0) {
+    showError(new Error("There is no .shp, no zip and no .sld among these files"));
   }
   for (const layer of layers) {
     add(layer).catch(showError);
@@ -164,6 +200,17 @@ function open(files: Iterable<File>): void {
 
 onDrop(find("#drop", HTMLElement), open);
 find("#open", HTMLButtonElement).addEventListener("click", () => input.click());
+find("#example", HTMLButtonElement).addEventListener("click", () => {
+  errorOutput.value = "";
+  fetch(moduleUrl("./economy.sld"))
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`The example cannot be loaded: ${response.status}`);
+      }
+      addAllColors([new File([await response.blob()], "economy.sld")]);
+    })
+    .catch(showError);
+});
 input.addEventListener("change", () => {
   open(input.files ?? []);
   // So that the same files can be chosen again.
