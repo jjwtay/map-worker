@@ -15,13 +15,18 @@ export interface ShapeSource {
     signal: AbortSignal,
     isAhead: boolean,
   ) => Promise<readonly Prepared[]>;
+  /** The same without reading anything. Nothing when some of them would have to be read. */
+  readonly inMemory: (box: BoundingBox) => readonly Prepared[] | undefined;
   readonly dispose: () => void;
 }
 
 /** The shapes of a file that is in memory as a whole. */
 export function wholeShapes(shapes: readonly Prepared[]): ShapeSource {
+  const inMemory = (box: BoundingBox): readonly Prepared[] =>
+    shapes.filter((shape) => overlaps(shape.box, box));
   return {
-    near: async (box) => shapes.filter((shape) => overlaps(shape.box, box)),
+    near: async (box) => inMemory(box),
+    inMemory,
     dispose: () => {},
   };
 }

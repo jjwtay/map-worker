@@ -29,6 +29,7 @@ export default defineConfig({
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
+      "@shapefile-ts/geojson",
       "@shapefile-ts/parser",
       "@shapefile-ts/zip-adapter-fflate",
       "@wms-ts/parser",

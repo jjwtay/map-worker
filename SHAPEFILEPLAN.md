@@ -199,7 +199,7 @@ Each step is a change of its own, with tests first.
 2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator. Built. [Below](#whole-files) is what came of it.
 3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built, with version 0.8.0 of `shapefile-ts`. [Below](#parts) is what came of it.
 4. **Other coordinate systems,** with the module of the application. Built. [Below](#other-coordinate-systems) is what came of it.
-5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release.
+5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release. Built. [Below](#wfs-as-built) is what came of it.
 6. **The demo, the documentation and the first release.**
 7. **Conditions on attributes** for WFS.
 
@@ -255,6 +255,14 @@ The option is `projector`. It was tried with `proj4` 2.23.1 and files of Natural
 - **Only the part where the file is** gets converted, since a projection such as UTM has no useful positions far away. When there are none even so, all shapes are looked at.
 - **Shapes that cross 180 degrees** are drawn on both sides, and those around a pole are closed along the edge of the map. The plan had not thought of that, and without it there are lines through the whole map.
 - **Positions that cannot be converted** are left out, with a warning in the status.
+
+### WFS as built
+
+- **The start of the table is loaded with the file,** at most 64 kB, since WFS asks for the fields at once. Before this step, the table waited for the first click.
+- **Only the table says which records are deleted,** and pages have to leave those out. So what is known of each row stays in memory, and the next page does not read the rows before it again.
+- **Shapes that the map has in memory** are used to find those in a box. Others are read only until the page is full.
+- **With the roads of Natural Earth,** which have 56,600 records and a table of 42 MB, a page of 100 reads 0.1 MB, also one from the 50,000th record once they were counted. The first count reads the whole table, and so does each sorting.
+- **Layers have their `bounds` now,** for all protocols.
 
 ## Decisions
 

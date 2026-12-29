@@ -59,6 +59,7 @@ describe("the packages", () => {
     expect(importsOf("@map-worker/shapefile")).toEqual([
       "@map-worker/core",
       "@map-worker/features",
+      "@shapefile-ts/geojson",
       "@shapefile-ts/parser",
       "@shapefile-ts/zip-adapter-fflate",
     ]);

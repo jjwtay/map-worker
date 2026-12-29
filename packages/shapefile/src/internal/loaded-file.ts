@@ -1,9 +1,10 @@
 /** One shapefile: opens it, and gives its shapes and the attributes of its records. */
-import type { BoundingBox } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureDescription } from "@map-worker/core/plugin";
 import {
   type Attributes,
   openShapefile,
   type OpenShapefile,
+  type OpenShapefileOptions,
   type ShapefileReport,
 } from "@shapefile-ts/parser";
 
@@ -21,6 +22,7 @@ import { PartShapes } from "./part-shapes.js";
 import { type Placement, placementOf } from "./placement.js";
 import { prepare, type Prepared } from "./prepare.js";
 import { FileChanged } from "./remote-file.js";
+import { Records } from "./records.js";
 import { type ShapeSource, wholeShapes } from "./shape-source.js";
 import type { Web } from "./web.js";
 
@@ -63,8 +65,10 @@ interface Opened {
   readonly warnings: () => readonly string[];
   readonly problems: Problems;
   readonly milliseconds: number;
-  /** The table, which is opened once it is needed. Nothing when there is none that can be read. */
-  readonly table: () => Promise<OpenShapefile | undefined>;
+  /** The table. Nothing when there is none that can be read. */
+  readonly table: OpenShapefile | undefined;
+  /** The records, for WFS. */
+  readonly records: Records;
 }
 
 const areDegrees = ([west, south, east, north]: BoundingBox): boolean =>
@@ -87,20 +91,6 @@ function statedBox({ box, type }: OpenShapefile): BoundingBox | undefined {
     box[1] > box[3]
     ? undefined
     : box;
-}
-
-/** Makes something once, when it is first asked for. When that fails, it is tried again. */
-function lazily<T>(make: () => Promise<T>): () => Promise<T> {
-  let made: Promise<T> | undefined;
-  return async () => {
-    made ??= make();
-    try {
-      return await made;
-    } catch (error) {
-      made = undefined;
-      throw error;
-    }
-  };
 }
 
 export class LoadedFile {
@@ -170,12 +160,34 @@ export class LoadedFile {
   /** The attributes of a record. Nothing for one that is deleted. */
   async attributes(number: number, signal: AbortSignal): Promise<Attributes | undefined> {
     return this.#use(async ({ table }) => {
-      const open = await table();
-      if (open === undefined || number > open.count) {
+      if (table === undefined || number > table.count) {
         return {};
       }
-      return (await open.record(number, { signal }))?.attributes;
+      return (await table.record(number, { signal }))?.attributes;
     });
+  }
+
+  /** What WFS can ask for. Nothing before it is loaded. */
+  get description(): FeatureDescription | undefined {
+    return this.#opened?.records.description;
+  }
+
+  /**
+   * Does something with the records. Waits for the file when it is loading, since records that are
+   * missing would look as if there were none.
+   *
+   * @throws Error with a message for people when it cannot be loaded.
+   */
+  async withRecords<T>(work: (records: Records) => Promise<T>, signal: AbortSignal): Promise<T> {
+    this.start();
+    await this.#opening;
+    signal.throwIfAborted();
+    const done = await this.#use(async ({ records }) => ({ answer: await work(records) }));
+    if (done === undefined) {
+      const status = this.#status;
+      throw new Error(status.type === "failed" ? status.message : "The file is not loaded");
+    }
+    return done.answer;
   }
 
   /** Does something with the file. When that has changed, it is opened again before. */
@@ -259,9 +271,12 @@ export class LoadedFile {
       ...(encoding !== undefined && { encoding }),
     } as const;
     let placement: Placement = {};
-    const tableFiles = files.isWhole ? await files.table() : {};
+    const found = files.table();
+    const opening = found.then(async (all) => this.#openTable(all, options));
+    // When the shapes fail, nothing waits for this.
+    opening.catch(() => {});
     const file = await openShapefile(
-      { ...files.shapes, ...tableFiles },
+      { ...files.shapes, ...(files.isWhole && (await found)) },
       {
         ...options,
         // The table is only read to find out which records are deleted.
@@ -272,27 +287,15 @@ export class LoadedFile {
         },
       },
     );
-    const table = lazily(async () => {
-      const found: TableFiles = files.isWhole ? tableFiles : await files.table();
-      const { dbf } = found;
-      return dbf === undefined
-        ? undefined
-        : openShapefile({ ...found, dbf }, { ...options, inexactIntegers: "round" }).catch(
-            (error: unknown) => {
-              // One that is no table is a problem that is reported, and the shapes do not need it.
-              if (error instanceof Error && error.name === "ShapefileError") {
-                return undefined;
-              }
-              throw error;
-            },
-          );
-    });
     const shapes = files.isWhole ? await this.#readAll(file, placement, signal) : undefined;
     const stated = statedBox(file);
     const place = files.isWhole ? undefined : placement.within?.(stated);
     const bbox = files.isWhole ? shapes?.bbox : place === undefined ? stated : place.bbox;
     checkPlace(file.prj, bbox);
     const { warning, isConverted, hasFailed } = placement;
+    const toFile = place?.toFile;
+    const table = await opening;
+    const source = shapes?.source ?? new PartShapes(file, this.#shared.budget, toFile, isConverted);
     const { qix, sbn } = files.shapes;
     const isSlow =
       !files.isWhole &&
@@ -300,8 +303,8 @@ export class LoadedFile {
       qix === undefined &&
       sbn === undefined;
     return {
-      source:
-        shapes?.source ?? new PartShapes(file, this.#shared.budget, place?.toFile, isConverted),
+      source,
+      records: new Records({ file, table, source, toFile, isConverted }),
       shapes: shapes?.count ?? file.count,
       bbox,
       problems,
@@ -317,6 +320,25 @@ export class LoadedFile {
       ],
       milliseconds: performance.now() - start,
     };
+  }
+
+  async #openTable(
+    found: TableFiles,
+    options: OpenShapefileOptions,
+  ): Promise<OpenShapefile | undefined> {
+    const { dbf } = found;
+    if (dbf === undefined) {
+      return undefined;
+    }
+    try {
+      return await openShapefile({ ...found, dbf }, { ...options, inexactIntegers: "round" });
+    } catch (error) {
+      // One that is no table is a problem that is reported, and the shapes do not need it.
+      if (error instanceof Error && error.name === "ShapefileError") {
+        return undefined;
+      }
+      throw error;
+    }
   }
 
   async #readAll(
