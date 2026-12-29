@@ -4,7 +4,8 @@ They run in your browser, with all of the maps drawn in a web worker.
 
 - <a href="./kml/" target="_self">KML files</a>: opens KML and KMZ files, your own or some to try, as a map and a tree. It uses [`@map-worker/kml`](/packages/kml). Your files stay on your computer.
 - <a href="./avwx/" target="_self">Aviation weather</a>: the latest SIGMETs, G-AIRMETs, METARs and PIREPs. It uses [`@map-worker/avwx`](/packages/avwx). **It is not official, and it does not replace a weather briefing.**
+- <a href="./shapefile/" target="_self">Shapefiles</a>: the coast and the roads of the world, of which only the parts that the map needs are read, and your own files. It uses [`@map-worker/shapefile`](/packages/shapefile). Your files stay on your computer.
 
 The Aviation Weather Center does not allow requests of other sites, so its reports come through a public proxy, [proxy.cors.dev](https://proxy.cors.dev/). It is not ours, sees the requests, and can stop at any time.
 
-The demos are from the latest code, which can be ahead of the packages on npm. Their sources are in the repository: [KML files](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer), [aviation weather](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map).
+The demos are from the latest code, which can be ahead of the packages on npm. Their sources are in the repository: [KML files](https://github.com/jjwtay/map-worker/tree/main/packages/kml/examples/viewer), [aviation weather](https://github.com/jjwtay/map-worker/tree/main/packages/avwx/examples/map), [shapefiles](https://github.com/jjwtay/map-worker/tree/main/packages/shapefile/examples/map).
