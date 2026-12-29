@@ -2,8 +2,6 @@ import type { FeedOptions } from "../live-types.js";
 import { Alarm } from "./alarm.js";
 
 const MINUTE = 60_000;
-/** The longest that loading can take. */
-const LIMIT = MINUTE;
 
 /** Loads something again and again. After a failure it waits longer each time, but never longer than usual. */
 export class Feed {
@@ -66,19 +64,20 @@ export class Feed {
 
   /** Loads, but not forever: a function of an application may not listen to its signal. */
   async #limited(): Promise<void> {
+    const { load, limitMs = MINUTE } = this.#options;
     const controller = new AbortController();
     const stop = (): void => controller.abort(this.#stopped.signal.reason);
     this.#stopped.signal.addEventListener("abort", stop, { once: true });
     const timer = setTimeout(
       () => controller.abort(new Error("The download took too long")),
-      LIMIT,
+      limitMs,
     );
     const { signal } = controller;
     const aborted = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });
     try {
-      await Promise.race([this.#options.load(signal), aborted]);
+      await Promise.race([load(signal), aborted]);
     } finally {
       clearTimeout(timer);
       this.#stopped.signal.removeEventListener("abort", stop);

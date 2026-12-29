@@ -50,6 +50,20 @@ That of NWS is 235 kB with gzip. The others need a `proxy` or a `fetcher`, the s
 - **The feed only has links,** so each alert is a request of its own, of 1.6 kB with gzip. 60 of them, 6 at once, took 6 seconds. **The first load of all 715 would take about 70 seconds at that pace.** A browser keeps its connections open and may be faster. After that, only new ones are loaded.
 - **The same alerts as GeoJSON of NWS are one file,** of 283 kB with gzip. It is no CAP, and no other agency has it.
 
+### The first load in a browser
+
+With the plugin itself and 713 alerts of NWS, 6 at once: **61 seconds in Chromium and 60 in Firefox.** The first alerts were there after 3 seconds, and no image of the map took longer than 84 ms meanwhile. All alerts could be read. 603 of the 712 areas had no shape.
+
+Nearly all of it is waiting, about half a second for each answer, so it depends on how many are asked for at once. 100 alerts each, in Chromium:
+
+| At once | Time  | All 713, estimated |
+| ------- | ----- | ------------------ |
+| 6       | 8.5 s | 61 s               |
+| 12      | 4.1 s | 29 s               |
+| 24      | 2.5 s | 18 s               |
+
+NWS refused none of them. **Agreed:** 24 at once.
+
 ### Shapes of zones
 
 The 606 alerts name 954 different zones. NWS gives the shape of each one, and pages may load them:
@@ -96,7 +110,7 @@ shapes: {
 ## Loading
 
 - **Every 2 minutes by default,** and never more than once a minute. A warning of a tornado is short, so the 5 minutes of `avwx` are too long.
-- **The feed first, then the alerts that are new or have another `updated`,** 6 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
+- **The feed first, then the alerts that are new or have another `updated`,** 24 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
 - **They are shown as they come,** in groups, and not only when all are there. The status says how many are still missing.
 - **One alert that cannot be read does not stop the others.** It is counted in `problems`.
 - **The messages are those of `avwx`:** `status` as an event and a request, and `refresh`.
@@ -160,7 +174,7 @@ A map of the alerts of the United States, with the legend, the status, a list of
 Each step is a pull request, with tests first. The tests use documents of their own, and never the network.
 
 1. **The shared code:** from `avwx` to `features`, without any other change. **Done.**
-2. **The alerts:** loading, what is in force, drawing, clicks and WFS, for alerts with a shape. Then the first load is measured in a browser.
+2. **The alerts:** loading, what is in force, drawing, clicks and WFS, for alerts with a shape. Then the first load is measured in a browser. **Done,** and [measured](#the-first-load-in-a-browser).
 3. **The shapes for codes,** and the script that makes the file of the zones.
 4. **The legend, the demo and the documentation.** Then the release.
 

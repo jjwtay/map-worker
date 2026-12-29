@@ -1,5 +1,5 @@
 /** Public types of areas with a text, for `@map-worker/features/drawing`. */
-import type { BoundingBox } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
 import type { DrawingView } from "./internal/renderer.js";
 import type { DrawnReport, Report } from "./live-types.js";
@@ -55,6 +55,8 @@ export interface LabelPlace {
 
 /** A report that is an area or a line, with a text. */
 export interface AreaReport extends Report {
+  /** In degrees. */
+  readonly geometry: FeatureGeometry;
   /** How it is drawn. */
   readonly style: AreaStyle;
   /** Where its text can go, from `labelPlace`. */

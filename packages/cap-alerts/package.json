@@ -1,0 +1,55 @@
+{
+  "name": "@map-worker/cap-alerts",
+  "version": "0.12.0",
+  "private": true,
+  "description": "Public alerts for @map-worker/core: a layer plugin that loads, draws and finds alerts of the Common Alerting Protocol (CAP) in a web worker.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/map-worker.git",
+    "directory": "packages/cap-alerts"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@map-worker/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "@map-worker/source": "./src/plugin.ts",
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/source-condition.ts strip",
+    "postpack": "node ../../scripts/source-condition.ts restore"
+  },
+  "dependencies": {
+    "@cap-alerts-ts/feed": "^0.1.0",
+    "@cap-alerts-ts/geojson": "^0.1.0",
+    "@cap-alerts-ts/lifecycle": "^0.1.0",
+    "@cap-alerts-ts/parser": "^0.1.0",
+    "@cap-alerts-ts/symbols": "^0.1.0",
+    "@map-worker/features": "^0.12.0",
+    "@xmlez/adapter-sax": "^0.20.0"
+  },
+  "peerDependencies": {
+    "@map-worker/core": "^0.12.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

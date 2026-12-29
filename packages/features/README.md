@@ -290,7 +290,7 @@ feed.start();
 ```
 
 - **`ReportLayer`** shows each report from its `startsAt` to its `endsAt`. Its `store` is for protocols, and `drawnIn` gives what is in a box, for a painter.
-- **`Feed`** loads again after `everyMs`. After a failure it tries again after 1 minute, then 2 and so on, but never later than usual. It loads at most once a minute, and gives up on a download after a minute.
+- **`Feed`** loads again after `everyMs`. After a failure it tries again after 1 minute, then 2 and so on, but never later than usual. It loads at most once a minute, and gives up after a minute, or after `limitMs`.
 - **`Alarm`** does something at a time of the clock, also when the computer slept in between.
 
 [`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) works like this.
