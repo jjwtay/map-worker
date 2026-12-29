@@ -148,6 +148,14 @@ shapefile({ url: "/shapefile.js", projector: "/projector.js" });
 }
 ```
 
+The request `styles` replaces them while the layer is on the map, [as for `@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#styles). The shapes are not read again, only the table for new rules:
+
+```ts
+await shapes.request({ type: "styles", layer: "countries", styles: [{ name: "mine", rules }] });
+```
+
+It waits for a file that is still loading. A file of `levels` that no map needed yet is not loaded for it, so a rule that does not fit that one makes the layer fail later.
+
 `getLegendGraphic` of [WMS](https://jjwtay.github.io/map-worker/packages/wms#legends) gives an entry for each rule with its `title`, or one with the title of the layer. The symbol is a circle, a line or a box, as the file has points, lines or polygons.
 
 ## Clicks

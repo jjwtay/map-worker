@@ -1,13 +1,15 @@
-import type {
-  FeatureSource,
-  InfoRequest,
-  LayerPlugin,
-  LegendEntry,
-  LegendRequest,
-  MapLayer,
-  PluginHost,
-  PluginImage,
-  RenderRequest,
+import {
+  type FeatureSource,
+  type InfoRequest,
+  type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
+  type MapLayer,
+  MapWorkerError,
+  type PluginHost,
+  type PluginImage,
+  type RenderRequest,
+  type RequestMessage,
 } from "@map-worker/core/plugin";
 
 import type { FeatureStore, Shape } from "../store-types.js";
@@ -28,7 +30,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<FeaturesContract>;
   readonly #options: FeaturesContract["options"];
-  readonly #styles: ReadonlyMap<string, LayerStyles>;
+  readonly #styles: Map<string, LayerStyles>;
+  /** The latest request for other styles. The next one waits for it, so that the last one counts. */
+  #restyling: Promise<void> = Promise.resolve();
   #store: FeatureStore = new MemoryStore([]);
   #legends = new Legends(this.#store);
   /** The most units of web mercator that a pixel had in any image. */
@@ -60,6 +64,17 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   /** Lets others have what is saved. */
   dispose(): void {
     this.#store.close?.().catch(() => {});
+  }
+
+  /** Answers the page. */
+  async onRequest(message: RequestMessage<FeaturesContract, "styles">): Promise<void> {
+    const before = this.#restyling;
+    const done = (async () => {
+      await before;
+      await this.#restyle(message);
+    })();
+    this.#restyling = done.catch(() => {});
+    return done;
   }
 
   /** The layers, in the order of the options. */
@@ -157,6 +172,23 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       ? this.#store.shapes(layer, [box], signal)
       : this.#store.shapes(layer, [box], signal, filters));
     return shapes;
+  }
+
+  async #restyle({
+    layer: name,
+    styles,
+  }: RequestMessage<FeaturesContract, "styles">): Promise<void> {
+    const source = this.#options.layers.find((layer) => layer.name === name);
+    if (source === undefined) {
+      throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
+    }
+    const layer = { ...source, styles };
+    const made = new LayerStyles(layer);
+    await this.#checkRules(layer);
+    this.#styles.set(name, made);
+    this.#legends.forget(name);
+    this.#host.invalidate({ layer: name });
+    this.#host.layersChanged();
   }
 
   async #checkRules(layer: FeatureLayer): Promise<void> {

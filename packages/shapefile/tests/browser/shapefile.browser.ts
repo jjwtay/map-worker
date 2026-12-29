@@ -367,6 +367,49 @@ describe("the shapefile plugin", () => {
     expect(status.type).toBe("loaded");
   });
 
+  it("gets other styles while it is on the map, or keeps those that it had", async () => {
+    const { plugin, maps, settled } = await start([
+      {
+        name: "test",
+        style,
+        data: zipOf([area("A", square(-5, 0, 2)), area("B", square(5, 0, 2))]),
+        styles: [{ name: "one", rules: [{ filter: is("A") }] }],
+      },
+    ]);
+    const seen = async (named: string) => {
+      const { image } = await maps.getMap({
+        layers: ["test"],
+        styles: [named],
+        crs: "EPSG:4326",
+        bbox: NEAR,
+        width: 100,
+        height: 100,
+      });
+      const context = new OffscreenCanvas(100, 100).getContext("2d");
+      context?.drawImage(image, 0, 0);
+      return [25, 75].map((x) => [...(context?.getImageData(x, 50, 1, 1).data ?? [])]);
+    };
+    // It is still loading, so this waits.
+    const rules = [{ filter: is("B"), style: { fill: "#00f" } }];
+    await plugin.request({ type: "styles", layer: "test", styles: [{ name: "two", rules }] });
+    expect(await settled()).toMatchObject({ type: "loaded" });
+    expect(await seen("two")).toEqual([NOTHING, [0, 0, 255, 255]]);
+    await expect(seen("one")).rejects.toMatchObject({ code: "StyleNotDefined" });
+    const styles = [
+      { name: "two", rules: [{ filter: { op: "=", field: "X", value: 1 } }] },
+    ] as const;
+    await expect(plugin.request({ type: "styles", layer: "test", styles })).rejects.toThrow(
+      'there is no field "X"',
+    );
+    // The last one counts.
+    await Promise.all([
+      plugin.request({ type: "styles", layer: "test", styles: [{ name: "two", rules }] }),
+      plugin.request({ type: "styles", layer: "test", styles: [{ name: "three" }] }),
+    ]);
+    expect(await seen("three")).toEqual([RED, RED]);
+    expect(await seen("")).toEqual([RED, RED]);
+  });
+
   it("fails with a style whose rule is wrong", async () => {
     const { load } = await start();
     const filter = { op: "=", field: "NONE", value: 1 } as const;

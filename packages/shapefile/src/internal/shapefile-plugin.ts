@@ -24,6 +24,8 @@ import {
   SeenDots,
 } from "@map-worker/features/drawing";
 
+import type { NamedStyle } from "@map-worker/features";
+
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
 import { Layer } from "./layer.js";
@@ -32,6 +34,7 @@ import { importFunction } from "./modules.js";
 import { Web } from "./web.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
+type Answer = RequestAnswer<ShapefileContract, RequestType<ShapefileContract>>;
 
 const MAX_BYTES = 250_000_000;
 const CACHE_BYTES = 200_000_000;
@@ -141,12 +144,14 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   /** Answers the page. */
   onRequest(
     message: RequestMessage<ShapefileContract, RequestType<ShapefileContract>>,
-  ): RequestAnswer<ShapefileContract, RequestType<ShapefileContract>> {
+  ): Answer | Promise<Answer> {
     switch (message.type) {
       case "load":
         return this.#load(message.layer);
       case "remove":
         return this.#remove(message.layer);
+      case "styles":
+        return this.#restyle(message.layer, message.styles);
       case "status":
         return this.#layerOf(message.layer).status;
     }
@@ -195,6 +200,16 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     this.#layerOf(name).stop();
     this.#layers.delete(name);
     this.#host.layersChanged();
+  }
+
+  async #restyle(name: string, styles: readonly NamedStyle[]): Promise<void> {
+    const layer = this.#layerOf(name);
+    await layer.restyle(styles);
+    // It can be gone by now, or another one can have its name.
+    if (this.#layers.get(name) === layer) {
+      this.#host.invalidate({ layer: name });
+      this.#host.layersChanged();
+    }
   }
 
   #layerOf(name: string): Layer {

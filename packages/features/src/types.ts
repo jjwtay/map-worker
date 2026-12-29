@@ -142,7 +142,16 @@ export interface FoundFeature {
 export interface FeaturesContract extends PluginContract {
   readonly options: { readonly layers: readonly FeatureLayer[]; readonly persist?: string };
   readonly messages: never;
-  readonly requests: object;
+  readonly requests: {
+    /**
+     * Replaces the `styles` of a layer, while it is on the map. When a rule is wrong, it is refused,
+     * and the layer keeps those that it had.
+     */
+    readonly styles: {
+      readonly message: { readonly layer: string; readonly styles: readonly NamedStyle[] };
+      readonly answer: void;
+    };
+  };
   readonly events: never;
   readonly info: {
     /** What is at a pixel, the topmost first. */

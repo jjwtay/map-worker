@@ -27,6 +27,24 @@ export function comparable(
   }
 }
 
+/**
+ * The value of a condition, as {@link comparable} gives it. Numbers and booleans can also be text here,
+ * since that is all that some formats have, such as those with XML.
+ */
+export function expected(
+  value: FeatureValue,
+  type: FeatureField["type"],
+): number | string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (text !== "" && (type === "integer" || type === "number")) {
+    return comparable(Number(text), type);
+  }
+  if (type === "boolean" && (text === "true" || text === "false")) {
+    return Number(text === "true");
+  }
+  return comparable(value, type);
+}
+
 /** What is wrong with a value, to go on after the name of a feature. */
 export function problemOf(
   value: FeatureValue,

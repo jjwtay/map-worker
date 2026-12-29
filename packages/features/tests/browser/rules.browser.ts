@@ -325,4 +325,48 @@ describe("the styles of a layer", () => {
       'The rule 1 of the style "a" of the layer "towns" is wrong: there is no field "x"',
     );
   });
+
+  it("can be replaced while the layer is on the map", async () => {
+    const { client, plugin } = await start([], { styles });
+    expect(await colors(client, { styles: ["plain"] })).toEqual([BLUE, BLUE, BLUE]);
+    const outdated: unknown[] = [];
+    client.on("outdated", (area) => outdated.push(area));
+    const next = [{ name: "plain", rules: [{ title: "Many", filter: many }] }, { name: "new" }];
+    await plugin.request({ type: "styles", layer: "towns", styles: next });
+    expect(await colors(client, { styles: ["plain"] })).toEqual([CLEAR, RED, CLEAR]);
+    expect(await colors(client, { styles: ["new"] })).toEqual([RED, RED, RED]);
+    await expect(colors(client, { styles: ["large"] })).rejects.toMatchObject({
+      code: "StyleNotDefined",
+    });
+    expect(outdated).not.toEqual([]);
+    const { entries } = await client.getLegendGraphic({
+      layer: "towns",
+      style: "plain",
+      output: "entries",
+    });
+    expect(entries.map(({ title }) => title)).toEqual(["Many"]);
+  });
+
+  it("are those of the last request, when several come at once", async () => {
+    const { client, plugin } = await start([], { styles });
+    const slow = Array.from({ length: 50 }, () => ({ filter: many }));
+    await Promise.all([
+      plugin.request({ type: "styles", layer: "towns", styles: [{ name: "a", rules: slow }] }),
+      plugin.request({ type: "styles", layer: "towns", styles: [{ name: "a", style: blue }] }),
+    ]);
+    expect(await colors(client, { styles: ["a"] })).toEqual([BLUE, BLUE, BLUE]);
+  });
+
+  it("stay as they are when the new ones are wrong", async () => {
+    const { client, plugin } = await start([], { styles });
+    const filter = { op: "=", field: "x", value: 1 } as const;
+    const wrong = [{ name: "plain", rules: [{ filter }] }];
+    await expect(plugin.request({ type: "styles", layer: "towns", styles: wrong })).rejects.toThrow(
+      'The rule 1 of the style "plain" of the layer "towns" is wrong',
+    );
+    expect(await colors(client, { styles: ["plain"] })).toEqual([BLUE, BLUE, BLUE]);
+    await expect(
+      plugin.request({ type: "styles", layer: "other", styles: [] }),
+    ).rejects.toMatchObject({ code: "LayerNotDefined" });
+  });
 });

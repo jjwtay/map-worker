@@ -63,17 +63,21 @@ export class RuleChoice {
     filters: Filters | undefined,
     signal: AbortSignal,
   ): Promise<RuleOf> {
+    const all = [...this.#tests.keys()];
+    const bits = filters?.map((filter) => {
+      if (filter !== undefined && !this.#tests.has(filter)) {
+        // An image that began before is outdated, and must not be drawn with other rules.
+        throw new Error("The styles have changed");
+      }
+      return filter === undefined ? THERE : FIRST_FILTER + all.indexOf(filter);
+    });
     // A first rule without a filter is for all, so nothing has to be read.
-    if (filters === undefined || (filters.length > 0 && filters[0] === undefined)) {
+    if (bits === undefined || bits[0] === THERE) {
       return first;
     }
     if (numbers.some((number) => !this.#has(number, KNOWN))) {
       await this.#know(numbers, signal);
     }
-    const all = [...this.#tests.keys()];
-    const bits = filters.map((filter) =>
-      filter === undefined ? THERE : FIRST_FILTER + all.indexOf(filter),
-    );
     return (number) => {
       const rule = this.#has(number, THERE) ? bits.findIndex((bit) => this.#has(number, bit)) : -1;
       return rule === -1 ? undefined : rule;

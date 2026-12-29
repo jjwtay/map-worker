@@ -9,7 +9,7 @@ import {
 
 import { around } from "./edge-tree.js";
 import { spatialTestOf } from "./spatial.js";
-import { comparable } from "./values.js";
+import { comparable, expected } from "./values.js";
 
 /** Those of {@link FILTERS} that only look at properties. */
 export const PROPERTY_FILTERS = [
@@ -157,15 +157,15 @@ export function conditionOf(filter: FeatureFilter, fields: readonly FeatureField
     case ">=": {
       const { field, op } = filter;
       const type = fields.find(({ name }) => name === field)?.type ?? "string";
-      const expected = comparable(filter.value, type);
-      if (expected === undefined) {
+      const wanted = expected(filter.value, type);
+      if (wanted === undefined) {
         const message = `"${field}" is of the type "${type}", and cannot be compared with "${String(filter.value)}"`;
         throw new MapWorkerError("InvalidFilter", message);
       }
       const compare = COMPARE[op];
       return onProperties((properties) => {
         const value = comparable(properties[field] ?? null, type);
-        return value === undefined ? undefined : compare(value, expected);
+        return value === undefined ? undefined : compare(value, wanted);
       });
     }
     default: {

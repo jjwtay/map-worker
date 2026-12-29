@@ -126,4 +126,9 @@ describe("the rule of a record", () => {
     asked.fails = false;
     expect((await choice.of(numbers, filters, signal))(1)).toBe(0);
   });
+
+  it("refuses a filter that it does not have, such as one of styles that were replaced", async () => {
+    const { choice } = await start();
+    await expect(choice.of([1], [{ ...road }], signal)).rejects.toThrow("The styles have changed");
+  });
 });
