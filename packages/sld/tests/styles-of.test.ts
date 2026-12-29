@@ -132,7 +132,7 @@ describe("the order of rules", () => {
 
   it("has the rule for the rest at the end", () => {
     expect(
-      rulesOf(rest + few)?.map(({ title, filter: own }) => [title, own !== undefined]),
+      rulesOf(others() + few)?.map(({ title, filter: own }) => [title, own !== undefined]),
     ).toEqual([
       ["Few", true],
       ["Others", false],
