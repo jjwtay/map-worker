@@ -1,5 +1,11 @@
 # @map-worker/view
 
+## 0.13.0
+
+### Patch Changes
+
+- @map-worker/core@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes

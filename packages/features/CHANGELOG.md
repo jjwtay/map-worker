@@ -1,5 +1,16 @@
 # @map-worker/features
 
+## 0.13.0
+
+### Minor Changes
+
+- 946c291: Layer plugins can draw areas with dashes and texts, with `areaPainter` of `@map-worker/features/drawing`, and keep reports that come and go, with the new entry point `@map-worker/features/live`. The code comes from `@map-worker/avwx`, which draws the same as before.
+- 57f79b9: Layer plugins can have rules and legends as those of `@map-worker/features`: `LayerStyle`, `checkRules` and `legendEntries` of `@map-worker/features/drawing`, and `propertyTest` of `@map-worker/features/store`.
+
+### Patch Changes
+
+- @map-worker/core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
