@@ -69,6 +69,22 @@ describe("Feed", () => {
     expect(loads).toHaveBeenCalledTimes(2);
   });
 
+  it("gives a loading as much time as it is said to need", async () => {
+    const failed = vi.fn();
+    const feed = new Feed({
+      everyMs: 5 * MINUTE,
+      limitMs: 3 * MINUTE,
+      load: async () => new Promise(() => {}),
+      onFailed: failed,
+    });
+    feed.start();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE - 1);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalledTimes(1);
+    feed.stop();
+  });
+
   it("loads as soon as a computer that slept is awake again", async () => {
     const { loads } = start();
     await vi.advanceTimersByTimeAsync(MINUTE);

@@ -5,8 +5,8 @@ import type { FeatureGeometry, FeatureValue } from "@map-worker/core/plugin";
 export interface Report {
   /** The same for the same report the next time. Two can have it when one ends as the other begins. */
   readonly id: string;
-  /** In degrees. */
-  readonly geometry: FeatureGeometry;
+  /** In degrees. One without a place is not drawn, and protocols still find it. */
+  readonly geometry: FeatureGeometry | null;
   /** What protocols can ask for. */
   readonly properties: Readonly<Record<string, FeatureValue>>;
   /** From when it is shown, in milliseconds. Without it, at once. */
@@ -27,6 +27,12 @@ export interface DrawnReport<R extends Report> {
 export interface FeedOptions {
   /** From the end of one loading to the start of the next, in milliseconds. */
   readonly everyMs: number;
+  /**
+   * The longest that a loading can take, in milliseconds. Then it has failed.
+   *
+   * @defaultValue One minute.
+   */
+  readonly limitMs?: number;
   /** Loads, and rejects when that fails. After its signal is aborted, it must change nothing. */
   readonly load: (signal: AbortSignal) => Promise<void>;
   /** Is told of each failure, and when it is tried again, in milliseconds. */
