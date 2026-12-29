@@ -2,7 +2,11 @@
 
 A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows shapefiles. It reads them in the web worker with [shapefile-ts](https://github.com/jjwtay/shapefile-ts) and draws them, so the page only gets images.
 
-**It is not published yet.** [Its plan](https://github.com/jjwtay/map-worker/blob/main/SHAPEFILEPLAN.md) says what is still to come.
+```sh
+npm install @map-worker/core @map-worker/shapefile @map-worker/wms
+```
+
+[The demo](https://jjwtay.github.io/map-worker/demo/shapefile/) reads the coast and the roads of the world from GitHub in parts, and opens your own files. Its [source](https://github.com/jjwtay/map-worker/tree/main/packages/shapefile/examples/map) is in the repository, where `npm run demo:shapefile` starts it.
 
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
@@ -178,7 +182,7 @@ A `.shp` on a server with more than 1 MB is read in parts: only the shapes that 
 
 - **The server has to answer range requests,** as most servers for files do. Otherwise the file is loaded whole.
 - **It needs the `.shx`,** which says where each record is. Without it, the file is loaded whole.
-- **A `.qix` makes it much faster.** It says which shapes are where. Without it, or an `.sbn` of ArcGIS, the first image has to look at every shape, and the status has a warning. `ogrinfo` makes one: `ogrinfo roads.shp -sql "CREATE SPATIAL INDEX ON roads"`.
+- **A `.qix` makes it much faster.** It says which shapes are where. Without it, or an `.sbn` of ArcGIS, the first image has to look at every shape, and the status has a warning. `ogrinfo` of [GDAL](https://gdal.org/) makes one: `ogrinfo roads.shp -sql "CREATE SPATIAL INDEX ON roads"`. So does [`writeQix`](https://github.com/jjwtay/shapefile-ts) of `@shapefile-ts/parser`, in Node.js.
 - **Deleted records are drawn,** since only the table knows them. A click does not give them.
 - **Shapes stay in memory,** up to 200 MB for all layers together, or as many bytes as `cacheBytes` of `shapefile()` says. Those that were not used for longest go first.
 - **When the file changes on the server,** the layer is loaded again.
@@ -211,7 +215,17 @@ shapefile({
 - **Each file is opened when the map needs it.** Until then, a coarser one is drawn in its place.
 - **Clicks only have an `id` on the first level,** since a shape has another number in each file.
 
-These are the shores of the world of [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/), with 161 MB in full resolution. On a network with 50 Mbit/s that takes 20 ms to answer, the first map of 1536 by 1024 pixels is there after:
+### The shores of the world
+
+The files above are those of [GSHHG](https://www.soest.hawaii.edu/pwessel/gshhg/), which is made from the World Vector Shoreline. Its server does not let other sites read them, so put them on yours:
+
+1. Download the zip with the shapefiles, and unpack it. `GSHHS_shp` has a folder for each resolution: `f` for full, `h` for high, `i` for intermediate, `l` for low and `c` for crude.
+2. Take the `.shp`, `.shx`, `.dbf` and `.prj` of the resolutions that you need. `L1` are the shores of the land without Antarctica, `L2` lakes, `L3` islands in them and `L4` ponds on those. `L5` and `L6` are Antarctica, with and without its shelf ice.
+3. Make a `.qix` for each large one, as above, and put it beside the others.
+
+GSHHG has the LGPL, so look at what that asks of you when you give the files to others.
+
+`GSHHS_f_L1.shp` has 161 MB. On a network with 50 Mbit/s that takes 20 ms to answer, the first map of 1536 by 1024 pixels is there after:
 
 | Map                          | Chromium | Firefox | WebKit |
 | ---------------------------- | -------- | ------- | ------ |
