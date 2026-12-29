@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>Example alerts in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="Alerts">
+      <header>
+        <h1>Public alerts</h1>
+        <p class="warning">
+          <strong>These alerts are made up. None of them is real.</strong> For the real ones of the
+          United States, see <a href="https://www.weather.gov/">weather.gov</a>.
+        </p>
+      </header>
+      <section aria-label="Status">
+        <output id="status">Loading…</output>
+        <p class="hint">
+          The tornado warning in Oklahoma is over after three minutes, and goes away.
+        </p>
+      </section>
+      <section id="legend" aria-label="Legend"></section>
+      <section aria-label="At the place of a click">
+        <h2>Here</h2>
+        <div id="found" aria-live="polite">
+          <p class="hint">Click on the map to see what an alert says.</p>
+        </div>
+      </section>
+      <section aria-label="Not on the map">
+        <h2>Not on the map</h2>
+        <div id="unplaced"><p class="hint">Loading…</p></div>
+      </section>
+      <output id="error" role="alert"></output>
+    </aside>
+    <main>
+      <p class="banner">Examples, not real warnings</p>
+      <leaflet-map id="map" center="40, -101" zoom="5" min-zoom="3" max-zoom="12">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, zones: <a href='https://www.weather.gov/gis/'>National Weather Service</a>"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="alerts">
+          <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
+        </leaflet-pane>
+      </leaflet-map>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

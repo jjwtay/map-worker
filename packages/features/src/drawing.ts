@@ -14,6 +14,7 @@ export type {
 } from "./drawing-types.js";
 export { paintArea } from "./internal/area-paint.js";
 export { areaPainter } from "./internal/area-painter.js";
+export { areaSymbol } from "./internal/area-symbol.js";
 export { contextOf, pixelsOf } from "./internal/canvas.js";
 export { labelPlace } from "./internal/label-place.js";
 export {

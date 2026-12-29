@@ -4,7 +4,11 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 
 **It is not a way to be warned.** Alerts can be late, missing, or without a shape and so not on the map.
 
-It is not published yet: [the plan](https://github.com/jjwtay/map-worker/blob/main/CAPPLAN.md) says what is still to come.
+```sh
+npm install @map-worker/core @map-worker/cap-alerts @map-worker/wms
+```
+
+[A demo](https://jjwtay.github.io/map-worker/demo/cap-alerts/) shows it with alerts that are made up.
 
 The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
 
@@ -92,6 +96,16 @@ Only alerts in force: no tests, no cancellations, and none that a later one repl
 An area has the color of the agency, if it gives one, or else that of the severity: red for extreme, orange for severe, yellow for moderate, blue for minor and gray for unknown. Dashes and a lighter filling are for what is only possible, such as a watch. The more severe one is on top.
 
 The event is written in the area when there is room for it and it covers no other text of the layer. Zoom in, or click, to see what the others are.
+
+## Legend
+
+[`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS says what the colors and dashes mean, in English:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "warnings", output: "entries" });
+```
+
+It has the severities, the dashes, and that an agency can give a color of its own. It is the same whatever is loaded.
 
 ## What is at a pixel
 
