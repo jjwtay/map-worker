@@ -12,6 +12,7 @@ import type { MemoryStore } from "@map-worker/features/store";
 import type { AvwxStatus } from "../types.js";
 import { Alarm } from "./alarm.js";
 import { Feed } from "./feed.js";
+import type { Legend } from "./legend.js";
 import type { Painter, Pixel } from "./painter.js";
 import { type DrawnReport, ReportLayer } from "./report-layer.js";
 import type { ReadReports, Report } from "./report.js";
@@ -25,6 +26,7 @@ export interface ProductReader<R extends Report> {
   /** Throws when it is not a file of this product. */
   readonly read: (xml: string, signal: AbortSignal) => ReadReports<R> | Promise<ReadReports<R>>;
   readonly painter: Painter<R>;
+  readonly legend: Legend;
   /**
    * Another file, which says which reports go first when there is no room for all. When it cannot be
    * loaded, none do, and the layer works as well.
@@ -59,6 +61,7 @@ export interface WeatherSource {
   /** The reports, for protocols. */
   readonly store: MemoryStore;
   readonly status: AvwxStatus;
+  readonly legend: Legend;
   readonly start: () => void;
   readonly refresh: () => Promise<void>;
   readonly stop: () => void;
@@ -74,6 +77,7 @@ export interface WeatherSource {
 /** The layer of a product. */
 export class WeatherLayer<R extends Report> implements WeatherSource {
   readonly title: string;
+  readonly legend: Legend;
   readonly #reports: ReportLayer<R>;
   readonly #painter: Painter<R>;
   readonly #url: string;
@@ -93,6 +97,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
     this.#options = options;
     this.#painter = reader.painter;
     this.title = title;
+    this.legend = reader.legend;
     this.#reports = new ReportLayer(name, reader.fields);
     this.#url = this.#urlOf(product);
     this.#feed = new Feed({
