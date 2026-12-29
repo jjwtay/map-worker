@@ -8,12 +8,9 @@ import {
   toDegrees,
 } from "@map-worker/features/drawing";
 
+import { overlaps } from "./boxes.js";
 import { boxAround, PIECE, piecesOf, type Prepared } from "./prepare.js";
 import { Lines } from "./wkb.js";
-
-export function overlaps(a: BoundingBox, b: BoundingBox): boolean {
-  return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
-}
 
 /** The pixels of an image that have a dot. More of them on the same one would not be seen. */
 export class Dots {

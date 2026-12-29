@@ -20,13 +20,16 @@ import {
 } from "@map-worker/features/drawing";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
-import { LoadedLayer } from "./loaded-layer.js";
+import { Budget } from "./budget.js";
+import { Layer } from "./layer.js";
+import type { Shared } from "./loaded-file.js";
 import { Dots, SeenArea } from "./visible.js";
 import { importFetcher, Web } from "./web.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
 
 const MAX_BYTES = 250_000_000;
+const CACHE_BYTES = 200_000_000;
 /** How often the page hears how far a layer is, in milliseconds. */
 const PROGRESS = 200;
 
@@ -36,23 +39,26 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<ShapefileContract>;
   readonly #options: ShapefileContract["options"];
-  readonly #layers = new Map<string, LoadedLayer>();
-  #web = new Web();
+  readonly #layers = new Map<string, Layer>();
+  #shared: Shared;
 
   constructor(host: PluginHost<ShapefileContract>, options: ShapefileContract["options"]) {
     this.#host = host;
     this.#options = options;
+    const { maxBytes = MAX_BYTES, cacheBytes = CACHE_BYTES } = options ?? {};
+    this.#shared = { web: new Web(), budget: new Budget(cacheBytes), maxBytes };
   }
 
   /** Begins to load the layers of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
     const { layers = [], proxy, fetcher } = this.#options ?? {};
-    this.#web = new Web({
+    const web = new Web({
       proxy,
       fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
     });
+    this.#shared = { ...this.#shared, web };
     for (const layer of layers.map((source) => this.#add(source))) {
-      this.#read(layer);
+      layer.start();
     }
   }
 
@@ -78,7 +84,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     const layer = this.#layerOf(request.layer);
     const { look } = layer;
     const area = new SeenArea(request, request.bbox, reachOf(look));
-    const shapes = await layer.shapes(area, signal, new Dots());
+    const shapes = await layer.shapes(request, area, signal, new Dots());
     return drawShapes(shapes, [look], request, signal);
   }
 
@@ -94,22 +100,15 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     const [x, y] = [(east - west) / width, (north - south) / height];
     const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
     const area = new SeenArea(request, pixel, reachOf(look) + CLICK_TOLERANCE);
-    const near = await layer.shapes(area, signal);
+    const near = await layer.shapes(request, area, signal);
     // A multipatch has several shapes with the same id, so all are looked at before counting them.
     const all = shapesAt(near, [look], request, { i, j, count: near.length });
     const ids = [...new Set(all)].slice(0, featureCount);
     if (ids.length === 0) {
       return undefined;
     }
-    const features = await Promise.all(
-      ids.map(async (id) => ({
-        type: "Feature" as const,
-        id,
-        geometry: null,
-        properties: await layer.attributes(id, signal),
-      })),
-    );
-    return { type: "FeatureCollection", features };
+    const features = await layer.records(request, ids, signal);
+    return features.length === 0 ? undefined : { type: "FeatureCollection", features };
   }
 
   /** Answers the page. */
@@ -126,15 +125,27 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     }
   }
 
-  #add(source: ShapefileLayer): LoadedLayer {
-    const { name, data } = source;
+  #add(source: ShapefileLayer): Layer {
+    const { name } = source;
     if (this.#layers.has(name)) {
       throw new MapWorkerError("DuplicateLayer", `There is a layer "${name}" already`, name);
     }
-    if (typeof data === "string" && !URL.canParse(data)) {
-      throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
+    for (const { data } of source.levels ?? [source]) {
+      if (typeof data === "string" && !URL.canParse(data)) {
+        throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
+      }
     }
-    const layer = new LoadedLayer(source);
+    let last = 0;
+    const layer: Layer = new Layer(source, this.#shared, (isNew) => {
+      const now = performance.now();
+      if (this.#layers.get(name) === layer && (isNew || now - last > PROGRESS)) {
+        last = now;
+        if (isNew) {
+          this.#host.invalidate({ layer: name });
+        }
+        this.#host.send({ type: "status", layer: name, status: layer.status });
+      }
+    });
     this.#layers.set(name, layer);
     return layer;
   }
@@ -148,26 +159,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
       this.#layers.delete(layer.name);
       throw error;
     }
-    this.#read(layer);
-  }
-
-  /** Reads a layer, and says how far it is. */
-  #read(layer: LoadedLayer): void {
-    let last = 0;
-    const onProgress = (): void => {
-      const now = performance.now();
-      if (now - last > PROGRESS) {
-        last = now;
-        this.#sendStatus(layer);
-      }
-    };
-    const { maxBytes = MAX_BYTES } = this.#options ?? {};
-    void layer.load(this.#web, maxBytes, onProgress).then(() => {
-      if (this.#layers.get(layer.name) === layer) {
-        this.#host.invalidate({ layer: layer.name });
-        this.#sendStatus(layer);
-      }
-    });
+    layer.start();
   }
 
   #remove(name: string): void {
@@ -176,15 +168,11 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     this.#host.layersChanged();
   }
 
-  #layerOf(name: string): LoadedLayer {
+  #layerOf(name: string): Layer {
     const layer = this.#layers.get(name);
     if (layer === undefined) {
       throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
     }
     return layer;
-  }
-
-  #sendStatus({ name, status }: LoadedLayer): void {
-    this.#host.send({ type: "status", layer: name, status });
   }
 }

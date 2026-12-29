@@ -1,0 +1,167 @@
+/** One layer: which of its files is for which scale, and how its shapes look. */
+import type { RenderRequest } from "@map-worker/core/plugin";
+import { type Look, lookOf, projectionOf, resolutionOf } from "@map-worker/features/drawing";
+import type { Shape } from "@map-worker/features/store";
+
+import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
+import { union } from "./boxes.js";
+import { LoadedFile, type Shared } from "./loaded-file.js";
+import { Pace } from "./pace.js";
+import { type Dots, type SeenArea, visibleWkb } from "./visible.js";
+
+/** The size of a pixel in meters by which OGC defines the scale of a map. */
+const PIXEL = 0.000_28;
+/** Tiles of the same zoom differ by rounding, and must not get different files. */
+const TOLERANCE = 1e-6;
+
+interface Level {
+  readonly file: LoadedFile;
+  readonly max: number;
+}
+
+type Loaded = Extract<ShapefileStatus, { type: "loaded" }>;
+
+function levelsOf(layer: ShapefileLayer): readonly ShapefileLevel[] {
+  if (layer.levels === undefined) {
+    return [layer];
+  }
+  if (layer.levels.length === 0) {
+    throw new TypeError(`The layer "${layer.name}" has no levels`);
+  }
+  let last = 0;
+  for (const { maxScaleDenominator = Infinity } of layer.levels) {
+    if (!(maxScaleDenominator > last)) {
+      throw new TypeError(
+        `The levels of the layer "${layer.name}" are not in order: the maxScaleDenominator of each has to be larger than that of the one before, and only the last can have none`,
+      );
+    }
+    last = maxScaleDenominator;
+  }
+  return layer.levels;
+}
+
+/** What several files are together. */
+function combined(all: readonly Loaded[]): Loaded | undefined {
+  const [first, ...others] = all;
+  return others.reduce<Loaded | undefined>((sum, one) => {
+    const { bbox: a } = sum ?? {};
+    const { bbox: b } = one;
+    const bbox = a === undefined || b === undefined ? (a ?? b) : union(a, b);
+    return (
+      sum && {
+        type: "loaded",
+        milliseconds: Math.max(sum.milliseconds, one.milliseconds),
+        shapes: Math.max(sum.shapes, one.shapes),
+        problems: sum.problems + one.problems,
+        read: sum.read + one.read,
+        warnings: [...new Set([...sum.warnings, ...one.warnings])],
+        ...(bbox !== undefined && { bbox }),
+      }
+    );
+  }, first);
+}
+
+export class Layer {
+  readonly name: string;
+  readonly title: string;
+  readonly look: Look;
+  readonly #levels: readonly Level[];
+
+  /** @param onChange - As for a {@link LoadedFile}. */
+  constructor(source: ShapefileLayer, shared: Shared, onChange: (isNew: boolean) => void) {
+    this.name = source.name;
+    this.title = source.title ?? source.name;
+    this.look = lookOf(source.style);
+    this.#levels = levelsOf(source).map((level) => ({
+      file: new LoadedFile(level, source, shared, onChange),
+      max: (level.maxScaleDenominator ?? Infinity) * (1 - TOLERANCE),
+    }));
+  }
+
+  /** Failed when any file is, or else loading as long as any is. Those that wait do not count. */
+  get status(): ShapefileStatus {
+    const all = this.#levels.map(({ file }) => file.status);
+    const failed = all.findIndex(({ type }) => type === "failed");
+    const status = all[failed];
+    if (status?.type === "failed") {
+      return this.#levels.length === 1
+        ? status
+        : { type: "failed", message: `Level ${failed + 1}: ${status.message}` };
+    }
+    return (
+      all.find((one) => one.type === "loading") ??
+      combined(all.filter((one) => one.type === "loaded")) ?? { type: "loading", bytes: 0 }
+    );
+  }
+
+  /** Begins to load the file for the furthest scales. The others wait until the map needs them. */
+  start(): void {
+    this.#levels.at(-1)?.file.start();
+  }
+
+  stop(): void {
+    for (const { file } of this.#levels) {
+      file.stop();
+    }
+  }
+
+  /** What can be seen of the shapes in a part of an image, the first at the bottom. */
+  async shapes(
+    request: RenderRequest,
+    area: SeenArea,
+    signal: AbortSignal,
+    dots?: Dots,
+  ): Promise<readonly Shape[]> {
+    const level = this.#levelFor(request);
+    const near = (await level?.file.near(area.box, signal, request.isAhead)) ?? [];
+    const found: Shape[] = [];
+    const pace = new Pace(signal);
+    for (const shape of near) {
+      const wkb = visibleWkb(shape, area, dots);
+      if (wkb !== undefined) {
+        found.push({ id: String(shape.number), wkb });
+      }
+      if (pace.isTired()) {
+        await pace.rest();
+      }
+    }
+    return found;
+  }
+
+  /** The records with some numbers, which {@link shapes} gave for the same image. */
+  async records(
+    request: RenderRequest,
+    ids: readonly string[],
+    signal: AbortSignal,
+  ): Promise<readonly FoundRecord[]> {
+    const level = this.#levelFor(request);
+    const found = await Promise.all(
+      ids.map(async (id): Promise<readonly FoundRecord[]> => {
+        const properties = await level?.file.attributes(Number(id), signal);
+        // It is deleted, which only the table says.
+        return properties === undefined
+          ? []
+          : [
+              {
+                type: "Feature",
+                ...(level === this.#levels[0] && { id }),
+                geometry: null,
+                properties,
+              },
+            ];
+      }),
+    );
+    return found.flat();
+  }
+
+  /** The level for the scale of an image, or one for further away until that is loaded. */
+  #levelFor(request: RenderRequest): Level | undefined {
+    const scale = (resolutionOf(request) * projectionOf(request.crs).meters) / PIXEL;
+    const index = this.#levels.findIndex(({ max }) => scale < max);
+    if (index === -1) {
+      return undefined;
+    }
+    this.#levels[index]?.file.start();
+    return this.#levels.slice(index).find(({ file }) => file.isLoaded);
+  }
+}

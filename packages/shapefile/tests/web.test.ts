@@ -35,6 +35,26 @@ describe("Web", () => {
     expect(asked).toEqual([]);
   });
 
+  it("asks for a part of a file, also with a fetcher", async () => {
+    const fetched = vi.fn(async () => new Response("part"));
+    vi.stubGlobal("fetch", fetched);
+    const init = { signal, headers: { Range: "bytes=10-14" } };
+    const url = "https://a.example/x";
+    const caches = [
+      [{}, "default"],
+      [{ isAgain: true }, "no-cache"],
+      // Chromium would only ask for one part at a time.
+      [{ isPart: true, isAgain: true }, "no-store"],
+    ] as const;
+    for (const [more, cache] of caches) {
+      await new Web().get(url, signal, { range: [10, 5], ...more });
+      expect(fetched).toHaveBeenLastCalledWith(new URL(url), { ...init, cache });
+    }
+    const fetcher = vi.fn(async () => new Response("mine"));
+    await new Web({ fetcher }).get("https://a.example/x", signal, { range: [10, 5] });
+    expect(fetcher).toHaveBeenCalledWith("https://a.example/x", init);
+  });
+
   it("says whether the server or the proxy cannot be reached", async () => {
     fakeFetch(() => Promise.reject(new TypeError("no")));
     await expect(new Web().get("https://a.example/", signal)).rejects.toThrow(/A proxy can help/);

@@ -20,6 +20,19 @@ function isOwn(url: URL): boolean {
   return ["data:", "blob:"].includes(url.protocol) || url.origin === new URL(HERE).origin;
 }
 
+/** What to ask for. */
+export interface Wanted {
+  /** Only this part of the file: from which byte, and how many. */
+  readonly range?: readonly [offset: number, length: number];
+  /**
+   * Whether it is one of many parts of a file. The browser does not keep those, since Chromium asks
+   * for only one part of an address at a time when it does.
+   */
+  readonly isPart?: boolean;
+  /** Whether to ask the server if there is something newer than in the cache of the browser. */
+  readonly isAgain?: boolean;
+}
+
 /** How to load from other sites. There can be one of both. */
 export interface WebOptions {
   readonly proxy?: string | undefined;
@@ -43,11 +56,27 @@ export class Web {
   }
 
   /** Gives the answer to a request, whatever its status is. Fails with a message for people. */
-  async get(link: string, signal: AbortSignal): Promise<Response> {
+  async get(
+    link: string,
+    signal: AbortSignal,
+    { range, isPart = false, isAgain = false }: Wanted = {},
+  ): Promise<Response> {
     const url = new URL(link, HERE);
     const isDirect = isOwn(url) || (this.#fetcher === undefined && this.#proxy === undefined);
+    const init = {
+      signal,
+      ...(range !== undefined && {
+        headers: { Range: `bytes=${range[0]}-${range[0] + range[1] - 1}` },
+      }),
+    };
+    const cache: RequestCache = isPart ? "no-store" : isAgain ? "no-cache" : "default";
+    const own = { ...init, cache };
     try {
-      return await (isDirect ? fetch(safe(url), { signal }) : this.#through(url, signal));
+      return await (isDirect
+        ? fetch(safe(url), own)
+        : this.#fetcher === undefined
+          ? fetch(throughProxy(this.#proxy ?? "", url.href, HERE), own)
+          : this.#fetcher(url.href, init));
     } catch (error) {
       signal.throwIfAborted();
       const why = isDirect
@@ -55,12 +84,6 @@ export class Web {
         : "The proxy cannot be reached, or does not allow it from this page.";
       throw new Error(`The download failed. ${why}`, { cause: error });
     }
-  }
-
-  async #through({ href }: URL, signal: AbortSignal): Promise<Response> {
-    return this.#fetcher === undefined
-      ? fetch(throughProxy(this.#proxy ?? "", href, HERE), { signal })
-      : this.#fetcher(href, { signal });
   }
 }
 

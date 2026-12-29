@@ -2,13 +2,16 @@ import { type BoundingBox, MapWorker } from "@map-worker/core";
 import {
   shapefile,
   type ShapefileContract,
+  type ShapefileData,
   type ShapefileLayer,
+  type ShapefileLayerDetails,
   type ShapefileOptions,
   type ShapefileStatus,
 } from "@map-worker/shapefile";
 import { wms } from "@map-worker/wms";
 import { type RecordInput, wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { zipSync } from "fflate";
+import { LARGE_COUNT, largeRecords } from "../large-records.ts";
 import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
@@ -39,8 +42,8 @@ async function start(layers: readonly ShapefileLayer[] = [], more: Partial<Shape
     return status;
   };
   const load = async (
-    data: ShapefileLayer["data"],
-    others: Partial<ShapefileLayer> = {},
+    data: ShapefileData["data"],
+    others: Partial<ShapefileLayerDetails> = {},
   ): Promise<ShapefileStatus> => {
     const layer = { name: "test", style, data, ...others };
     await plugin.request({ type: "load", layer });
@@ -159,7 +162,7 @@ describe("the shapefile plugin", () => {
       zipOf([area("ring", square(0, 0, 8), hole(0, 0, 2)), area("top", square(6, 6, 1))]),
     );
     expect(status).toMatchObject({ type: "loaded", shapes: 2, problems: 0, bbox: [-8, -8, 8, 8] });
-    expect(status).not.toHaveProperty("warning");
+    expect(status).toMatchObject({ warnings: [] });
     const at = await pixels();
     expect(at(20, 50)).toEqual(RED);
     expect(at(50, 50)).toEqual(NOTHING);
@@ -199,6 +202,69 @@ describe("the shapefile plugin", () => {
     await expect(
       plugin.request({ type: "load", layer: { name: "relative", data } }),
     ).rejects.toThrow(/complete/);
+  });
+
+  it("draws a large file in parts, the same as when all of it is there", async () => {
+    const { settled, maps, load, plugin } = await start([
+      { name: "test", data: "/fake-shapefiles/large.shp", style },
+    ]);
+    expect(await settled()).toMatchObject({ type: "loaded", shapes: LARGE_COUNT, warnings: [] });
+    const { files } = writeShapefile({ records: largeRecords() });
+    await load(new Blob([new Uint8Array(files.shp ?? [])]), { name: "whole" });
+    const pixelsOf = async (layer: string, bbox: BoundingBox) => {
+      const size = { width: 100, height: 100 };
+      const { image } = await maps.getMap({ layers: [layer], crs: "EPSG:4326", bbox, ...size });
+      const context = new OffscreenCanvas(100, 100).getContext("2d");
+      context?.drawImage(image, 0, 0);
+      return context?.getImageData(0, 0, 100, 100).data;
+    };
+    const tiles: BoundingBox[] = [0, 1, 2, 3].map((i) => [i, 0, i + 1, 1]);
+    const parts = await Promise.all(tiles.map(async (bbox) => pixelsOf("test", bbox)));
+    const all = await Promise.all(tiles.map(async (bbox) => pixelsOf("whole", bbox)));
+    expect(parts).toEqual(all);
+    expect(new Set(parts[0]).size).toBeGreaterThan(1);
+    const status = await plugin.request({ type: "status", layer: "test" });
+    expect(status.type === "loaded" && status.read).toBeLessThan((files.shp?.length ?? 0) / 2);
+  });
+
+  it("has a file for each scale, and nothing beyond the last one", async () => {
+    const levels = [
+      { data: zipOf([area("near", square(0, 0, 1))]), maxScaleDenominator: 10_000_000 },
+      { data: zipOf([area("far", square(0, 0, 5))]), maxScaleDenominator: 200_000_000 },
+    ];
+    const { settled, pixels, click, plugin, maps } = await start([{ name: "test", style, levels }]);
+    expect(await settled()).toMatchObject({ bbox: [-5, -5, 5, 5] });
+    // 20 degrees on 100 pixels are about 1:80,000,000.
+    expect((await pixels())(30, 50)).toEqual(RED);
+    expect(await click(50, 50)).toEqual([
+      { type: "Feature", geometry: null, properties: expect.objectContaining({ NAME: "far" }) },
+    ]);
+    // The nearer one is loaded when it is needed. Until then, the other one is there.
+    const bbox: BoundingBox = [0.9, -0.1, 1.1, 0.1];
+    expect((await pixels({ bbox }))(25, 50)).toEqual(RED);
+    await vi.waitFor(async () => expect((await pixels({ bbox }))(75, 50)).toEqual(NOTHING));
+    expect((await pixels({ bbox }))(25, 50)).toEqual(RED);
+    const infoFormat = "application/geo+json" as const;
+    const { answers } = await maps.getFeatureInfo({
+      layers: ["test"],
+      crs: "EPSG:4326",
+      bbox,
+      width: 100,
+      height: 100,
+      i: 25,
+      j: 50,
+      infoFormat,
+    });
+    expect(answers[0]?.content).toMatchObject({
+      features: [{ id: "1", properties: { NAME: "near" } }],
+    });
+    expect((await pixels({ bbox: [-90, -90, 90, 90] }))(50, 50)).toEqual(NOTHING);
+    await expect(
+      plugin.request({
+        type: "load",
+        layer: { name: "wrong", levels: levels.toReversed() },
+      }),
+    ).rejects.toThrow(/not in order/);
   });
 
   it("draws the map again once a file is there, and tells how it goes", async () => {
