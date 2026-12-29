@@ -177,3 +177,30 @@ export const renamed = (
       },
     ],
   });
+
+/** A link to a feature by its UUID, in a property such as `usedRunway`. */
+export const linkTo = (property: string, id: number): string =>
+  `<aixm:${property} xlink:href="urn:uuid:${uuidOf(id)}"/>`;
+
+/** The surface of a part of a runway, a taxiway or an apron. */
+export const element = (type: string, id: number, link: string, half: number): string =>
+  memberOf({
+    type,
+    id,
+    slices: [
+      {
+        content: `${link}<aixm:extent>${ring(square(half)).replaceAll(
+          "aixm:Surface",
+          "aixm:ElevatedSurface",
+        )}</aixm:extent>`,
+      },
+    ],
+  });
+
+/** A feature that has no place, such as a `Runway`. */
+export const placeless = (type: string, id: number, designator: string, link = ""): string =>
+  memberOf({
+    type,
+    id,
+    slices: [{ content: `<aixm:designator>${designator}</aixm:designator>${link}` }],
+  });

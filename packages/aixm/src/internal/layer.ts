@@ -23,7 +23,8 @@ import { largestFor } from "./scales.js";
 /** A report, and what it was made of. */
 interface Made {
   readonly item: Item;
-  readonly role: string;
+  /** The role, and what affects it. */
+  readonly context: string;
   readonly report: AixmReport;
 }
 
@@ -55,6 +56,7 @@ export class Layer {
   async update(
     items: Iterable<Item>,
     roles: ReadonlyMap<string, ChartRole>,
+    affectedBy: (item: Item) => readonly string[],
     signal: AbortSignal,
   ): Promise<boolean> {
     const pace = new Pace(signal);
@@ -65,14 +67,15 @@ export class Layer {
         continue;
       }
       const role = roles.get(item.key);
-      const roleKey = role === undefined ? "" : JSON.stringify(role);
+      const changedBy = affectedBy(item);
+      const context = JSON.stringify([role, changedBy]);
       const before = this.#made.get(item.id);
-      if (before?.item === item && before.role === roleKey) {
+      if (before?.item === item && before.context === context) {
         next.set(item.id, before);
       } else {
         isDifferent = true;
-        const report = reportOf(item, role, this.#source);
-        next.set(item.id, { item, role: roleKey, report });
+        const report = reportOf(item, role, changedBy, this.#source);
+        next.set(item.id, { item, context, report });
         await pace.restIfTired();
       }
     }

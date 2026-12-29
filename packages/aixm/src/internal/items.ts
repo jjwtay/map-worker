@@ -4,6 +4,7 @@ import type { AixmDocument } from "@aixm-ts/parser";
 import type { ChartFeature } from "@aixm-ts/symbols";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
+import { ownersOf } from "./owners.js";
 import { type Fields, fieldsOf } from "./fields.js";
 import { type Stretch, stretchOf } from "./stretch.js";
 import { valueAt } from "./values.js";
@@ -21,6 +22,8 @@ export interface Item {
   readonly place: string | undefined;
   /** What `chartRoles` needs of it. Only routes and navaids say something of others. */
   readonly links: ChartFeature | undefined;
+  /** The keys of what it is a part of, such as the runway of a surface. */
+  readonly owners: readonly string[];
 }
 
 export type Member = AixmDocument["message"]["hasMember"][number];
@@ -118,6 +121,7 @@ export function itemsOf(joined: Joined, date: Date): Converted {
               fields: fieldsOf(file, properties, stretch),
               place: properties["@geometry"],
               links: linksOf(properties),
+              owners: ownersOf(properties),
             },
           ]
         : [],
