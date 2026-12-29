@@ -145,13 +145,19 @@ export class Registry {
     return layer;
   }
 
-  /** The layer, when its plugin is one of `offered`, and it has this style and CRS. */
-  find(name: string, style: string, crs: string, offered: Offered): NamedLayer {
+  /** The layer, when its plugin is one of `offered`, and it has this style. */
+  styled(name: string, style: string, offered: Offered): NamedLayer {
     const layer = this.offered(name, offered);
     if (style !== "" && !layer.styles.has(style)) {
       const message = `The layer "${name}" has no style "${style}"`;
       throw new MapWorkerError("StyleNotDefined", message, name);
     }
+    return layer;
+  }
+
+  /** The layer, when its plugin is one of `offered`, and it has this style and CRS. */
+  find(name: string, style: string, crs: string, offered: Offered): NamedLayer {
+    const layer = this.styled(name, style, offered);
     if (!layer.crs.has(crs)) {
       const message = `The layer "${name}" has ${[...layer.crs].join(", ")}, and not "${crs}"`;
       throw new MapWorkerError("InvalidCRS", message, name);

@@ -8,8 +8,11 @@ export type {
   AddLayersOptions,
   FeatureInfoResult,
   GetFeatureInfoOptions,
+  GetLegendGraphicOptions,
   GetMapOptions,
+  LegendEntries,
+  LegendImage,
   MapResult,
   WmsLayerDetails,
 } from "./types.js";
-export type { FeatureInfoAnswer } from "@map-worker/core/protocol";
+export type { FeatureInfoAnswer, LegendPart } from "@map-worker/core/protocol";

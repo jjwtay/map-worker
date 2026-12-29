@@ -50,6 +50,33 @@ export interface InfoRequest<Format extends string = string> extends Omit<
 /** What a plugin draws on. */
 export type PluginImage = ImageBitmap | OffscreenCanvas;
 
+/** What a plugin is asked for the legend of a layer with. */
+export interface LegendRequest {
+  /** The name of the layer. */
+  readonly layer: string;
+  /** The name of the style. Without it, the default style. */
+  readonly style?: string;
+  /**
+   * The denominator of the scale of the map, such as 25,000 for 1:25,000. What is not drawn at it is
+   * left out. Without it, the legend has what is drawn at any scale.
+   */
+  readonly scaleDenominator?: number;
+  /** The width of the image of an entry in pixels. An entry can have another one. */
+  readonly width: number;
+  /** The height of the image of an entry in pixels. An entry can have another one. */
+  readonly height: number;
+  /** How much larger than usual to draw icons and lines. */
+  readonly pixelRatio: number;
+}
+
+/** One symbol of a legend, and what it means. */
+export interface LegendEntry {
+  /** What it means, for people. Without it, the symbol has no text. */
+  readonly title?: string;
+  /** The symbol. It stays yours: it is only copied. */
+  readonly image: PluginImage;
+}
+
 /** What a plugin can do with the server that it runs in. */
 export interface PluginHost<C extends PluginContract = AnyContract> {
   /**
@@ -129,6 +156,16 @@ export interface LayerPlugin<C extends PluginContract = AnyContract> {
     | InfoContent<C, InfoFormat<C>>
     | undefined
     | Promise<InfoContent<C, InfoFormat<C>> | undefined>;
+  /**
+   * Says what the symbols of a layer mean, in the order in which they are shown. A legend that is
+   * one image already can be the only entry, without a title. Give none for a layer without one.
+   *
+   * `signal` is aborted when nobody waits for the answer any more.
+   */
+  readonly legend?: (
+    request: LegendRequest,
+    signal: AbortSignal,
+  ) => readonly LegendEntry[] | Promise<readonly LegendEntry[]>;
   /** The features of its layers, for protocols that ask for them and not for images. */
   readonly features?: FeatureSource;
   /**

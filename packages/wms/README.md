@@ -6,7 +6,7 @@ WMS for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/pack
 npm install @map-worker/core @map-worker/wms
 ```
 
-It has GetMap, GetCapabilities and GetFeatureInfo. Legends and DescribeLayer are [still to come](https://github.com/jjwtay/map-worker/blob/main/PLAN.md).
+It has GetMap, GetCapabilities, GetFeatureInfo and GetLegendGraphic.
 
 ```ts
 import { MapWorker } from "@map-worker/core";
@@ -84,6 +84,29 @@ const { answers, failed } = await client.getFeatureInfo({ ...map, infoFormat: "t
 - **`featureCount`** is passed on to the plugins, and is 1 by default.
 - **`onLayerError`** applies here too, also to a layer that does not have the format: with `"draw-rest"`, it is in `failed`.
 - **`signal`** aborts it, such as for the next position of the pointer. Answers are never cached.
+
+## Legends
+
+`getLegendGraphic` says what the symbols of a layer mean, if its plugin has a legend. With `output: "entries"` it gives the parts, for a legend that the page makes itself, with text in its own font and colors:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "squares", output: "entries" });
+for (const { title, image } of entries) {
+  addRow(image, title); // an ImageBitmap, and a text if it has one
+}
+```
+
+Without it, there is one image with the symbols below each other and their titles beside them, such as to print or to save:
+
+```ts
+const { image } = await client.getLegendGraphic({ layer: "squares", format: "image/png" });
+```
+
+- **`scale`** is the denominator of the scale of the map, such as 25,000. What is not drawn at it is left out.
+- **`width` and `height`** are the size of one symbol in pixels, 20 times the `pixelRatio` by default. A plugin can give symbols of another size.
+- **`format`, `bgcolor` and `color`** are only for the image: an `ImageBitmap` without a `format`, transparent without a `bgcolor`, and with black text without a `color`.
+- **A layer without a legend** has no entries. Asking for its image is an error with the code `OperationNotSupported`.
+- **For XYZ and WMTS,** add WMS to the same worker as well, with the same plugins. The capabilities do not say which layers have a legend.
 
 ## An example of a plugin
 

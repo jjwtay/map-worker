@@ -1,5 +1,5 @@
 /**
- * What went wrong. The first six are named as in WMS 1.3.0.
+ * What went wrong. The first seven are named as in WMS 1.3.0.
  *
  * - `InvalidFormat`: the browser cannot write images of this format, or the plugin does not
  *   answer in it.
@@ -8,6 +8,7 @@
  * - `StyleNotDefined`: the layer does not have this style.
  * - `LayerNotQueryable`: the layer cannot be asked what is at a pixel.
  * - `InvalidPoint`: the pixel is not in the map.
+ * - `OperationNotSupported`: the layer does not have what is asked for, such as a legend.
  * - `FeaturesNotSupported`: the layer has no features to ask for.
  * - `InvalidFilter`: the layer cannot look for features so: it does not have the condition or the
  *   field, or the page cannot be one.
@@ -30,6 +31,7 @@ export type MapWorkerErrorCode =
   | "StyleNotDefined"
   | "LayerNotQueryable"
   | "InvalidPoint"
+  | "OperationNotSupported"
   | "FeaturesNotSupported"
   | "InvalidFilter"
   | "NotEditable"

@@ -129,6 +129,7 @@ export default class SquarePlugin implements LayerPlugin<SquareContract> {
 - **`render`** gives an image of just the size that was asked for. It stays the plugin's, which can keep it to give it again.
 - **`isAhead`** in what `render` gets says that nobody waits for the image yet: it is [drawn ahead](#drawing-ahead). A plugin that loads data can load what other images need first.
 - **`featureInfo`** says what is at a pixel, for a layer with `queryable: true`, or gives `undefined` when there is nothing. What it gives is up to the plugin, in any format that `infoFormats` has, even one of its own. One that others know, such as `application/geo+json`, lets an application use the layer without knowing the plugin. It has to be something that can be sent from a worker, so no functions.
+- **`legend`** can be there to say what the symbols of a layer mean: a list of images with a `title` each, for the `width`, `height` and `pixelRatio` of the request, and only for what is drawn at its `scaleDenominator` if it has one. Do not put the title in the image, since the page may show it as text.
 - **`features`** is for protocols that ask for the data of a layer and not for images. See [Features](#features).
 - **`host.invalidate`** says that images are not right any more, for a whole layer or for a `bbox`. Images in another CRS than that of the `bbox` are all dropped.
 - **`host.layersChanged`** says that `layers` gives something else now.
@@ -255,7 +256,7 @@ It has to answer at once, and not with a promise. Maps do not wait for it to loa
 `@map-worker/core/protocol` has the types for a protocol of your own. **They can change** until WMS, XYZ and WMTS work with them. A protocol has two halves:
 
 - A `Protocol` for the page, with the URL of the other half, and `connect`, which makes the typed client of a `ProtocolLink`.
-- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. For the features themselves, there are `host.describeFeatures`, `queryFeatures`, `countFeatures` and `editFeatures`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
+- A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. `host.legend` gives the legend of a layer. For the features themselves, there are `host.describeFeatures`, `queryFeatures`, `countFeatures` and `editFeatures`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
 
 ### Drawing ahead
 
