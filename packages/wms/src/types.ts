@@ -3,9 +3,13 @@ import type {
   DrawOptions,
   FeatureInfoAnswer,
   InfoOptions,
+  LegendAnswer,
   MapWorkerError,
 } from "@map-worker/core/protocol";
-import type { GetMapOptions as UrlOptions } from "@wms-ts/request";
+import type {
+  GetLegendGraphicOptions as LegendUrlOptions,
+  GetMapOptions as UrlOptions,
+} from "@wms-ts/request";
 import type { Layer } from "@wms-ts/wms130";
 
 /** How long a request can take, and what aborts it. */
@@ -64,6 +68,66 @@ export interface FeatureInfoResult<Content> {
   /** Why layers could not answer: only when `onLayerError` is `"draw-rest"`. */
   readonly failed: readonly MapWorkerError[];
 }
+
+/**
+ * The options of `getLegendGraphic`: those of WMS, and what a worker can do besides. The `scale` is
+ * the denominator of the scale of the map, and leaves out what is not drawn at it.
+ */
+export interface GetLegendGraphicOptions
+  extends Pick<LegendUrlOptions, "layer" | "style" | "scale">, Limits {
+  /**
+   * `"image"` gives one image with all of the legend, and `"entries"` the symbols and their titles,
+   * for a legend that the page makes itself. WMS only has the first.
+   *
+   * @defaultValue `"image"`
+   */
+  readonly output?: "image" | "entries";
+  /**
+   * The width of a symbol in pixels of the image. A plugin can give another one.
+   *
+   * @defaultValue 20 times the `pixelRatio`.
+   */
+  readonly width?: number;
+  /**
+   * The height of a symbol in pixels of the image. A plugin can give another one.
+   *
+   * @defaultValue 20 times the `pixelRatio`.
+   */
+  readonly height?: number;
+  /**
+   * How much larger than usual to draw, for a screen with more pixels.
+   *
+   * @defaultValue `1`
+   */
+  readonly pixelRatio?: number;
+  /**
+   * The format of the image, such as `image/png`, to get a `Blob`. Only for an image.
+   *
+   * @defaultValue None: the image is an `ImageBitmap`.
+   */
+  readonly format?: string;
+  /**
+   * The color of the background, as `#RRGGBB` or `0xRRGGBB`. Only for an image.
+   *
+   * @defaultValue None: it is transparent.
+   */
+  readonly bgcolor?: string;
+  /**
+   * The color of the text, as `#RRGGBB` or `0xRRGGBB`. Only for an image.
+   *
+   * @defaultValue Black.
+   */
+  readonly color?: string;
+}
+
+/** The answer of `getLegendGraphic`: one image with all of the legend. */
+export interface LegendImage<Image extends ImageBitmap | Blob = ImageBitmap> {
+  /** The image. Close an `ImageBitmap` when it is not needed any more. */
+  readonly image: Image;
+}
+
+/** The answer of `getLegendGraphic` with the `output` `"entries"`. */
+export type LegendEntries = LegendAnswer;
 
 /** What only WMS can say about a layer. The rest comes from the plugin. */
 export type WmsLayerDetails = Omit<

@@ -2,6 +2,8 @@ import {
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
   type MapLayer,
   MapWorkerError,
   type PluginHost,
@@ -101,6 +103,11 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
   /** Draws the reports of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     return this.#layerOf(request.layer).render(request, signal);
+  }
+
+  /** Says what the colors and symbols of a layer mean. It is the same whatever is loaded. */
+  legend(request: LegendRequest): readonly LegendEntry[] {
+    return this.#layerOf(request.layer).legend(request);
   }
 
   /** Gives the reports at a pixel. */

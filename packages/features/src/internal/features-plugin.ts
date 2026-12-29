@@ -2,6 +2,8 @@ import type {
   FeatureSource,
   InfoRequest,
   LayerPlugin,
+  LegendEntry,
+  LegendRequest,
   MapLayer,
   PluginHost,
   PluginImage,
@@ -11,6 +13,7 @@ import type {
 import type { FeatureStore, Shape } from "../store-types.js";
 import type { FeatureLayer, FeaturesContract, FoundFeature } from "../types.js";
 import { checkRules, farthest, LayerStyle, type ScaleStyle } from "./layer-style.js";
+import { Legends } from "./legend.js";
 import { MemoryStore } from "./memory-store.js";
 import { DRAWABLE_CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
 import { readLayer } from "./read-data.js";
@@ -27,6 +30,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   readonly #options: FeaturesContract["options"];
   readonly #styles: ReadonlyMap<string, LayerStyle>;
   #store: FeatureStore = new MemoryStore([]);
+  #legends = new Legends(this.#store);
   /** The most units of web mercator that a pixel had in any image. */
   #coarsest = 0;
 
@@ -43,6 +47,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       persist === undefined
         ? new MemoryStore(await Promise.all(layers.map(readLayer)))
         : await SavedStore.open(persist, layers);
+    this.#legends = new Legends(this.#store);
     try {
       await Promise.all(layers.map(async (layer) => this.#checkRules(layer)));
     } catch (error) {
@@ -107,6 +112,12 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     return { type: "FeatureCollection", features };
   }
 
+  /** Says what the styles of a layer mean, with the titles of its rules. */
+  async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
+    const { layer, scaleDenominator } = request;
+    return this.#legends.entries(this.#styleOf(layer).legend(scaleDenominator), request, signal);
+  }
+
   /** The features of the layers, for protocols. */
   readonly features: FeatureSource = {
     describe: (layer) => this.#store.describe(layer),
@@ -116,6 +127,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       const { ids, changed } = await this.#store.edit(edits);
       const projection = projectionOf(WEB_MERCATOR);
       for (const { layer, bbox } of changed) {
+        this.#legends.forget(layer);
         // A line or a point reaches into the images beside it, the furthest in the coarsest one.
         const margin = this.#styleOf(layer).reach * this.#coarsest;
         this.#host.invalidate({

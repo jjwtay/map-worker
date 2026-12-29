@@ -1,7 +1,7 @@
 import { parseSigmets } from "@avwx-ts/awc-parser/sigmet";
 import type { SigmetProperties } from "@avwx-ts/geojson";
 import { sigmetsToGeoJson } from "@avwx-ts/geojson/awc";
-import { sigmetStyle } from "@avwx-ts/symbols";
+import { type AreaStyle, sigmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
@@ -42,6 +42,9 @@ const DOTS = [1, 6] as const;
 const nameOf = ({ firId, seriesId, validFrom, hazard }: SigmetProperties): string =>
   [firId, seriesId, validFrom, hazard].map((part) => part ?? "").join("/");
 
+/** The style of a SIGMET until it begins. */
+export const upcomingStyle = (style: AreaStyle): AreaStyle => ({ ...style, dashes: DOTS });
+
 /** How a SIGMET is shown until it begins: with a dotted edge, and the time in its texts. */
 function upcoming(active: AreaReport, startsAt: number): AreaReport {
   const { style, properties } = active;
@@ -51,8 +54,7 @@ function upcoming(active: AreaReport, startsAt: number): AreaReport {
     ...active,
     properties: { ...properties, label },
     style: {
-      ...style,
-      dashes: DOTS,
+      ...upcomingStyle(style),
       text: `${style.text}\nFROM ${time.replace(":", "")}Z`,
       label,
     },

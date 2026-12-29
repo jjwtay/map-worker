@@ -62,9 +62,7 @@ interface LayerPlugin<Contract> {
     request: InfoRequest,
     signal: AbortSignal,
   ): Promise<InfoContent<Contract> | undefined>;
-  /** Still to come, as is the one after it. */
-  legendGraphic?(request: LegendRequest): Promise<ImageBitmap | OffscreenCanvas>;
-  describeLayer?(layer: string): LayerDescription;
+  legend?(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]>;
   /** Every message sent to all plugins, and those sent to this one. */
   onMessage?(message: PluginMessage): void;
   /** Answers a request sent to this plugin. */
@@ -186,7 +184,7 @@ await client.getMap({ ...request, timeoutMs: 1000 });
 - **How near a click has to be** is up to the plugin. WMS has no option for it.
 - **Nothing is cached.**
 
-`getLegendGraphic` and `describeLayer` are still to come, and are optional for a plugin too.
+`getLegendGraphic` came later, and is optional for a plugin too. [LEGENDPLAN.md](../../LEGENDPLAN.md) has its plan, and why there is no DescribeLayer.
 
 ## Errors
 
@@ -252,7 +250,7 @@ Each step follows the TDD rules of `AGENTS.md`, apart from the prototype, whose 
    - Done when tests cover a hit, a miss, an area that does not overlap, and a change during a draw.
 6. **A helper to yield.** (Done, with step 2.) Plugins that draw in chunks use it to let messages through, which cancelling depends on.
    - Done when aborting stops a long draw of the example plugin.
-7. **Legends and DescribeLayer.**
+7. **Legends.** (Done.) [LEGENDPLAN.md](../../LEGENDPLAN.md) has their plan.
 8. **Release.** README, a guide for callers, and a guide for authors of plugins. Remove `private`, and add the package to `docs/scripts/api/packages.ts`.
 
 ## Risks

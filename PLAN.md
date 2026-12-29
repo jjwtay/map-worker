@@ -120,7 +120,7 @@ Later, a universal library that draws polygons is planned, which a layer plugin 
 `map-worker` is released early, as `0.1.0`, with WMS and XYZ. WMTS follows in the next release.
 
 - **In it:** the core with layer plugins, the cache, clicks, messages and cancelling; GetMap, GetCapabilities and GetFeatureInfo of WMS; XYZ on `@wmts-ts/grid`, which leaves clicks to WMS; documentation with a plugin that is a class and one that is a closure.
-- **Later:** background jobs and drawing ahead, GetLegendGraphic, DescribeLayer, WMTS and OGC API.
+- **Later:** background jobs and drawing ahead, GetLegendGraphic, WMTS and OGC API. [LEGENDPLAN.md](LEGENDPLAN.md) has the plan for legends, and why there is no DescribeLayer.
 
 Before it is published:
 

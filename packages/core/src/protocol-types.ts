@@ -12,6 +12,7 @@ import type {
 } from "./feature-types.js";
 import type { ErrorData } from "./internal/error.js";
 import type { PluginHandle } from "./internal/plugin-handle.js";
+import type { LegendRequest } from "./plugin-types.js";
 import type {
   DrawOptions,
   FeatureInfoAnswer,
@@ -68,6 +69,23 @@ export interface InfoAnswer {
   readonly failed: readonly ErrorData[];
 }
 
+/** One symbol of a legend, and what it means. */
+export interface LegendPart {
+  /** What it means, for people. */
+  readonly title?: string;
+  /** The symbol, which can have another size than what was asked for. */
+  readonly image: ImageBitmap;
+}
+
+/** The legend of a layer. */
+export interface LegendAnswer {
+  /**
+   * The symbols, in the order in which they are shown. There are none for a layer without a legend.
+   * Their images are transferred to the page when this is the answer to a request.
+   */
+  readonly entries: readonly LegendPart[];
+}
+
 /** What a server plugin can do with the core. It only reaches the layers that were added to it. */
 export interface ServerHost<Details = unknown, Message = unknown> {
   /** The layers that the application has added to this protocol, in that order. */
@@ -84,6 +102,8 @@ export interface ServerHost<Details = unknown, Message = unknown> {
   readonly drawLater: (maps: readonly DrawOptions[]) => () => void;
   /** Asks the plugins of the layers what is at a pixel. */
   readonly featureInfo: (job: InfoJob, context: RequestContext) => Promise<InfoAnswer>;
+  /** Asks the plugin of a layer what its symbols mean. */
+  readonly legend: (request: LegendRequest, context: RequestContext) => Promise<LegendAnswer>;
   /** Says which fields the features of a layer have, and which conditions it can look for. */
   readonly describeFeatures: (layer: string) => FeatureDescription;
   /** Gives features of a layer. */

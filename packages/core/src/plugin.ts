@@ -22,6 +22,8 @@ export type { MapWorkerErrorCode } from "./internal/error.js";
 export type {
   InfoRequest,
   LayerPlugin,
+  LegendEntry,
+  LegendRequest,
   PluginFactory,
   PluginHost,
   PluginImage,

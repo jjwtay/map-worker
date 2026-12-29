@@ -27,6 +27,12 @@ export interface FeatureStyle {
  */
 export interface FeatureRule {
   /**
+   * What the features are that it is for, as people read it in a legend.
+   *
+   * @defaultValue None: the legend has only the symbol.
+   */
+  readonly title?: string;
+  /**
    * Which features it is for, with the conditions of a query. A property that is `null` meets no
    * comparison.
    *

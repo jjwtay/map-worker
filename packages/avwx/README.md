@@ -91,6 +91,20 @@ A METAR is a station plot. **Not all have room:** those of stations that send TA
 
 **A SIGMET that begins later has a dotted edge, and the time in its text,** such as `FROM 1800Z`, which is UTC. It changes by itself when it begins, and keeps its id. For WFS, `validFrom` says when that is.
 
+## Legend
+
+[`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS says what the colors and symbols mean, in English:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "sigmet", output: "entries" });
+```
+
+- **`sigmet` and `gairmet`** have the colors of the hazards, with the short texts that the map has, such as `Turbulence (TURB)`.
+- **`pirep`** has each strength of turbulence and of icing, and wind shear.
+- **`metar`** has the colors of the flight categories and the cover of the sky, which are the circle of a station plot. Its wind and its numbers are not in the legend.
+
+A legend is the same whatever is loaded, and at every scale. The symbols of `pirep` and `metar` are as large as they fit into `width` and `height`.
+
 ## What is at a pixel
 
 `getFeatureInfo` of WMS and WMTS gives the reports there as GeoJSON, the topmost first, for `application/geo+json`. [`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) finds them too:

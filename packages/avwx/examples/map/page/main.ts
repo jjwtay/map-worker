@@ -8,6 +8,7 @@ import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez
 import { find } from "./find.js";
 import { showFound } from "./found.js";
 import { LayerList, type ListedLayer } from "./layer-list.js";
+import { legendOf } from "./legend.js";
 
 /** The lowest first. */
 const LAYERS: readonly ListedLayer[] = [
@@ -55,6 +56,11 @@ for (const { name } of LAYERS) {
 }
 showLayers();
 tiles.client = maps;
+for (const { name } of LAYERS) {
+  legendOf(maps, name)
+    .then((legend) => list.append(name, legend))
+    .catch(showError);
+}
 
 find("#proxy-note", HTMLElement).hidden = import.meta.env.DEV;
 find("#refresh", HTMLButtonElement).addEventListener("click", () => {

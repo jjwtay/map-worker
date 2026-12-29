@@ -5,6 +5,7 @@ import {
   type InfoAnswer,
   type InfoContent,
   type InfoFormat,
+  MapWorkerError,
   type OutdatedArea,
   type PluginContract,
   type PluginHandle,
@@ -17,11 +18,15 @@ import type {
   AddLayersOptions,
   FeatureInfoResult,
   GetFeatureInfoOptions,
+  GetLegendGraphicOptions,
   GetMapOptions,
+  LegendEntries,
+  LegendImage,
   MapResult,
 } from "../types.js";
+import { legendRequest } from "./legend-request.js";
 import { infoJob, mapRequest } from "./map-request.js";
-import type { WmsEvent, WmsRequest } from "./messages.js";
+import type { LegendSheetAnswer, WmsEvent, WmsRequest } from "./messages.js";
 
 /** The layers of a plugin that were added to WMS. */
 export interface WmsLayers<C extends PluginContract = AnyContract> {
@@ -128,6 +133,50 @@ export class WmsClient {
   }
 
   /**
+   * Says what the symbols of a layer mean.
+   *
+   * @param options - The layer. With the `output` `"entries"`, the answer is a list of symbols and
+   * titles, and otherwise one image. With a `format`, that is a `Blob`.
+   * @returns The image, or the entries, of which a layer without a legend has none.
+   * @throws RangeError when an option cannot be right, such as a `width` of 0.
+   * @throws {@link MapWorkerError} when the plugin fails, or with the code `OperationNotSupported`
+   * when there is no legend to make an image of.
+   */
+  async getLegendGraphic(
+    options: GetLegendGraphicOptions & { readonly output: "entries" },
+  ): Promise<LegendEntries>;
+  async getLegendGraphic(
+    options: GetLegendGraphicOptions & { readonly output?: "image"; readonly format: string },
+  ): Promise<LegendImage<Blob>>;
+  async getLegendGraphic(
+    options: GetLegendGraphicOptions & { readonly output?: "image"; readonly format?: never },
+  ): Promise<LegendImage>;
+  async getLegendGraphic(
+    options: GetLegendGraphicOptions,
+  ): Promise<LegendEntries | LegendImage<ImageBitmap | Blob>>;
+  async getLegendGraphic(
+    options: GetLegendGraphicOptions,
+  ): Promise<LegendEntries | LegendImage<ImageBitmap | Blob>> {
+    const { layer, format, output, scale } = options;
+    const answer = await this.#ask(legendRequest(options), this.#limits(options));
+    // The server always answers this request with one of the two.
+    if (output === "entries") {
+      return answer as LegendEntries;
+    }
+    const { image } = answer as LegendSheetAnswer;
+    if (image === undefined) {
+      const where = scale === undefined ? "" : ` at the scale 1:${scale}`;
+      const message = `The layer "${layer}" has no legend${where}`;
+      throw new MapWorkerError("OperationNotSupported", message, layer);
+    }
+    // A browser gives a PNG for a format that it does not have.
+    if (image instanceof Blob && image.type !== format) {
+      throw new MapWorkerError("InvalidFormat", `The browser cannot write "${format}"`);
+    }
+    return { image };
+  }
+
+  /**
    * Listens to WMS.
    *
    * @param type - What to listen to.
@@ -155,7 +204,10 @@ export class WmsClient {
     return this.#link.request(request, limits);
   }
 
-  #limits({ signal, timeoutMs = this.#defaults.timeoutMs }: GetMapOptions): RequestLimits {
+  #limits({
+    signal,
+    timeoutMs = this.#defaults.timeoutMs,
+  }: Pick<GetMapOptions, "signal" | "timeoutMs">): RequestLimits {
     return { signal, timeoutMs, onLayerError: this.#defaults.onLayerError };
   }
 }
