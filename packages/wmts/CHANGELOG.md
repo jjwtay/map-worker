@@ -1,5 +1,11 @@
 # @map-worker/wmts
 
+## 0.15.0
+
+### Patch Changes
+
+- @map-worker/core@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes
