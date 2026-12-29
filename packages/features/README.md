@@ -291,6 +291,39 @@ painter.show([report]);
 - **`draw` and `idsAt`** take the reports that are in an image, or at a pixel. `ReportLayer` below gives them.
 - **`areaSymbol`** draws the symbol of a style for a legend, and **`paintArea`** any shape with a style, without its text.
 
+### Symbols at places
+
+`symbolPainter` draws a symbol for each report, such as a station or a navaid. A symbol is plain data, so it can be drawn in a worker. Those of `@avwx-ts/symbols` and `@aixm-ts/symbols` have the same form:
+
+```ts
+import { type SymbolReport, symbolPainter } from "@map-worker/features/drawing";
+
+const report: SymbolReport = {
+  id: "ZRH",
+  geometry: { type: "Point", coordinates: [8.5, 47.5] },
+  properties: { name: "Zurich" },
+  size: { width: 16, height: 16 },
+  symbol: () => ({
+    width: 16,
+    height: 16,
+    marks: [
+      { type: "path", transform: [1, 0, 0, 1, 0, 0], data: "M8 1L15 15H1Z", fill: "#1d4ed8" },
+    ],
+  }),
+  imageKey: "triangle",
+  rank: 0,
+  time: 0,
+};
+const painter = symbolPainter({ width: 40, height: 30 });
+painter.show([report]);
+```
+
+- **The room is optional.** With it, a symbol that has less is not drawn, and `prefer` says which go first. Without it, all are drawn, also over each other.
+- **`anchor`** is the pixel of the symbol that is at the place. Without it, the middle is.
+- **Reports with the same `imageKey`** share one image, which is much faster than drawing each.
+- **The higher `rank` is on top,** and of the same rank the later `time`.
+- **`drawSymbol`** draws one symbol on a canvas, such as for a legend.
+
 ## Reports that come and go
 
 `@map-worker/features/live` has what a layer plugin needs for data that is loaded again and again, and that is only true for a time:

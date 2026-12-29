@@ -1,4 +1,4 @@
-import { areaPainter } from "@map-worker/features/drawing";
+import { areaPainter, symbolPainter } from "@map-worker/features/drawing";
 
 import type { AvwxLayer, AvwxProduct } from "../types.js";
 import { GAIRMET_FIELDS, readGairmets } from "./gairmets.js";
@@ -6,7 +6,6 @@ import { gairmetLegend, metarLegend, pirepLegend, sigmetLegend } from "./legend.
 import { METAR_FIELDS, readMetars, readTafStations, STATION_ROOM } from "./metars.js";
 import { PIREP_FIELDS, readPireps } from "./pireps.js";
 import { readSigmets, SIGMET_FIELDS } from "./sigmets.js";
-import { symbolPainter } from "./symbol-painter.js";
 import { WeatherLayer, type WeatherLayerOptions, type WeatherSource } from "./weather-layer.js";
 
 /** All that the plugin can show. */

@@ -1,21 +1,17 @@
 import { yieldToMessages } from "@map-worker/core/plugin";
-import {
-  contextOf,
-  type DrawingView,
-  pixelsOf,
-  Scales,
-  type Size,
-} from "@map-worker/features/drawing";
-import type { DrawnReport } from "@map-worker/features/live";
 
-import type { WeatherPainter } from "./painter.js";
-import type { SymbolReport } from "./report.js";
+import type { Size } from "../drawing-types.js";
+import type { DrawnReport } from "../live-types.js";
+import type { SymbolPainter, SymbolReport } from "../symbol-types.js";
+import { contextOf, pixelsOf } from "./canvas.js";
+import type { DrawingView } from "./renderer.js";
+import { Scales } from "./scales.js";
 import { drawSymbol, imageOf } from "./symbol-image.js";
 import { thinned } from "./thinning.js";
 
 /** How many symbols to draw before looking whether anybody still waits for them. */
 const CHUNK = 100;
-/** How many images of symbols are kept. All PIREPs of a day have about 20. */
+/** How many images of symbols are kept. */
 const MOST_IMAGES = 200;
 
 type Drawn = DrawnReport<SymbolReport>;
@@ -27,17 +23,34 @@ const inOrder = (reports: readonly Drawn[]): readonly Drawn[] =>
       a.rank - b.rank || a.time - b.time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 
-/** Finds where a box around the place of a report begins. */
+/** A box, and the pixel of it that is at the place of its report. */
+interface Box extends Size {
+  readonly anchor: readonly [x: number, y: number];
+}
+
+const middleOf = ({ width, height }: Size): Box => ({
+  width,
+  height,
+  anchor: [width / 2, height / 2],
+});
+
+/** The box of the image of a symbol. */
+const imageBox = ({ size, anchor }: SymbolReport): Box => ({
+  ...middleOf(size),
+  ...(anchor !== undefined && { anchor }),
+});
+
+/** Finds where a box of a report begins. */
 function cornersOf(
   view: DrawingView,
-): (report: SymbolReport, size: Size) => readonly [left: number, top: number] {
+): (report: SymbolReport, box: Box) => readonly [left: number, top: number] {
   const { toX, toY } = pixelsOf(view);
-  return ({ geometry: { coordinates } }, { width, height }) => {
+  return ({ geometry: { coordinates } }, { anchor: [x, y] }) => {
     const [longitude = 0, latitude = 0] = coordinates;
     // On whole pixels, so that lines are sharp.
     return [
-      Math.round(toX(longitude) - (width / 2) * view.pixelRatio),
-      Math.round(toY(latitude) - (height / 2) * view.pixelRatio),
+      Math.round(toX(longitude) - x * view.pixelRatio),
+      Math.round(toY(latitude) - y * view.pixelRatio),
     ];
   };
 }
@@ -74,12 +87,13 @@ class SymbolImages {
 }
 
 /**
- * Makes the painter of a layer of symbols.
+ * Makes the painter of a layer of symbols, such as those of stations or navaids. A symbol is drawn over
+ * those of a lower rank, and looks the same in the images beside each other.
  *
  * @param room - The room that each needs, in pixels. One that has less is not drawn. Without it, all
  * are drawn, also over each other.
  */
-export function symbolPainter(room?: Size): WeatherPainter<SymbolReport> {
+export function symbolPainter(room?: Size): SymbolPainter {
   let shown: readonly SymbolReport[] = [];
   let preferred: ReadonlySet<string> = new Set();
   let reach = 0;
@@ -98,8 +112,10 @@ export function symbolPainter(room?: Size): WeatherPainter<SymbolReport> {
     show: (reports) => {
       shown = [...reports];
       reach = 0;
-      for (const { size } of shown) {
-        reach = Math.max(reach, size.width / 2, size.height / 2);
+      for (const report of shown) {
+        const { width, height, anchor } = imageBox(report);
+        const [x, y] = anchor;
+        reach = Math.max(reach, x, width - x, y, height - y);
       }
       // Places are rounded to whole pixels.
       reach += 1;
@@ -118,7 +134,7 @@ export function symbolPainter(room?: Size): WeatherPainter<SymbolReport> {
           await yieldToMessages();
           signal.throwIfAborted();
         }
-        images.draw(context, report, cornerOf(report, report.size), view.pixelRatio);
+        images.draw(context, report, cornerOf(report, imageBox(report)), view.pixelRatio);
       }
       return context.canvas;
     },
@@ -127,8 +143,9 @@ export function symbolPainter(room?: Size): WeatherPainter<SymbolReport> {
       return drawnOf(reports, view)
         .toReversed()
         .filter(({ report }) => {
-          const { width, height } = room ?? report.size;
-          const [left, top] = cornerOf(report, { width, height });
+          const box = room === undefined ? imageBox(report) : middleOf(room);
+          const { width, height } = box;
+          const [left, top] = cornerOf(report, box);
           return (
             i >= left &&
             i < left + width * view.pixelRatio &&

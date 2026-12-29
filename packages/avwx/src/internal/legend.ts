@@ -8,11 +8,10 @@ import {
   type StationWeather,
 } from "@avwx-ts/symbols";
 import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
-import { areaSymbol, type AreaStyle, contextOf } from "@map-worker/features/drawing";
+import { areaSymbol, type AreaStyle, contextOf, drawSymbol } from "@map-worker/features/drawing";
 
 import type { AvwxPirepLayer } from "../types.js";
 import { upcomingStyle } from "./sigmets.js";
-import { drawSymbol } from "./symbol-image.js";
 
 /** Makes the entries for the size that is asked for. */
 export type Legend = (request: LegendRequest) => readonly LegendEntry[];

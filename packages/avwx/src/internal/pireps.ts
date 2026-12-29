@@ -7,7 +7,8 @@ import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { AvwxPirepLayer } from "../types.js";
 import { uniqueIds } from "./ids.js";
-import type { ReadReports, SymbolReport } from "./report.js";
+import type { SymbolReport } from "@map-worker/features/drawing";
+import type { ReadReports } from "./report.js";
 
 /** How long a report is shown. The files have them for about 90 minutes, so this is for when no file can be loaded. */
 const LONGEST = 2 * 3_600_000;

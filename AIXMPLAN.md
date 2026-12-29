@@ -157,7 +157,7 @@ One feature for each geometry, in a `MemoryStore`, which can only be read.
 Each step is a pull request, with tests first:
 
 1. **`parseAixmStream` and the box of `edgePath` in `aixm-ts`,** and its release.
-2. **The drawing of symbols** from `avwx` to `features/drawing`. The images of `avwx` stay the same.
+2. **Done: the drawing of symbols** from `avwx` to `features/drawing`. The images of `avwx` stay the same.
 3. **The package:** loading, layers, symbols and areas, texts and scales, clicks and WFS. Then a file of a real country is measured.
 4. **Time:** the date, NOTAMs, and the changes by themselves.
 5. **The legend, the demo and the documentation.** Then the release.

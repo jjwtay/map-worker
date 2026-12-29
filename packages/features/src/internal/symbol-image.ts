@@ -1,10 +1,16 @@
-import type { MapSymbol } from "@avwx-ts/symbols";
-import { contextOf } from "@map-worker/features/drawing";
+import type { DrawnSymbol } from "../symbol-types.js";
+import { contextOf } from "./canvas.js";
 
 const pathOf = (data: string): Path2D => new Path2D(data);
 
-/** Draws a symbol with its top left corner at the origin of a canvas. */
-export function drawSymbol(context: OffscreenCanvasRenderingContext2D, { marks }: MapSymbol): void {
+/**
+ * Draws a symbol with its top left corner at the origin of a canvas, such as one of `contextOf`, whose
+ * lines have round ends and corners.
+ */
+export function drawSymbol(
+  context: OffscreenCanvasRenderingContext2D,
+  { marks }: DrawnSymbol,
+): void {
   for (const mark of marks) {
     context.save();
     context.transform(...mark.transform);
@@ -19,7 +25,7 @@ export function drawSymbol(context: OffscreenCanvasRenderingContext2D, { marks }
     } else {
       const path = pathOf(mark.data);
       context.setLineDash(mark.dashes ?? []);
-      context.fill(path);
+      context.fill(path, mark.fillRule);
       context.stroke(path);
     }
     context.restore();
@@ -27,7 +33,7 @@ export function drawSymbol(context: OffscreenCanvasRenderingContext2D, { marks }
 }
 
 /** The image of a symbol, for a screen with `pixelRatio` pixels for each of the page. */
-export function imageOf(symbol: MapSymbol, pixelRatio: number): OffscreenCanvas {
+export function imageOf(symbol: DrawnSymbol, pixelRatio: number): OffscreenCanvas {
   const size = (length: number): number => Math.max(1, Math.ceil(length * pixelRatio));
   const context = contextOf(size(symbol.width), size(symbol.height));
   context.scale(pixelRatio, pixelRatio);

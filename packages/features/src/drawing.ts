@@ -48,5 +48,15 @@ export {
 } from "./internal/renderer.js";
 export { Scales } from "./internal/scales.js";
 export type { ShapePositions } from "./internal/shape-positions.js";
+export { drawSymbol } from "./internal/symbol-image.js";
+export { symbolPainter } from "./internal/symbol-painter.js";
 export { type RuledDots, SeenArea, SeenDots, visibleWkb } from "./internal/visible.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
+export type {
+  DrawnSymbol,
+  SymbolMark,
+  SymbolPainter,
+  SymbolPath,
+  SymbolReport,
+  SymbolText,
+} from "./symbol-types.js";
