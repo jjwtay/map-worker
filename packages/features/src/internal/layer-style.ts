@@ -21,10 +21,14 @@ export interface ScaleStyle {
   readonly looks: readonly Look[];
 }
 
-interface Rule extends Pick<FeatureRule, "filter"> {
+/** A look, and what a legend says about it. */
+export interface TitledLook extends Pick<FeatureRule, "filter" | "title"> {
+  readonly look: Look;
+}
+
+interface Rule extends TitledLook {
   readonly from: number;
   readonly to: number;
-  readonly look: Look;
 }
 
 /** How far the largest of the looks reaches past a geometry, in pixels of the page. */
@@ -32,22 +36,31 @@ export function farthest(looks: readonly Look[]): number {
   return Math.max(0, ...looks.map(reachOf));
 }
 
+function rulesAt(rules: readonly Rule[], scale: number): readonly Rule[] {
+  return rules.filter(({ from, to }) => from <= scale && scale < to);
+}
+
 export class LayerStyle {
   readonly #only: Look;
+  /** For the legend of a layer without rules. */
+  readonly #whole: TitledLook;
   readonly #rules: readonly Rule[] | undefined;
   /** How far any feature reaches past its geometry, at any scale, in pixels of the page. */
   readonly reach: number;
 
-  constructor({ style, rules }: Pick<FeatureLayer, "style" | "rules">) {
+  constructor({ name, title: shown = name, style, rules }: Partial<FeatureLayer>) {
     this.#only = lookOf(style);
+    this.#whole = { look: this.#only, ...(shown !== undefined && { title: shown }) };
     this.#rules = rules?.map(
       ({
         filter,
+        title,
         minScaleDenominator: from = 0,
         maxScaleDenominator: to = Number.POSITIVE_INFINITY,
         style: own,
       }) => ({
         ...(filter !== undefined && { filter }),
+        ...(title !== undefined && { title }),
         from: from * (1 - TOLERANCE),
         to: to * (1 - TOLERANCE),
         look: lookOf({ ...style, ...own }),
@@ -56,13 +69,24 @@ export class LayerStyle {
     this.reach = farthest(this.#rules?.map(({ look }) => look) ?? [this.#only]);
   }
 
+  /**
+   * What there is to say in a legend.
+   *
+   * @param scale - The denominator of the scale of the map. Without it, all scales.
+   */
+  legend(scale: number | undefined): readonly TitledLook[] {
+    if (this.#rules === undefined) {
+      return [this.#whole];
+    }
+    return scale === undefined ? this.#rules : rulesAt(this.#rules, scale);
+  }
+
   /** @param metersPerPixel - How many meters a pixel of the page has. */
   at(metersPerPixel: number): ScaleStyle {
     if (this.#rules === undefined) {
       return { looks: [this.#only] };
     }
-    const scale = metersPerPixel / PIXEL;
-    const rules = this.#rules.filter(({ from, to }) => from <= scale && scale < to);
+    const rules = rulesAt(this.#rules, metersPerPixel / PIXEL);
     return { filters: rules.map(({ filter }) => filter), looks: rules.map(({ look }) => look) };
   }
 }

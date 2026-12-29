@@ -75,7 +75,7 @@ interface LegendEntry {
 - **A layer without `rules`** has one entry: its style, with the title of the layer.
 - **With `rules`,** each rule is an entry, in their order. A rule gets a `title`, which is new and optional. Without one, its symbol has no text: a filter is nothing to show to people.
 - **Rules that look the same and have the same title are one entry,** such as one for near and one for far.
-- **The symbol fits the features.** The store is asked for one feature that fits the rule: a point becomes a point, a line a short line, and a polygon a box. When there is none, it is a box. The plugin keeps the answer until the layer is edited.
+- **The symbol fits the features.** The store is asked for one feature that fits the rule: a point becomes a point, a line a short line, and a polygon a box. When there is none, the first feature of the layer decides, and without any it is a box. The plugin keeps the answer until the layer is edited.
 - **It is drawn with the code of the map,** so it always looks the same. A point or a line that is larger than the symbol is cut off.
 
 ## `avwx`
