@@ -85,6 +85,17 @@ Every feature, bug fix, or refactor **must** follow the **Red-Green-Refactor** c
 - **Package Pages Are READMEs.** Guides are in `docs/guide/`. Try the code of a guide in a real application, built and in development, when you change it.
 - **A New Entry Point** goes into `docs/scripts/api/packages.ts`. A test checks it.
 
+## Before Every Push
+
+Several sessions work on this repository at once, so `main` can move at any time. Before **every** push, also to a branch with an open pull request:
+
+1. `git fetch origin`, then `git log --oneline HEAD..origin/main` shows what is new on `main`.
+2. If there is anything, `git merge origin/main` into the branch, and solve the conflicts. Never force a push for this.
+3. `npm install`, since dependencies and versions can have changed. A new package has to have the version of the others, also in what it needs of them: a release may have raised it in the meantime.
+4. Run the checks below again on the result, and only then push. If `main` has moved again by then, start over.
+
+Look once more before merging a pull request: its checks ran on `main` as it was then.
+
 ## Definition of Done (Completion Gate)
 
 1. `npm run check` passes: `oxfmt --check`, `oxlint` without warnings, type-checking, tests, build and documentation.
