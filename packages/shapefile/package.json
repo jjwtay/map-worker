@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/shapefile",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Shapefiles for @map-worker/core: a layer plugin that reads, draws and finds what is in them in a web worker.",
   "license": "MIT",
@@ -38,12 +38,12 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@map-worker/features": "^0.11.0",
+    "@map-worker/features": "^0.12.0",
     "@shapefile-ts/parser": "^0.7.0",
     "@shapefile-ts/zip-adapter-fflate": "^0.7.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.11.0"
+    "@map-worker/core": "^0.12.0"
   },
   "engines": {
     "node": ">=20"
