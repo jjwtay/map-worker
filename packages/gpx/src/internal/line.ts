@@ -1,53 +1,32 @@
 /** A track or a route that is being read. Its points come in pieces. */
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 import { type PreparedShape, prepareShape } from "@map-worker/features/drawing";
-import type { StatsPoint } from "@gpx-ts/stats";
 
 import type { Route, Track } from "./fields.js";
+import { type RecordedPoint, recordedPoint, type Recording, recordingOf } from "./recording.js";
 
-type Position = readonly [longitude: number, latitude: number];
+type Segments = readonly (readonly RecordedPoint[])[];
 
-/** What is kept of a point. Its extensions would need far more memory. */
-function pointOf({ lat, lon, ele, time }: StatsPoint): StatsPoint {
-  return { lat, lon, ele, time };
-}
-
-const hasPosition = ({ lat, lon }: StatsPoint): boolean =>
+const hasPosition = ({ lat, lon }: RecordedPoint): boolean =>
   Number.isFinite(lat) && Number.isFinite(lon);
 
 /** The parts that can be seen: with one position there is no line. */
-function linesOf(segments: readonly (readonly StatsPoint[])[]): readonly (readonly Position[])[] {
-  return segments
-    .map((points) => points.filter(hasPosition).map(({ lat, lon }): Position => [lon, lat]))
-    .filter(({ length }) => length > 1);
+function linesOf(segments: readonly (readonly RecordedPoint[])[]): Segments {
+  return segments.map((points) => points.filter(hasPosition)).filter(({ length }) => length > 1);
 }
 
-function shapeOf(lines: readonly (readonly Position[])[]): PreparedShape | undefined {
-  const positions = new Float64Array(2 * lines.reduce((sum, { length }) => sum + length, 0));
-  const parts = new Uint32Array(lines.length);
-  let at = 0;
-  for (const [index, line] of lines.entries()) {
-    parts[index] = at / 2;
-    for (const [x, y] of line) {
-      positions[at] = x;
-      positions[at + 1] = y;
-      at += 2;
-    }
-  }
-  return prepareShape("line", { positions, parts }, { canCrossSeam: true });
-}
-
-/** The line of a track or a route, for WFS and for the drawing. */
+/** The line of a track or a route: for WFS, for the drawing and for the profile. */
 export interface LinePlace {
   readonly geometry: FeatureGeometry | null;
-  readonly shape: PreparedShape | undefined;
+  readonly shape?: PreparedShape | undefined;
+  readonly recording?: Recording;
 }
 
 export class Line {
   readonly kind: "track" | "route";
   /** All that was read of it so far, but only the last points. */
   #head: Track | Route;
-  readonly #segments: StatsPoint[][] = [];
+  readonly #segments: RecordedPoint[][] = [];
 
   constructor(kind: "track" | "route", head: Track | Route) {
     this.kind = kind;
@@ -76,29 +55,35 @@ export class Line {
       if (index === 0 && isSameSegment && last !== undefined) {
         // Not with `push(...points)`, which fails with too many.
         for (const point of points) {
-          last.push(pointOf(point));
+          last.push(recordedPoint(point));
         }
       } else {
-        this.#segments.push(points.map(pointOf));
+        this.#segments.push(points.map(recordedPoint));
       }
     }
   }
 
   /** Its points, for the statistics. */
-  get track(): { readonly trkseg: readonly { readonly trkpt: readonly StatsPoint[] }[] } {
+  get track(): { readonly trkseg: readonly { readonly trkpt: readonly RecordedPoint[] }[] } {
     return { trkseg: this.#segments.map((trkpt) => ({ trkpt })) };
   }
 
   /** Where it is. A track can have several lines, and a route has one. */
   get place(): LinePlace {
     const lines = linesOf(this.#segments);
-    const [first] = lines;
-    const geometry: FeatureGeometry | null =
-      first === undefined
-        ? null
-        : this.kind === "route"
+    const coordinates = lines.map((line) => line.map(({ lat, lon }) => [lon, lat] as const));
+    const [first] = coordinates;
+    if (first === undefined) {
+      return { geometry: null };
+    }
+    const recording = recordingOf(lines);
+    return {
+      geometry:
+        this.kind === "route"
           ? { type: "LineString", coordinates: first }
-          : { type: "MultiLineString", coordinates: lines };
-    return { geometry, shape: first === undefined ? undefined : shapeOf(lines) };
+          : { type: "MultiLineString", coordinates },
+      shape: prepareShape("line", recording, { canCrossSeam: true }),
+      recording,
+    };
   }
 }

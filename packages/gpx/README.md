@@ -53,7 +53,7 @@ await rides.request({ type: "remove", layer: "rides", file: "monday" });
 const statuses = await rides.request({ type: "status", layer: "rides" });
 ```
 
-- **Each file is on the map as soon as it is read,** 4 at the same time. The map can be used meanwhile: 300 files of an hour each, with one position for each second, take 13 to 40 seconds, and an image waits for some milliseconds.
+- **Each file is on the map as soon as it is read,** 4 at the same time. The map can be used meanwhile: 300 files of an hour each, with one position for each second, take about 15 to 40 seconds, and an image waits for some milliseconds.
 - **The status of a loaded file** has the box around it, how many `features` it has, and how many `problems`: parts that could not be read, such as a position without a longitude. They are left out.
 - **A file that is cut off fails,** but what was read before that stays on the map.
 - **`maxBytes`** is the most that a file can have, unpacked: 250,000,000 when it is not given.
@@ -119,6 +119,30 @@ const { features } = await client.getFeature({
 ```
 
 `gain` and `loss` leave out changes below 3 meters, because the elevation of GPS varies by some meters when nothing moves. `minElevationChange` sets another limit.
+
+## The profile
+
+The request `profile` gives the values along a track or a route, for a chart. The `id` is that of the feature, as a click or WFS gives it:
+
+```ts
+const profile = await rides.request({
+  type: "profile",
+  layer: "rides",
+  id: "monday/track/1",
+  most: 500,
+});
+
+const points = Array.from(profile.distance, (meters, index) => ({
+  x: meters / 1000,
+  y: profile.elevation?.[index],
+}));
+```
+
+- **The lists have the same length:** `longitude`, `latitude` and `distance`, and those of `time`, `elevation`, `heartRate`, `cadence`, `power`, `speed` and `temperature` that the file has. Where a single position has no such value, it is `NaN`.
+- **`most`** is how many positions there can be, such as twice the width of the chart in pixels. The highest and the lowest of each value stay in, and the others are chosen so that the hills keep their shape. Without it, all positions are there.
+- **`starts`** says where each segment begins. Between two of them nothing was recorded, so a chart can have a gap there.
+- **`speed`** is only there when the device recorded it. Otherwise it is the `distance` between two positions by the `time` between them.
+- **`longitude` and `latitude`** are for showing on the map what is under the pointer in the chart.
 
 ## License
 

@@ -6,6 +6,7 @@ import {
   type GpxFileStatus,
   type GpxLayer,
   type GpxOptions,
+  type GpxProfile,
 } from "@map-worker/gpx";
 import { wfs } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
@@ -205,6 +206,27 @@ describe("the GPX plugin", () => {
       },
     ]);
     expect(await features.countFeatures({ typeName: "rides", bbox: [2, 2, 4, 4] })).toBe(1);
+  });
+
+  it("gives the profile of a track", async () => {
+    const files = [fileOf("a", ride("A", 0, 0) + waypoint(3, 3))];
+    const { plugin, settled } = await start({ files });
+    await settled();
+    const ask = async (id: string) =>
+      plugin.request({ type: "profile", layer: "rides", id, most: 500 });
+    const profile = await ask("a/track/1");
+    expectTypeOf(profile).toEqualTypeOf<GpxProfile>();
+    expect(profile).toMatchObject({
+      positions: 2,
+      longitude: Float64Array.of(0, 1),
+      elevation: Float32Array.of(5, 5),
+    });
+    // The worker still has its own.
+    expect(await ask("a/track/1")).toEqual(profile);
+    await expect(ask("a/waypoint/1")).rejects.toThrow('"a/waypoint/1" has no profile');
+    await expect(ask("a/track/2")).rejects.toThrow('"a/track/2" has no profile');
+    await plugin.request({ type: "remove", layer: "rides", file: "a" });
+    await expect(ask("a/track/1")).rejects.toThrow(/no profile/);
   });
 
   it("goes on with the others when a file cannot be read", async () => {

@@ -20,16 +20,19 @@ import {
 } from "@map-worker/features/drawing";
 import { MemoryStore, type Shape } from "@map-worker/features/store";
 
-import type { GpxFile, GpxFileStatus, GpxLayer } from "../types.js";
+import type { GpxFile, GpxFileStatus, GpxLayer, GpxProfile } from "../types.js";
 import { FIELDS } from "./fields.js";
 import { LoadedFile } from "./loaded-file.js";
 import { Pace } from "./pace.js";
+import { profileOf } from "./profile.js";
 import type { GpxFeature } from "./read-features.js";
+import type { Recording } from "./recording.js";
 
 /** A feature as it is drawn. */
 interface Placed {
   readonly shape: PreparedShape;
   readonly color: string | undefined;
+  readonly recording: Recording | undefined;
   readonly file: LoadedFile;
   /** Its place among the features of its file. */
   readonly order: number;
@@ -121,9 +124,15 @@ export class Layer {
       return { type: "insert", layer: this.name, feature };
     });
     await this.store.edit(edits);
-    for (const { feature, shape, color } of features) {
+    for (const { feature, shape, color, recording } of features) {
       if (shape !== undefined) {
-        this.#placed.set(feature.id, { shape, color, file, order: this.#nextFeature });
+        this.#placed.set(feature.id, {
+          shape,
+          color,
+          recording,
+          file,
+          order: this.#nextFeature,
+        });
         this.#nextFeature += 1;
       }
     }
@@ -148,6 +157,19 @@ export class Layer {
       file.features.map((feature) => ({ type: "delete", layer: this.name, id: feature })),
     );
     return file.box;
+  }
+
+  /** The values along a track or a route. */
+  profile(id: string, most: number | undefined): GpxProfile {
+    const recording = this.#placed.get(id)?.recording;
+    if (recording === undefined) {
+      throw new MapWorkerError(
+        "FeatureNotFound",
+        `"${id}" has no profile: it is no track or route with a line in the layer "${this.name}"`,
+        this.name,
+      );
+    }
+    return profileOf(recording, most);
   }
 
   stop(): void {

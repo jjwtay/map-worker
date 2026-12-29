@@ -81,6 +81,40 @@ export interface GpxFileStatus {
 }
 
 /**
+ * The values along a track or a route, for a chart. All lists have the same length, and a list is only
+ * there when the file has such a value. Where a single position has none, it is `NaN`.
+ */
+export interface GpxProfile {
+  /** How many positions there are in all, which can be more than in the lists. */
+  readonly positions: number;
+  /**
+   * Where each segment begins, by its place in the lists. Between two segments nothing was recorded,
+   * so a chart can have a gap there.
+   */
+  readonly starts: Uint32Array;
+  /** In degrees. */
+  readonly longitude: Float64Array;
+  /** In degrees. */
+  readonly latitude: Float64Array;
+  /** How far it is from the beginning, in meters, without the way from one segment to the next. */
+  readonly distance: Float64Array;
+  /** In milliseconds since 1970, as for `new Date()`. */
+  readonly time?: Float64Array;
+  /** In meters. */
+  readonly elevation?: Float32Array;
+  /** In beats per minute. */
+  readonly heartRate?: Float32Array;
+  /** In revolutions per minute, of a crank or of a leg. */
+  readonly cadence?: Float32Array;
+  /** In watts. */
+  readonly power?: Float32Array;
+  /** In meters per second, as the device measured it. */
+  readonly speed?: Float32Array;
+  /** Of the air, in degrees Celsius. */
+  readonly temperature?: Float32Array;
+}
+
+/**
  * The default export of a module that downloads files from other sites, such as through a proxy with
  * a login. It runs in the worker, and gets complete addresses only.
  */
@@ -115,6 +149,17 @@ export interface GpxContract extends PluginContract {
     readonly status: {
       readonly message: { readonly layer: string };
       readonly answer: readonly GpxFileStatus[];
+    };
+    /**
+     * Gives the values along a track or a route, whose `id` is that of its feature.
+     *
+     * With `most`, there are at most so many positions, such as twice the width of a chart in pixels.
+     * It has to be 2 or more. The first and the last position stay in, and so do the highest and the
+     * lowest of each value, as far as there is room. The others are chosen by the elevation.
+     */
+    readonly profile: {
+      readonly message: { readonly layer: string; readonly id: string; readonly most?: number };
+      readonly answer: GpxProfile;
     };
   };
   /** How far a file is: a few times each second while it is loading, and at the end. */
