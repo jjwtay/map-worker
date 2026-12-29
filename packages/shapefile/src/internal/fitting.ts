@@ -1,6 +1,6 @@
 /** Which records meet a condition, as far as their rows were read. */
 import type { FeatureField, FeatureFilter } from "@map-worker/core/plugin";
-import { propertyTest } from "@map-worker/features/store";
+import { propertyTest } from "@map-worker/toolkit/store";
 import type { Attributes } from "@shapefile-ts/parser";
 
 import { valueOf } from "./record-fields.js";

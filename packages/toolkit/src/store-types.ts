@@ -65,6 +65,21 @@ export interface FeatureStore {
   readonly close?: () => Promise<void>;
 }
 
+/**
+ * A layer of a store that saves. What it begins with is only loaded when nothing was saved of it.
+ */
+export interface SavedStoreLayer {
+  readonly name: string;
+  /**
+   * The fields of its features, also of those that were saved.
+   *
+   * @defaultValue Those that were saved, or that `load` gives.
+   */
+  readonly fields?: readonly FeatureField[];
+  /** Gives what the layer begins with, which is saved then. */
+  readonly load: () => Promise<Pick<StoreLayer, "features" | "fields">>;
+}
+
 /** A layer to keep in a store, with the features that it begins with. */
 export interface StoreLayer {
   readonly name: string;

@@ -10,8 +10,8 @@ import {
   projectionOf,
   Scales,
   symbolPainter,
-} from "@map-worker/features/drawing";
-import type { DrawnReport } from "@map-worker/features/live";
+} from "@map-worker/toolkit/drawing";
+import type { DrawnReport } from "@map-worker/toolkit/live";
 
 import { drawEdges } from "./edges.js";
 import { MARK_ROOM, markShapes, markSymbols, ringOf } from "./marks.js";

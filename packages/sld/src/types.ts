@@ -1,4 +1,4 @@
-import type { NamedStyle } from "@map-worker/features";
+import type { NamedStyle } from "@map-worker/toolkit";
 
 /** Which styles of a document to give. */
 export interface SldOptions {

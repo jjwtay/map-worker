@@ -4,7 +4,7 @@ import type {
   FeatureGeometry,
   MapFeature,
 } from "@map-worker/core/plugin";
-import { MemoryStore } from "@map-worker/features/store";
+import { MemoryStore } from "@map-worker/toolkit/store";
 import { describe, expect, it } from "vitest";
 
 const { signal } = new AbortController();

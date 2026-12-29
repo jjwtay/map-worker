@@ -32,7 +32,7 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@map-worker/features": "^0.17.0",
+    "@map-worker/toolkit": "^0.17.0",
     "@sld-ts/evaluate": "^0.1.0",
     "@sld-ts/parser": "^0.1.0",
     "@xmlez/adapter": "^0.20.0",

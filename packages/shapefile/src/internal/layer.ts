@@ -15,9 +15,9 @@ import {
   type SeenArea,
   type SeenDots,
   visibleWkb,
-} from "@map-worker/features/drawing";
-import type { NamedStyle } from "@map-worker/features";
-import type { Shape } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import type { NamedStyle } from "@map-worker/toolkit";
+import type { Shape } from "@map-worker/toolkit/store";
 
 import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
 import { union } from "./boxes.js";

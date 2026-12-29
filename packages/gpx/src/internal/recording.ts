@@ -1,7 +1,7 @@
 /** What was recorded along a track or a route, for its profile. */
 import { type Sensors, sensorsOf } from "@gpx-ts/extensions";
 import type { StatsPoint } from "@gpx-ts/stats";
-import type { ShapePositions } from "@map-worker/features/drawing";
+import type { ShapePositions } from "@map-worker/toolkit/drawing";
 
 /** The names of the values, with that of the elevation first. */
 const VALUES = ["elevation", "heartRate", "cadence", "power", "speed", "temperature"] as const;

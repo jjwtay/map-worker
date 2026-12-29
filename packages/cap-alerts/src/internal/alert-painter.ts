@@ -1,5 +1,5 @@
-import { areaPainter, type Painter } from "@map-worker/features/drawing";
-import type { DrawnReport } from "@map-worker/features/live";
+import { areaPainter, type Painter } from "@map-worker/toolkit/drawing";
+import type { DrawnReport } from "@map-worker/toolkit/live";
 
 import type { AlertReport, PlacedAlert } from "./reports.js";
 

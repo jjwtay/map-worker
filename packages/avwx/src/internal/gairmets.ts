@@ -3,7 +3,7 @@ import type { GairmetProperties } from "@avwx-ts/geojson";
 import { gairmetsToGeoJson } from "@avwx-ts/geojson/awc";
 import { gairmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
-import { type AreaReport, labelPlace } from "@map-worker/features/drawing";
+import { type AreaReport, labelPlace } from "@map-worker/toolkit/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";

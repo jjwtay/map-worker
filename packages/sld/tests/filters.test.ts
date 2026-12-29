@@ -1,4 +1,4 @@
-import { propertyTest } from "@map-worker/features/store";
+import { propertyTest } from "@map-worker/toolkit/store";
 import { stylesOf } from "@map-worker/sld";
 import { describe, expect, it } from "vitest";
 

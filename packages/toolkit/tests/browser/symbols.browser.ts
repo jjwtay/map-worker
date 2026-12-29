@@ -4,8 +4,8 @@ import {
   drawSymbol,
   type Size,
   symbolPainter,
-} from "@map-worker/features/drawing";
-import { ReportLayer } from "@map-worker/features/live";
+} from "@map-worker/toolkit/drawing";
+import { ReportLayer } from "@map-worker/toolkit/live";
 import { describe, expect, it, vi } from "vitest";
 
 import { symbolOf, type TestSymbol } from "../symbols.ts";

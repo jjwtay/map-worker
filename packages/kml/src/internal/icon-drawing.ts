@@ -5,8 +5,8 @@ import {
   type DrawingView,
   projectionOf,
   walkWkb,
-} from "@map-worker/features/drawing";
-import type { Shape } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import type { Shape } from "@map-worker/toolkit/store";
 
 import type { Icon } from "./icon.js";
 import type { Picture } from "./images.js";

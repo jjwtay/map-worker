@@ -1,5 +1,5 @@
 /** What a rule draws, as far as layers can: a filling and an edge, or a circle. */
-import type { FeatureStyle } from "@map-worker/features";
+import type { FeatureStyle } from "@map-worker/toolkit";
 import type { DrawnRule, FillStyle, GraphicStyle, StrokeStyle } from "@sld-ts/evaluate";
 
 type Drawing = DrawnRule["drawings"][number];

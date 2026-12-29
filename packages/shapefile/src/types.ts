@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/shapefile. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, NamedStyle } from "@map-worker/features";
+import type { FeatureRule, FeatureStyle, NamedStyle } from "@map-worker/toolkit";
 
 /** Where a shapefile is. */
 export interface ShapefileData {

@@ -1,4 +1,4 @@
-import { Feed } from "@map-worker/features/live";
+import { Feed } from "@map-worker/toolkit/live";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MINUTE = 60_000;

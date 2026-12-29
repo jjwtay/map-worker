@@ -1,5 +1,5 @@
 /** The countries, and the sets of colors to choose from. Each set is a style of the layer. */
-import type { FeatureRule, NamedStyle } from "@map-worker/features";
+import type { FeatureRule, NamedStyle } from "@map-worker/toolkit";
 import type { FoundRecord } from "@map-worker/shapefile";
 
 import { COUNTRIES } from "../files.js";

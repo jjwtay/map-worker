@@ -128,6 +128,31 @@ Before it is published:
 2. The browser tests pass in Firefox and WebKit too, not only in Chromium. **Done.**
 3. The pan test of the demo is no slower than before the move. **Done:** with 307,700 polygons, a new area takes 0.55 seconds and one from the cache 0.02 to 0.05, both before and after, and XYZ is as fast as WMS.
 
+## Cleaning up
+
+Agreed on December 29, 2026, after version 0.17.0. Seven layer plugins were made in a short time, and nobody uses the packages yet, so this is the time to put together what is there several times and to change what does not fit. All of it is one release, 0.18.0. Each step is a pull request of its own, and the maps look the same after it, unless a step says otherwise. Images, clicks and legends of all plugins from version 0.17.0 are compared after each step.
+
+1. **The package `@map-worker/toolkit`** gets what the plugins share: drawing, the stores, data that is loaded again, and the types for styles. `features` is then a plugin like the others. **Done.**
+2. **One of each helper:** downloads with a proxy or a `fetcher`, pauses, drawing again at most so often, reading a file in parts, and clicks. There is one type `Fetcher`. A `fetcher` gets every request but those for `data:` and `blob:`. A proxy does not get those for the website itself. Links in a feed of alerts are relative to the feed.
+3. **`LiveLayers`,** one object for `avwx` and `cap-alerts`, with what both do for data that is loaded again. It is no base class, and what they load stays apart. The helpers for finding layers, for features that can only be read, and for reports are shared too.
+4. **An interface for projections** that does not assume that x depends on the longitude alone. Those for `EPSG:3857` and `EPSG:4326` stay built in, and others come from a module of the application with `@mapez/mapi-proj4`, which also replaces the `projector` of `shapefile`. This step has the interface only.
+5. **One way to place labels,** that of `aixm`, in three parts: collecting them, finding their places, and drawing. For weather and alerts, the smallest area still goes first.
+6. **Large files are split,** such as `loaded-file.ts` of `kml` and of `shapefile`. 250 lines of code are a goal, which is looked at now and then, and no rule of the linter.
+7. **The same API in all plugins.** This breaks it:
+   - `kml` has `layers`, each with files, as `gpx` has. `load` takes a list, and loads all of it or nothing.
+   - `name` is for layers, and `id` for the files in one. Errors about them have the same codes and words, such as `DuplicateLayer`.
+   - The status of a layer or file has one type, and counts its `features`. `avwx` keeps `reports`, and `cap-alerts` keeps `alerts`.
+   - `kml` gets the option `maxBytes` too.
+8. **Two checks in `@map-worker/core/protocol`,** for the options of an image and of a click, which four protocols have. The box of a tile and the size of its pixels go to `@wmts-ts/grid`. The code that draws ahead stays in `xyz` and `wmts`, since a server plugin is one file.
+9. **The demos share a folder,** which is no package: legends, dropping files, building, and the styles of the page. Each keeps its own `main.ts`.
+10. **A `DESIGN.md` for each package** that has a plan: what was decided, why, and what was measured. This plan then has only what is ahead, and the others go.
+
+Then come:
+
+1. **All projections of proj4js,** through `@mapez/mapi-proj4`: first `EPSG:3395` and the poles with `EPSG:5041` and `EPSG:5042`, then the rest. What crosses the antimeridian or goes around a pole is up to a small package `@mapez/geometry`, which `avwx-ts` and `cap-alerts-ts` can use as well.
+2. **Labels for applications that place them on their own:** `labels: false` leaves them out of an image, and `getLabels` gives them with their size, their priority and the places where they can go. After that [#87](https://github.com/jjwtay/map-worker/issues/87).
+3. **3D globes,** [#97](https://github.com/jjwtay/map-worker/issues/97).
+
 ## Order
 
 The protocols of the worker come in this order:

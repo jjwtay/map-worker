@@ -1,5 +1,5 @@
 /** The one placemark that is selected: the only geometry that the page has. */
-import type { FeatureStyle } from "@map-worker/features";
+import type { FeatureStyle } from "@map-worker/toolkit";
 import type { WfsFeature } from "@map-worker/wfs";
 import {
   CircleMarkerElement,

@@ -27,7 +27,7 @@ import {
   SeenDots,
   shapesAt,
   WEB_MERCATOR,
-} from "@map-worker/features/drawing";
+} from "@map-worker/toolkit/drawing";
 
 import type { GpxContract } from "../types.js";
 import { AtOnce } from "./at-once.js";

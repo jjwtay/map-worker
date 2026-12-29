@@ -1,4 +1,4 @@
-/** Public types of reports that come and go, for `@map-worker/features/live`. */
+/** Public types of reports that come and go, for `@map-worker/toolkit/live`. */
 import type { FeatureGeometry, FeatureValue } from "@map-worker/core/plugin";
 
 /** Something that is true for a time, such as a warning, as a `ReportLayer` keeps it. */

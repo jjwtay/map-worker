@@ -4,8 +4,8 @@ import {
   drawShapes,
   lookOf,
   shapesAt,
-} from "@map-worker/features/drawing";
-import { MemoryStore, type Shape } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 import { describe, expect, it } from "vitest";
 
 const { signal } = new AbortController();

@@ -8,7 +8,7 @@ import {
   chartSymbol,
 } from "@aixm-ts/symbols";
 import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
-import { areaSymbol, contextOf, drawSymbol, paintArea } from "@map-worker/features/drawing";
+import { areaSymbol, contextOf, drawSymbol, paintArea } from "@map-worker/toolkit/drawing";
 
 import type { AixmLayer } from "../types.js";
 import { drawEdge } from "./edges.js";

@@ -9,7 +9,7 @@ import {
   type Projection,
   projectionOf,
   toDegrees,
-} from "@map-worker/features/drawing";
+} from "@map-worker/toolkit/drawing";
 
 import type { Picture } from "./images.js";
 import type { Corner, Overlay } from "./overlay.js";

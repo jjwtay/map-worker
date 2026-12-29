@@ -6,7 +6,7 @@ import {
   projectionOf,
   resolutionOf,
   toDegrees,
-} from "@map-worker/features/drawing";
+} from "@map-worker/toolkit/drawing";
 
 import type { KmlFeature } from "./overlay.js";
 

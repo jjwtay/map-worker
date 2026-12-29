@@ -17,8 +17,8 @@ import {
   type RequestType,
   yieldToMessages,
 } from "@map-worker/core/plugin";
-import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
-import { Alarm } from "@map-worker/features/live";
+import { DRAWABLE_CRSS } from "@map-worker/toolkit/drawing";
+import { Alarm } from "@map-worker/toolkit/live";
 
 import type { AixmContract, AixmFile } from "../types.js";
 import { affectedBy } from "./affected.js";

@@ -1,7 +1,7 @@
 /** One file: its tree, its shapes, and how they look. */
 import type { BoundingBox, FeatureEdit } from "@map-worker/core/plugin";
-import type { Look } from "@map-worker/features/drawing";
-import { MemoryStore, type Shape } from "@map-worker/features/store";
+import type { Look } from "@map-worker/toolkit/drawing";
+import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 
 import type { KmlFile, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
 import { Activity, regionFor } from "./activity.js";

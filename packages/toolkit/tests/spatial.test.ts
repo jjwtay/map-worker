@@ -1,5 +1,5 @@
 import type { FeatureFilter, FeatureGeometry, FeatureSelection } from "@map-worker/core/plugin";
-import { MemoryStore } from "@map-worker/features/store";
+import { MemoryStore } from "@map-worker/toolkit/store";
 import { describe, expect, it } from "vitest";
 
 import answers from "./spatial/answers.json" with { type: "json" };

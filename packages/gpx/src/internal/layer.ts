@@ -20,8 +20,8 @@ import {
   type SeenArea,
   type SeenDots,
   visibleWkb,
-} from "@map-worker/features/drawing";
-import { MemoryStore, type Shape } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 
 import type { GpxFile, GpxFileStatus, GpxLayer, GpxProfile } from "../types.js";
 import { FIELDS } from "./fields.js";

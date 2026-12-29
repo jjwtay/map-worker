@@ -1,4 +1,4 @@
-import type { NamedStyle } from "@map-worker/features";
+import type { NamedStyle } from "@map-worker/toolkit";
 import { type SldStyles, stylesOf } from "@map-worker/sld";
 import { describe, expect, expectTypeOf, it } from "vitest";
 

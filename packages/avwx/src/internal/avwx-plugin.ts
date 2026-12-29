@@ -13,8 +13,8 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/features";
-import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
+import type { FoundFeature } from "@map-worker/toolkit";
+import { DRAWABLE_CRSS } from "@map-worker/toolkit/drawing";
 
 import type { AvwxContract, AvwxLayer, AvwxProduct } from "../types.js";
 import { openLayer, PRODUCTS } from "./products.js";

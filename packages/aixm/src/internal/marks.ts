@@ -1,6 +1,6 @@
 /** Marks what is temporary, in a color that charts do not have. */
 import type { FeatureGeometry, LegendRequest } from "@map-worker/core/plugin";
-import { contextOf, type DrawingView, pixelsOf } from "@map-worker/features/drawing";
+import { contextOf, type DrawingView, pixelsOf } from "@map-worker/toolkit/drawing";
 
 import type { PointReport, ShapeReport } from "./reports.js";
 

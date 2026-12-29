@@ -6,7 +6,7 @@ import {
   projectionOf,
   type Scale,
   type Size,
-} from "@map-worker/features/drawing";
+} from "@map-worker/toolkit/drawing";
 
 interface Owner {
   readonly id: string;

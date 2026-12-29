@@ -1,6 +1,6 @@
 /** A track or a route that is being read. Its points come in pieces. */
 import type { FeatureGeometry } from "@map-worker/core/plugin";
-import { type PreparedShape, prepareShape } from "@map-worker/features/drawing";
+import { type PreparedShape, prepareShape } from "@map-worker/toolkit/drawing";
 
 import type { Route, Track } from "./fields.js";
 import { type RecordedPoint, recordedPoint, type Recording, recordingOf } from "./recording.js";

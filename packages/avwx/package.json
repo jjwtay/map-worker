@@ -41,7 +41,7 @@
     "@avwx-ts/geojson": "^0.2.0",
     "@avwx-ts/request": "^0.2.0",
     "@avwx-ts/symbols": "^0.2.0",
-    "@map-worker/features": "^0.17.0",
+    "@map-worker/toolkit": "^0.17.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
   "peerDependencies": {

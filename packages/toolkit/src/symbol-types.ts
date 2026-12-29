@@ -1,4 +1,4 @@
-/** Public types of symbols at places, for `@map-worker/features/drawing`. */
+/** Public types of symbols at places, for `@map-worker/toolkit/drawing`. */
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
 import type { Painter, Size } from "./drawing-types.js";

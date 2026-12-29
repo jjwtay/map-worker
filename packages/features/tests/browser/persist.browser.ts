@@ -6,15 +6,12 @@ import {
   type FeaturesContract,
 } from "@map-worker/features";
 import { wfs, type WfsClient } from "@map-worker/wfs";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
-
-import { SavedStore } from "../../src/internal/saved-store.js";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
 const here = import.meta.url;
 const url = new URL("./plugins/entry.ts", here).href;
 
-const { signal } = new AbortController();
 const typeName = "towns";
 const town = (id: number, name = `Town ${id}`) => ({
   type: "Feature" as const,
@@ -167,50 +164,5 @@ describe("features that are saved", () => {
     await first.client.transaction({ delete: [{ typeName, id: "1" }] });
     first.worker.close();
     expect(await namesOf((await start(undefined)).client)).toHaveLength(3);
-  });
-});
-
-const open = async (name: string) => {
-  const store = await SavedStore.open(name, [TOWNS]);
-  onTestFinished(() => store.close());
-  return store;
-};
-
-/** On the page and not in a worker, where the test can make the browser fail. */
-describe("the store that saves", () => {
-  const layer = typeName;
-  const find = async (store: SavedStore) =>
-    (await store.query({ layer, limit: 9 }, signal)).features.map(({ id }) => id);
-
-  it("changes nothing when an edit cannot be saved", async () => {
-    const name = newName();
-    const store = await open(name);
-    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
-      throw new DOMException("no space", "QuotaExceededError");
-    });
-    onTestFinished(() => put.mockRestore());
-    await expect(
-      store.edit([
-        { type: "delete", layer, id: "1" },
-        { type: "update", layer, id: "2", properties: { name: "x" } },
-      ]),
-    ).rejects.toThrow("no space");
-    put.mockRestore();
-    expect(await find(store)).toEqual(["1", "2", "3"]);
-    await store.edit([{ type: "delete", layer, id: "3" }]);
-    await store.close();
-    expect(await find(await open(name))).toEqual(["1", "2"]);
-  });
-
-  it("shows an edit once it is saved, and makes several one after the other", async () => {
-    const store = await open(newName());
-    const one = store.edit([{ type: "delete", layer, id: "1" }]);
-    const again = store.edit([{ type: "delete", layer, id: "1" }]);
-    const other = store.edit([{ type: "delete", layer, id: "2" }]);
-    expect(await find(store)).toEqual(["1", "2", "3"]);
-    await one;
-    await expect(again).rejects.toMatchObject({ code: "FeatureNotFound" });
-    await other;
-    expect(await find(store)).toEqual(["3"]);
   });
 });

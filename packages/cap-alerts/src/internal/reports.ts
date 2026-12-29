@@ -8,8 +8,8 @@ import { alertsInForce } from "@cap-alerts-ts/lifecycle";
 import type { parseAlert } from "@cap-alerts-ts/parser";
 import { type AlertStyle, alertStyle } from "@cap-alerts-ts/symbols";
 import { type FeatureField, type FeatureValue, yieldToMessages } from "@map-worker/core/plugin";
-import { type AreaReport, labelPlace } from "@map-worker/features/drawing";
-import type { Report } from "@map-worker/features/live";
+import { type AreaReport, labelPlace } from "@map-worker/toolkit/drawing";
+import type { Report } from "@map-worker/toolkit/live";
 
 type Alert = ReturnType<typeof parseAlert>;
 

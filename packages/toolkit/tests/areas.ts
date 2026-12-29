@@ -1,6 +1,6 @@
 /** Makes reports that are areas, for tests. */
 import type { FeatureGeometry } from "@map-worker/core/plugin";
-import { type AreaReport, labelPlace } from "@map-worker/features/drawing";
+import { type AreaReport, labelPlace } from "@map-worker/toolkit/drawing";
 
 export interface TestArea {
   readonly id?: string;
