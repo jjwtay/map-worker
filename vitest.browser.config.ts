@@ -21,6 +21,11 @@ export default defineConfig({
       "@avwx-ts/geojson/awc",
       "@avwx-ts/request",
       "@avwx-ts/symbols",
+      "@cap-alerts-ts/feed",
+      "@cap-alerts-ts/geojson",
+      "@cap-alerts-ts/lifecycle",
+      "@cap-alerts-ts/parser",
+      "@cap-alerts-ts/symbols",
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
@@ -35,6 +40,7 @@ export default defineConfig({
       "@xmlez/adapter-sax",
       // It has a newer one than the examples.
       "@map-worker/avwx > @xmlez/adapter-sax",
+      "@map-worker/cap-alerts > @xmlez/adapter-sax",
     ],
   },
   resolve: {

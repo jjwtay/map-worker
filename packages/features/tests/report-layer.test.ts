@@ -76,6 +76,14 @@ describe("ReportLayer", () => {
     expect(layer.nextChange).toBeUndefined();
   });
 
+  it("keeps a report without a place for queries, and does not draw it", async () => {
+    const layer = new ReportLayer("alerts", FIELDS);
+    await layer.replace([{ id: "a", geometry: null, properties: { name: "a" } }], NOW);
+    const { features } = await layer.store.query({ layer: "alerts", limit: 9 }, signal);
+    expect(features).toMatchObject([{ id: "a", geometry: null }]);
+    expect(await layer.drawnIn(WORLD, signal)).toEqual([]);
+  });
+
   it("goes from one report to the next with the same id", async () => {
     const reports = [
       areaOf({ text: "SOON", endsAt: NOW + 10 }),
