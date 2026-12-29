@@ -39,6 +39,7 @@ export const nav: DefaultTheme.NavItem[] = [
       { text: "Aviation weather", link: "/demo/avwx/", target: "_self" },
       { text: "Shapefiles", link: "/demo/shapefile/", target: "_self" },
       { text: "Public alerts", link: "/demo/cap-alerts/", target: "_self" },
+      { text: "GPX tracks", link: "/demo/gpx/", target: "_self" },
     ],
   },
 ];

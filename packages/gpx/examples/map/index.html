@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>Tracks in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="Tracks">
+      <header>
+        <h1>Tracks in a web worker</h1>
+        <p>
+          The worker reads GPX files, draws them, and says how long and how high each track is. This
+          page only gets images and numbers.
+        </p>
+        <button id="open" type="button">Open GPX files…</button>
+        <input id="files" type="file" accept=".gpx,.gz" multiple hidden />
+        <p class="hint">
+          Or drop them on the map, also hundreds. They stay on your computer. The tracks that are
+          here already are made up.
+        </p>
+        <output id="status"></output>
+        <output id="error" role="alert"></output>
+      </header>
+      <section id="legend" aria-label="Legend"></section>
+      <section aria-label="Tracks and routes">
+        <ul id="tracks"></ul>
+      </section>
+    </aside>
+    <main id="drop">
+      <leaflet-map id="map" center="47.48, 9.45" zoom="10" min-zoom="2" max-zoom="18">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="tracks">
+          <leaflet-wms-worker-layer
+            id="tiles"
+            layers="tracks"
+            no-wrap
+            max-zoom="19"
+          ></leaflet-wms-worker-layer>
+        </leaflet-pane>
+      </leaflet-map>
+      <section id="profile" aria-label="Profile" hidden></section>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

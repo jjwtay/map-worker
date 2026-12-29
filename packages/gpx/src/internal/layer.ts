@@ -3,11 +3,14 @@ import {
   type BoundingBox,
   MapWorkerError,
   type FeatureEdit,
+  type LegendEntry,
+  type LegendRequest,
   type RenderRequest,
 } from "@map-worker/core/plugin";
 import {
   checkRules,
   LayerStyle,
+  legendEntries,
   type Look,
   lookOf,
   type PreparedShape,
@@ -27,6 +30,7 @@ import { Pace } from "./pace.js";
 import { profileOf } from "./profile.js";
 import type { GpxFeature } from "./read-features.js";
 import type { Recording } from "./recording.js";
+import { symbolKindOf } from "./symbol-kinds.js";
 
 /** A feature as it is drawn. */
 interface Placed {
@@ -176,6 +180,16 @@ export class Layer {
     for (const file of this.#files.values()) {
       file.stop();
     }
+  }
+
+  /** What its rules mean at a scale, or at all of them. */
+  async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
+    return legendEntries(
+      this.#style.legend(request.scaleDenominator),
+      async ({ filter }) => symbolKindOf(this.store, this.name, filter, signal),
+      request,
+      signal,
+    );
   }
 
   /** How to draw it at the scale of an image. */

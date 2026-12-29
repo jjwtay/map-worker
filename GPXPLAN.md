@@ -197,7 +197,7 @@ Each step is a pull request, with tests first:
 2. **The positions that can be seen,** from `shapefile` to `features`. Done.
 3. **The package:** loading, drawing, clicks and WFS, with the numbers of each track. Then 300 files are measured in a browser. Done.
 4. **The profile.** Done.
-5. **The legend, the demo and the documentation.** Then the release.
+5. **The legend, the demo and the documentation.** Done. Then the release.
 
 ## Decided
 

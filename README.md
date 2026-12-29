@@ -19,6 +19,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/avwx`](packages/avwx)             | A layer plugin for aviation weather: SIGMETs, G-AIRMETs, PIREPs and METARs                                |
 | [`@map-worker/shapefile`](packages/shapefile)   | A layer plugin for shapefiles: it reads the parts that the map needs, and draws and finds what is in them |
 | [`@map-worker/cap-alerts`](packages/cap-alerts) | A layer plugin for public alerts, such as weather warnings (CAP)                                          |
+| [`@map-worker/gpx`](packages/gpx)               | A layer plugin for GPX files: it reads and draws tracks, and gives their length, climb and profile        |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 
@@ -44,6 +45,8 @@ npm run test:browser  # the tests that need a real browser, in all three
 `npm run demo:shapefile` starts a map with shapefiles that are read in parts, with [`@map-worker/shapefile`](packages/shapefile). It is [on the web](https://jjwtay.github.io/map-worker/demo/shapefile/) as well.
 
 `npm run demo:cap-alerts` starts a map with public alerts that are made up, with [`@map-worker/cap-alerts`](packages/cap-alerts). It is [on the web](https://jjwtay.github.io/map-worker/demo/cap-alerts/) too.
+
+`npm run demo:gpx` starts a map with tracks, a list of them and their profiles, with [`@map-worker/gpx`](packages/gpx). It is [on the web](https://jjwtay.github.io/map-worker/demo/gpx/) too.
 
 `npm run docs:dev` shows the documentation while you edit it.
 
