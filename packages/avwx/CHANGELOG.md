@@ -1,5 +1,15 @@
 # @map-worker/avwx
 
+## 0.16.0
+
+### Patch Changes
+
+- c6c47e9: `@map-worker/features/drawing` has `symbolPainter` and `drawSymbol`, for layer plugins that draw symbols at places. They come from `@map-worker/avwx`, whose images stay the same.
+- Updated dependencies [ecfcee8]
+- Updated dependencies [c6c47e9]
+  - @map-worker/features@0.16.0
+  - @map-worker/core@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes

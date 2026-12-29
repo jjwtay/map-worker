@@ -1,5 +1,14 @@
 # @map-worker/cap-alerts
 
+## 0.16.0
+
+### Patch Changes
+
+- Updated dependencies [ecfcee8]
+- Updated dependencies [c6c47e9]
+  - @map-worker/features@0.16.0
+  - @map-worker/core@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes
