@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/gpx. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, FoundFeature } from "@map-worker/features";
+import type { FeatureRule, FeatureStyle, FoundFeature } from "@map-worker/toolkit";
 
 /** A GPX file, which can be compressed with gzip, as the `.gpx.gz` of some exports. */
 export interface GpxFile {

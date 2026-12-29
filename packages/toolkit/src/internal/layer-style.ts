@@ -6,7 +6,7 @@ import {
   MapWorkerError,
 } from "@map-worker/core/plugin";
 
-import type { FeatureLayer, FeatureRule } from "../types.js";
+import type { FeatureRule, StyledLayer } from "../style-types.js";
 import { type Look, lookOf, reachOf } from "./look.js";
 
 /** The size of a pixel in meters by which OGC defines the scale of a map. */
@@ -41,8 +41,6 @@ function rulesAt(rules: readonly Rule[], scale: number): readonly Rule[] {
   return rules.filter(({ from, to }) => from <= scale && scale < to);
 }
 
-type StyleParts = "name" | "title" | "style" | "rules" | "styles";
-
 /** The style and the rules of a layer. */
 export class LayerStyle {
   readonly #only: Look;
@@ -53,12 +51,7 @@ export class LayerStyle {
   readonly reach: number;
 
   /** @param layer - What the options say. Its `name` is for the legend when it has no `title`. */
-  constructor({
-    name,
-    title: shown = name,
-    style,
-    rules,
-  }: Partial<Pick<FeatureLayer, "name" | "title" | "style" | "rules">>) {
+  constructor({ name, title: shown = name, style, rules }: Partial<Omit<StyledLayer, "styles">>) {
     this.#only = lookOf(style);
     this.#whole = { look: this.#only, ...(shown !== undefined && { title: shown }) };
     this.#rules = rules?.map(
@@ -118,7 +111,7 @@ export class LayerStyles {
    * @param layer - What the options say.
    * @throws TypeError when a style has no name, or that of another one.
    */
-  constructor(layer: Partial<Pick<FeatureLayer, StyleParts>>) {
+  constructor(layer: Partial<StyledLayer>) {
     const { name = "", title, style, styles = [] } = layer;
     this.#default = new LayerStyle(layer);
     const named = new Map<string, LayerStyle>();
@@ -172,7 +165,7 @@ function checkFilter({ fields, filters }: FeatureDescription, filter: FeatureFil
  * @param tryFilter - Rejects when the store cannot use a filter, such as for a value of a wrong type.
  */
 export async function checkRules(
-  { name, rules = [], styles = [] }: Pick<FeatureLayer, "name" | "rules" | "styles">,
+  { name, rules = [], styles = [] }: Pick<StyledLayer, "name" | "rules" | "styles">,
   description: FeatureDescription,
   tryFilter: (filter: FeatureFilter) => Promise<unknown>,
 ): Promise<void> {

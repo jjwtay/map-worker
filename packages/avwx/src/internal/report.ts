@@ -1,4 +1,4 @@
-import type { Report } from "@map-worker/features/live";
+import type { Report } from "@map-worker/toolkit/live";
 
 /** What a file has. */
 export interface ReadReports<R extends Report> {

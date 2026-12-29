@@ -3,7 +3,7 @@ import { readLine } from "@gpx-ts/extensions/topografix-style";
 import { type GpxPiece, parseGpxStream, toGpx11 } from "@gpx-ts/parser";
 import { pointStats, trackStats } from "@gpx-ts/stats";
 import type { MapFeature } from "@map-worker/core/plugin";
-import { type PreparedShape, prepareShape } from "@map-worker/features/drawing";
+import { type PreparedShape, prepareShape } from "@map-worker/toolkit/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import {

@@ -1,5 +1,5 @@
 /** Makes reports that are symbols, for tests. */
-import type { SymbolReport } from "@map-worker/features/drawing";
+import type { SymbolReport } from "@map-worker/toolkit/drawing";
 
 export interface TestSymbol extends Partial<Omit<SymbolReport, "geometry" | "symbol">> {
   /** Longitude and latitude. */

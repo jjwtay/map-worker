@@ -1,4 +1,4 @@
-/** Public types of areas with a text, for `@map-worker/features/drawing`. */
+/** Public types of areas with a text, for `@map-worker/toolkit/drawing`. */
 import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
 import type { DrawingView } from "./internal/renderer.js";

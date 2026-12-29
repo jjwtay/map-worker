@@ -1,7 +1,7 @@
 /** What the colors and dashes mean, drawn as on the map. */
 import { type AlertArea, alertStyle } from "@cap-alerts-ts/symbols";
 import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
-import { areaSymbol } from "@map-worker/features/drawing";
+import { areaSymbol } from "@map-worker/toolkit/drawing";
 
 const ENTRIES: readonly (readonly [title: string, area: AlertArea])[] = [
   ["Extreme", { severity: "Extreme" }],

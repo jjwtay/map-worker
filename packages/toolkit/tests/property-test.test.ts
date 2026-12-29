@@ -1,4 +1,4 @@
-import { PROPERTY_FILTERS, propertyTest } from "@map-worker/features/store";
+import { PROPERTY_FILTERS, propertyTest } from "@map-worker/toolkit/store";
 import { describe, expect, it } from "vitest";
 
 const fields = [

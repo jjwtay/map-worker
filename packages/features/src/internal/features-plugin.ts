@@ -12,17 +12,42 @@ import {
   type RequestMessage,
 } from "@map-worker/core/plugin";
 
-import type { FeatureStore, Shape } from "../store-types.js";
-import type { FeatureLayer, FeaturesContract, FoundFeature } from "../types.js";
-import { checkRules, farthest, LayerStyles, type ScaleStyle } from "./layer-style.js";
-import { Legends } from "./legend.js";
-import { MemoryStore } from "./memory-store.js";
-import { DRAWABLE_CRSS, fromDegrees, projectionOf, toDegrees, WEB_MERCATOR } from "./projection.js";
+import type { FoundFeature } from "@map-worker/toolkit";
+import {
+  checkRules,
+  CLICK_TOLERANCE,
+  DRAWABLE_CRSS,
+  drawShapes,
+  farthest,
+  fromDegrees,
+  LayerStyles,
+  projectionOf,
+  resolutionOf,
+  type ScaleStyle,
+  shapesAt,
+  toDegrees,
+  WEB_MERCATOR,
+} from "@map-worker/toolkit/drawing";
+import {
+  type FeatureStore,
+  MemoryStore,
+  SavedStore,
+  type SavedStoreLayer,
+  type Shape,
+} from "@map-worker/toolkit/store";
+
+import type { FeatureLayer, FeaturesContract } from "../types.js";
+import { Legends } from "./legends.js";
 import { readLayer } from "./read-data.js";
-import { drawShapes, CLICK_TOLERANCE, resolutionOf, shapesAt } from "./renderer.js";
-import { SavedStore } from "./saved-store.js";
 
 type Found = FeaturesContract["info"]["application/geo+json"];
+
+/** The layer for a store that saves, which only loads its data when nothing was saved. */
+function savedLayer(layer: FeatureLayer): SavedStoreLayer {
+  const { name, fields } = layer;
+  const load = async () => readLayer(layer);
+  return { name, ...(fields !== undefined && { fields }), load };
+}
 
 /** The plugin: draws the layers of a store, and lets protocols query and edit them. */
 export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
@@ -50,7 +75,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     this.#store =
       persist === undefined
         ? new MemoryStore(await Promise.all(layers.map(readLayer)))
-        : await SavedStore.open(persist, layers);
+        : await SavedStore.open(persist, layers.map(savedLayer));
     this.#legends = new Legends(this.#store);
     try {
       await Promise.all(layers.map(async (layer) => this.#checkRules(layer)));

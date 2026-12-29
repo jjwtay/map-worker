@@ -1,5 +1,5 @@
-import type { Painter } from "@map-worker/features/drawing";
-import type { Report } from "@map-worker/features/live";
+import type { Painter } from "@map-worker/toolkit/drawing";
+import type { Report } from "@map-worker/toolkit/live";
 
 /** Draws the reports of a layer, and finds those at a pixel. */
 export interface WeatherPainter<R extends Report> extends Painter<R> {

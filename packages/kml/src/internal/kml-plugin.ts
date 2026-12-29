@@ -24,8 +24,8 @@ import {
   shapesAt,
   toDegrees,
   WEB_MERCATOR,
-} from "@map-worker/features/drawing";
-import type { Shape } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import type { Shape } from "@map-worker/toolkit/store";
 
 import type { KmlContract, KmlFile, KmlNodeRef, KmlStatus } from "../types.js";
 import { Arrivals } from "./arrivals.js";

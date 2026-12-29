@@ -1,5 +1,5 @@
 import type { FeatureGeometry } from "@map-worker/core/plugin";
-import { labelPlace } from "@map-worker/features/drawing";
+import { labelPlace } from "@map-worker/toolkit/drawing";
 import { describe, expect, it } from "vitest";
 
 const ring = (...positions: readonly (readonly [number, number])[]) => [

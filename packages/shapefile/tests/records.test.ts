@@ -1,5 +1,5 @@
 import type { BoundingBox, FeatureFilter, FeatureQuery } from "@map-worker/core/plugin";
-import { PROPERTY_FILTERS } from "@map-worker/features/store";
+import { PROPERTY_FILTERS } from "@map-worker/toolkit/store";
 import {
   type OpenShapefile,
   openShapefile,

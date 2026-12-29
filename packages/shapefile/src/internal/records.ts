@@ -9,7 +9,7 @@ import type {
   FeatureValue,
   MapFeature,
 } from "@map-worker/core/plugin";
-import { PROPERTY_FILTERS } from "@map-worker/features/store";
+import { PROPERTY_FILTERS } from "@map-worker/toolkit/store";
 import { toFeature } from "@shapefile-ts/geojson";
 import type { Attributes, OpenShapefile, ShpRecord } from "@shapefile-ts/parser";
 

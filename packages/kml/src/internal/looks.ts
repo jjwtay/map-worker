@@ -1,5 +1,5 @@
 /** Turns the styles of KML into looks to draw with, and keeps each look once. */
-import { type Look, lookOf } from "@map-worker/features/drawing";
+import { type Look, lookOf } from "@map-worker/toolkit/drawing";
 import { parseColor, type KmlStyleResolver, type RgbaColor } from "@kml-ts/parser";
 
 import { type Icon, iconOf } from "./icon.js";

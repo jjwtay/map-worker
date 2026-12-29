@@ -7,8 +7,8 @@ import {
   type ChartSymbol,
   chartSymbol,
 } from "@aixm-ts/symbols";
-import { type AreaReport, labelPlace, type SymbolReport } from "@map-worker/features/drawing";
-import type { Report } from "@map-worker/features/live";
+import { type AreaReport, labelPlace, type SymbolReport } from "@map-worker/toolkit/drawing";
+import type { Report } from "@map-worker/toolkit/live";
 
 import type { AixmLayer } from "../types.js";
 import type { Item } from "./items.js";

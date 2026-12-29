@@ -1,5 +1,5 @@
-import { areaPainter, contextOf, paintArea } from "@map-worker/features/drawing";
-import { ReportLayer } from "@map-worker/features/live";
+import { areaPainter, contextOf, paintArea } from "@map-worker/toolkit/drawing";
+import { ReportLayer } from "@map-worker/toolkit/live";
 import { describe, expect, it } from "vitest";
 
 import { areaOf, type TestArea } from "../areas.ts";

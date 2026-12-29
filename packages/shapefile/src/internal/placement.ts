@@ -1,7 +1,7 @@
 /** Finds out from the `.prj` where the positions of a file are. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 import { type Crs, parseWkt, type Project, readCrs, type WktNode } from "@shapefile-ts/parser";
-import { fromDegrees, projectionOf, WEB_MERCATOR } from "@map-worker/features/drawing";
+import { fromDegrees, projectionOf, WEB_MERCATOR } from "@map-worker/toolkit/drawing";
 
 import type { ShapefileConversion, ShapefileProjector } from "../types.js";
 import { Conversion, type FileArea } from "./conversion.js";

@@ -22,9 +22,9 @@ import {
   shapesAt,
   SeenArea,
   SeenDots,
-} from "@map-worker/features/drawing";
+} from "@map-worker/toolkit/drawing";
 
-import type { NamedStyle } from "@map-worker/features";
+import type { NamedStyle } from "@map-worker/toolkit";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";

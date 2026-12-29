@@ -1,4 +1,4 @@
-import type { NamedStyle } from "@map-worker/features";
+import type { NamedStyle } from "@map-worker/toolkit";
 import { drawRules, type Style } from "@sld-ts/evaluate";
 import { parseSld } from "@sld-ts/parser";
 import { saxAdapter } from "@xmlez/adapter-sax";

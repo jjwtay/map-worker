@@ -1,0 +1,205 @@
+# @map-worker/toolkit
+
+What layer plugins for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) have in common, for plugins of your own: it draws shapes, labels and symbols, stores features, and loads data again. The plugins for [GeoJSON](https://github.com/jjwtay/map-worker/tree/main/packages/features), [KML](https://github.com/jjwtay/map-worker/tree/main/packages/kml), [shapefiles](https://github.com/jjwtay/map-worker/tree/main/packages/shapefile), [GPX](https://github.com/jjwtay/map-worker/tree/main/packages/gpx), [AIXM](https://github.com/jjwtay/map-worker/tree/main/packages/aixm), [weather](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) and [alerts](https://github.com/jjwtay/map-worker/tree/main/packages/cap-alerts) are made with it.
+
+```sh
+npm install @map-worker/core @map-worker/toolkit
+```
+
+You do not need it for a map: it is no plugin itself. The page of the core says [how to make a layer plugin](https://jjwtay.github.io/map-worker/packages/core#a-layer-plugin).
+
+| Import                        | What it has                                                      |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `@map-worker/toolkit/store`   | Stores for features, which find them by box and condition        |
+| `@map-worker/toolkit/drawing` | Drawing of shapes, areas with a text, symbols and legends        |
+| `@map-worker/toolkit/live`    | Data that is loaded again and again, and only true for a time    |
+| `@map-worker/toolkit`         | The types that a page needs too, such as `FeatureStyle`. No code |
+
+## Stores
+
+`MemoryStore` keeps features in memory. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. It also has some [spatial conditions](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions).
+
+```ts
+import { MemoryStore } from "@map-worker/toolkit/store";
+
+const store = new MemoryStore([
+  { name: "towns", fields: [{ name: "people", type: "integer" }], features },
+]);
+const [shapes] = await store.shapes("towns", [[4, 50, 6, 52]], signal);
+```
+
+`FeatureStore` is its interface. A store belongs to one plugin: others go through the core.
+
+When the fields are only known while the data is read, `addFields` adds more to a layer. They are `null` in the features that are there:
+
+```ts
+store.addFields("towns", [{ name: "river", type: "string" }]);
+```
+
+### Saving
+
+`SavedStore` is the same, and saves every edit in the browser (IndexedDB), under a name of yours. A layer is only loaded when nothing was saved of it:
+
+```ts
+import { deleteSavedStore, SavedStore } from "@map-worker/toolkit/store";
+
+const store = await SavedStore.open("my-towns", [
+  { name: "towns", load: async () => ({ fields, features: await loadTowns() }) },
+]);
+await store.edit([{ type: "delete", layer: "towns", id: "7" }]);
+```
+
+- **An edit is done once it is saved.** When that fails, such as without space, nothing has changed.
+- **One at a time can have a name,** in all tabs. `close` gives it free, and so does the end of the worker.
+- **`deleteSavedStore("my-towns")`** deletes what was saved, once nobody has it any more.
+
+## Drawing
+
+`drawShapes` draws the shapes of a store, or of your own. It gives each shape one of its looks, by the `rule` of the shape:
+
+```ts
+import {
+  drawShapes,
+  lookOf,
+  projectionOf,
+  reachOf,
+  resolutionOf,
+  toDegrees,
+} from "@map-worker/toolkit/drawing";
+
+const LOOK = lookOf({ fill: "white", stroke: "black" });
+
+async render(request: RenderRequest, signal: AbortSignal) {
+  // A point beside the image can reach into it.
+  const margin = reachOf(LOOK) * resolutionOf(request);
+  const box = toDegrees(projectionOf(request.crs), request.bbox, margin);
+  const [shapes = []] = await store.shapes("towns", [box], signal);
+  return drawShapes(shapes, [LOOK], request, signal);
+}
+```
+
+- **`shapesAt`** gives the ids of the shapes at a pixel. A click can be `CLICK_TOLERANCE` pixels off, so look for shapes with that much more margin.
+- **`DRAWABLE_CRSS`** has the CRSs that it can draw in, for `crs` of your layers.
+- **`LayerStyle`** has the rules of a layer: `at` gives the looks for a scale and the `filters` for the store, and `legend` what `legendEntries` draws. `checkRules` finds mistakes. For features that are not in a store, `propertyTest` of `@map-worker/toolkit/store` tests a filter.
+- **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
+
+### Shapes with many positions
+
+A track or a coast can have far more positions than an image has pixels. `visibleWkb` gives only what can be seen of a shape, which looks the same as all of it and is drawn far sooner. `prepareShape` makes a shape ready for that, once, when it is read:
+
+```ts
+import {
+  drawShapes,
+  lookOf,
+  prepareShape,
+  reachOf,
+  SeenArea,
+  SeenDots,
+  visibleWkb,
+} from "@map-worker/toolkit/drawing";
+
+const LOOK = lookOf({ stroke: "#dc2626", strokeWidth: 3 });
+
+// Longitude and latitude, one after the other, and where each line begins.
+const positions = Float64Array.of(8.5, 47.3, 8.6, 47.4, 8.8, 47.4);
+const track = prepareShape("line", { positions, parts: Uint32Array.of(0) }, { canCrossSeam: true });
+
+async render(request: RenderRequest, signal: AbortSignal) {
+  const area = new SeenArea(request, request.bbox, reachOf(LOOK));
+  const wkb = track && visibleWkb(track, area, { dots: new SeenDots(), rule: 0 });
+  return drawShapes(wkb ? [{ id: "track", wkb, rule: 0 }] : [], [LOOK], request, signal);
+}
+```
+
+- **`canCrossSeam`** is for shapes that can cross 180 degrees of longitude, such as a track over the Pacific. Without it, they get a line through the whole map there.
+- **`SeenDots`** are the pixels that have a dot already, so that of many tiny shapes on one pixel only one is drawn. All shapes of an image share them. Leave them out for a click, which has to find each shape.
+
+### Areas with a text
+
+`areaPainter` draws areas and lines with dashes and a short text, such as those of warnings. No text covers another, and one is only drawn where its area has room for it. Each area is a report, whose `label` says where its text can go:
+
+```ts
+import { type AreaReport, areaPainter, labelPlace } from "@map-worker/toolkit/drawing";
+
+const report: AreaReport = {
+  id: "flood-1",
+  geometry,
+  properties: { event: "Flood" },
+  style: { color: "#1d4ed8", width: 2, dashes: [8, 4], fillOpacity: 0.2, text: "FLOOD" },
+  label: labelPlace(geometry),
+};
+const painter = areaPainter();
+painter.show([report]);
+```
+
+- **`show` needs all reports of the layer,** and not only those in an image: the texts are placed once for each scale, so that images beside each other fit.
+- **`draw` and `idsAt`** take the reports that are in an image, or at a pixel. `ReportLayer` below gives them.
+- **`areaSymbol`** draws the symbol of a style for a legend, and **`paintArea`** any shape with a style, without its text.
+
+### Symbols at places
+
+`symbolPainter` draws a symbol for each report, such as a station or a navaid. A symbol is plain data, so it can be drawn in a worker. Those of `@avwx-ts/symbols` and `@aixm-ts/symbols` have the same form:
+
+```ts
+import { type SymbolReport, symbolPainter } from "@map-worker/toolkit/drawing";
+
+const report: SymbolReport = {
+  id: "ZRH",
+  geometry: { type: "Point", coordinates: [8.5, 47.5] },
+  properties: { name: "Zurich" },
+  size: { width: 16, height: 16 },
+  symbol: () => ({
+    width: 16,
+    height: 16,
+    marks: [
+      { type: "path", transform: [1, 0, 0, 1, 0, 0], data: "M8 1L15 15H1Z", fill: "#1d4ed8" },
+    ],
+  }),
+  imageKey: "triangle",
+  rank: 0,
+  time: 0,
+};
+const painter = symbolPainter({ width: 40, height: 30 });
+painter.show([report]);
+```
+
+- **The room is optional.** With it, a symbol that has less is not drawn, and `prefer` says which go first. Without it, all are drawn, also over each other.
+- **`anchor`** is the pixel of the symbol that is at the place. Without it, the middle is.
+- **Reports with the same `imageKey`** share one image, which is much faster than drawing each.
+- **The higher `rank` is on top,** and of the same rank the later `time`.
+- **`drawSymbol`** draws one symbol on a canvas, such as for a legend.
+
+## Reports that come and go
+
+`@map-worker/toolkit/live` has what a layer plugin needs for data that is loaded again and again, and that is only true for a time:
+
+```ts
+import { Alarm, Feed, ReportLayer } from "@map-worker/toolkit/live";
+
+const layer = new ReportLayer<AreaReport>("warnings", [{ name: "event", type: "string" }]);
+const alarm = new Alarm();
+
+/** Draws again when others are shown, and waits for the next that begins or ends. */
+const changed = (isChanged: boolean) => {
+  if (isChanged) {
+    painter.show(layer.reports);
+    host.invalidate({ layer: "warnings" });
+  }
+  if (layer.nextChange !== undefined) {
+    alarm.set(layer.nextChange, async () => changed(await layer.update(Date.now())));
+  }
+};
+
+const feed = new Feed({
+  everyMs: 5 * 60_000,
+  load: async (signal) => changed(await layer.replace(await loadWarnings(signal), Date.now())),
+  onFailed: (error, retryAt) => warn(error, retryAt),
+});
+feed.start();
+```
+
+- **`ReportLayer`** shows each report from its `startsAt` to its `endsAt`. Its `store` is for protocols, and `drawnIn` gives what is in a box, for a painter.
+- **`Feed`** loads again after `everyMs`. After a failure it tries again after 1 minute, then 2 and so on, but never later than usual. It loads at most once a minute, and gives up after a minute, or after `limitMs`.
+- **`Alarm`** does something at a time of the clock, also when the computer slept in between.
+
+[`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) works like this.

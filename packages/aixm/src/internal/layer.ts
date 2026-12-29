@@ -8,9 +8,9 @@ import {
   projectionOf,
   resolutionOf,
   toDegrees,
-} from "@map-worker/features/drawing";
-import { type DrawnReport, ReportLayer } from "@map-worker/features/live";
-import type { MemoryStore } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import { type DrawnReport, ReportLayer } from "@map-worker/toolkit/live";
+import type { MemoryStore } from "@map-worker/toolkit/store";
 
 import type { AixmLayer } from "../types.js";
 import { FIELDS } from "./fields.js";

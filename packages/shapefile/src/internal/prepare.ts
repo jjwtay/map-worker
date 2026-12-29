@@ -1,9 +1,5 @@
 /** Makes the shapes of a file ready to be drawn. */
-import {
-  type PreparedShape,
-  prepareShape,
-  type ShapePositions,
-} from "@map-worker/features/drawing";
+import { type PreparedShape, prepareShape, type ShapePositions } from "@map-worker/toolkit/drawing";
 import type { Shape } from "@shapefile-ts/parser";
 
 import { surfacesOf } from "./surfaces.js";

@@ -1,5 +1,5 @@
 /** Makes polygons of the surfaces of a multipatch. Seen from above, they can lie on each other. */
-import type { ShapePositions } from "@map-worker/features/drawing";
+import type { ShapePositions } from "@map-worker/toolkit/drawing";
 import type { MultiPatchShape } from "@shapefile-ts/parser";
 
 /** The corners of the triangles of a strip, or of a fan, by their index. */

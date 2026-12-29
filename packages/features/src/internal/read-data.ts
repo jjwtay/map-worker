@@ -5,8 +5,8 @@ import type {
   FeatureValue,
   MapFeature,
 } from "@map-worker/core/plugin";
+import type { StoreLayer } from "@map-worker/toolkit/store";
 
-import type { StoreLayer } from "../store-types.js";
 import type { FeatureData, FeatureLayer } from "../types.js";
 
 type Item = FeatureData["features"][number];

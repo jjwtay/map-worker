@@ -31,19 +31,20 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(14);
+    expect(packages).toHaveLength(15);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.
     expect(importsOf("@map-worker/core")).toEqual([]);
-    // Nor do the features.
-    expect(importsOf("@map-worker/features")).toEqual(["@map-worker/core"]);
+    // Nor does what the plugins share, nor the features.
+    expect(importsOf("@map-worker/toolkit")).toEqual(["@map-worker/core"]);
+    expect(importsOf("@map-worker/features")).toEqual(["@map-worker/core", "@map-worker/toolkit"]);
     expect(importsOf("@map-worker/kml")).toEqual([
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@xmlez/adapter-sax",
     ]);
     expect(importsOf("@map-worker/cap-alerts")).toEqual([
@@ -53,7 +54,7 @@ describe("the packages", () => {
       "@cap-alerts-ts/parser",
       "@cap-alerts-ts/symbols",
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@xmlez/adapter-sax",
     ]);
     expect(importsOf("@map-worker/aixm")).toEqual([
@@ -61,7 +62,7 @@ describe("the packages", () => {
       "@aixm-ts/parser",
       "@aixm-ts/symbols",
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@xmlez/adapter-sax",
     ]);
     expect(importsOf("@map-worker/gpx")).toEqual([
@@ -69,19 +70,19 @@ describe("the packages", () => {
       "@gpx-ts/parser",
       "@gpx-ts/stats",
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@xmlez/adapter-sax",
     ]);
     expect(importsOf("@map-worker/shapefile")).toEqual([
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@shapefile-ts/geojson",
       "@shapefile-ts/parser",
       "@shapefile-ts/zip-adapter-fflate",
     ]);
     expect(importsOf("@map-worker/sld")).toEqual([
       "@map-worker/core",
-      "@map-worker/features",
+      "@map-worker/toolkit",
       "@sld-ts/evaluate",
       "@sld-ts/parser",
       "@xmlez/adapter",

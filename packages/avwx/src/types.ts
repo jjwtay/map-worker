@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/avwx. */
 import type { PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/features";
+import type { FoundFeature } from "@map-worker/toolkit";
 
 /**
  * What the plugin can show: `sigmet` is all SIGMETs of the world, `gairmet` the G-AIRMETs of the

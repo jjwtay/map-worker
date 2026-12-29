@@ -40,7 +40,7 @@
     "@aixm-ts/geojson": "^0.7.0",
     "@aixm-ts/parser": "^0.7.0",
     "@aixm-ts/symbols": "^0.7.0",
-    "@map-worker/features": "^0.17.0",
+    "@map-worker/toolkit": "^0.17.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
   "peerDependencies": {

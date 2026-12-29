@@ -3,7 +3,7 @@ import type { SigmetProperties } from "@avwx-ts/geojson";
 import { sigmetsToGeoJson } from "@avwx-ts/geojson/awc";
 import { sigmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
-import { type AreaReport, type AreaStyle, labelPlace } from "@map-worker/features/drawing";
+import { type AreaReport, type AreaStyle, labelPlace } from "@map-worker/toolkit/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";

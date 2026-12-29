@@ -1,4 +1,4 @@
-import type { FeatureStyle } from "../types.js";
+import type { FeatureStyle } from "../style-types.js";
 
 /** A style with all that it leaves out. */
 export type Look = Required<FeatureStyle>;

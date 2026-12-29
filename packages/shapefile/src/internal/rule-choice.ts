@@ -1,7 +1,7 @@
 /** Finds out which rule each record fits. For that, it reads their attributes from the table. */
 import { type FeatureField, type FeatureFilter, yieldToMessages } from "@map-worker/core/plugin";
-import type { FeatureRule } from "@map-worker/features";
-import { propertyTest } from "@map-worker/features/store";
+import type { FeatureRule } from "@map-worker/toolkit";
+import { propertyTest } from "@map-worker/toolkit/store";
 import type { Attributes, OpenShapefile } from "@shapefile-ts/parser";
 
 import { Pace } from "./pace.js";

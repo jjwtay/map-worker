@@ -17,7 +17,7 @@
       "path": "../core/tsconfig.build.json"
     },
     {
-      "path": "../features/tsconfig.build.json"
+      "path": "../toolkit/tsconfig.build.json"
     }
   ]
 }

@@ -4,7 +4,7 @@ import type { MetarProperties } from "@avwx-ts/geojson";
 import { metarsToGeoJson, stationsToGeoJson } from "@avwx-ts/geojson/awc";
 import { stationSymbol, type StationSymbolOptions } from "@avwx-ts/symbols";
 import { type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
-import type { Size, SymbolReport } from "@map-worker/features/drawing";
+import type { Size, SymbolReport } from "@map-worker/toolkit/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { AvwxMetarLayer } from "../types.js";

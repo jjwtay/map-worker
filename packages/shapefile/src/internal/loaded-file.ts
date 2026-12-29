@@ -1,6 +1,6 @@
 /** One shapefile: opens it, and gives its shapes and the attributes of its records. */
 import type { BoundingBox, FeatureDescription, FeatureField } from "@map-worker/core/plugin";
-import type { NamedStyle } from "@map-worker/features";
+import type { NamedStyle } from "@map-worker/toolkit";
 import {
   type Attributes,
   openShapefile,
@@ -15,8 +15,8 @@ import type {
   ShapefileProjector,
   ShapefileStatus,
 } from "../types.js";
-import { checkRules, type SymbolKind } from "@map-worker/features/drawing";
-import { PROPERTY_FILTERS, propertyTest } from "@map-worker/features/store";
+import { checkRules, type SymbolKind } from "@map-worker/toolkit/drawing";
+import { PROPERTY_FILTERS, propertyTest } from "@map-worker/toolkit/store";
 import type { Budget } from "./budget.js";
 import { union } from "./boxes.js";
 import { type Files, findFiles, type TableFiles } from "./files.js";

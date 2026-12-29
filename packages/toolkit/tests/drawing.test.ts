@@ -7,8 +7,8 @@ import {
   resolutionOf,
   toDegrees,
   walkWkb,
-} from "@map-worker/features/drawing";
-import { MemoryStore } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import { MemoryStore } from "@map-worker/toolkit/store";
 import { describe, expect, it } from "vitest";
 
 describe("looks", () => {

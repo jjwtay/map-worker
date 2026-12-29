@@ -3,7 +3,7 @@
  * one on top. In a layer, only the first that fits does.
  */
 import type { FeatureFilter } from "@map-worker/core/protocol";
-import type { FeatureRule } from "@map-worker/features";
+import type { FeatureRule } from "@map-worker/toolkit";
 
 import { areDisjoint } from "./disjoint.js";
 import { isEmpty, onTop, type Parts, type Report, styleOf } from "./parts.js";

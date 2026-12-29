@@ -1,7 +1,7 @@
 /** Shared public types of @map-worker/aixm. */
 import type { ChartColors } from "@aixm-ts/symbols";
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/features";
+import type { FoundFeature } from "@map-worker/toolkit";
 
 export type { ChartColors } from "@aixm-ts/symbols";
 

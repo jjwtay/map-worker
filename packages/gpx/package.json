@@ -40,7 +40,7 @@
     "@gpx-ts/extensions": "^0.3.0",
     "@gpx-ts/parser": "^0.3.0",
     "@gpx-ts/stats": "^0.3.0",
-    "@map-worker/features": "^0.17.0",
+    "@map-worker/toolkit": "^0.17.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
   "peerDependencies": {

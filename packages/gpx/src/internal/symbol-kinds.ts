@@ -1,7 +1,7 @@
 /** Finds out what a legend has to draw for a rule: a line or a circle. */
 import type { FeatureFilter, FeatureSource } from "@map-worker/core/plugin";
-import type { SymbolKind } from "@map-worker/features/drawing";
-import { MemoryStore } from "@map-worker/features/store";
+import type { SymbolKind } from "@map-worker/toolkit/drawing";
+import { MemoryStore } from "@map-worker/toolkit/store";
 
 import { FIELDS } from "./fields.js";
 

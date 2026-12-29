@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/kml. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureStyle, FoundFeature } from "@map-worker/features";
+import type { FeatureStyle, FoundFeature } from "@map-worker/toolkit";
 
 /** A KML or KMZ file. It becomes one layer. */
 export interface KmlFile {

@@ -1,4 +1,4 @@
-import { areaPainter, symbolPainter } from "@map-worker/features/drawing";
+import { areaPainter, symbolPainter } from "@map-worker/toolkit/drawing";
 
 import type { AvwxLayer, AvwxProduct } from "../types.js";
 import { GAIRMET_FIELDS, readGairmets } from "./gairmets.js";

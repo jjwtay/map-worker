@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/cap-alerts. */
 import type { PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/features";
+import type { FoundFeature } from "@map-worker/toolkit";
 
 /** A layer with the alerts of a feed. */
 export interface CapAlertsLayer {

@@ -1,5 +1,5 @@
 import type { MultiPatchShape, Shape } from "@shapefile-ts/parser";
-import { SeenArea, visibleWkb, walkWkb } from "@map-worker/features/drawing";
+import { SeenArea, visibleWkb, walkWkb } from "@map-worker/toolkit/drawing";
 import type { BoundingBox } from "@map-worker/core/plugin";
 import { describe, expect, it } from "vitest";
 

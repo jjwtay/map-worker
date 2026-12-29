@@ -7,9 +7,9 @@ import {
   projectionOf,
   resolutionOf,
   toDegrees,
-} from "@map-worker/features/drawing";
-import { Alarm, type DrawnReport, Feed, type Report, ReportLayer } from "@map-worker/features/live";
-import type { MemoryStore } from "@map-worker/features/store";
+} from "@map-worker/toolkit/drawing";
+import { Alarm, type DrawnReport, Feed, type Report, ReportLayer } from "@map-worker/toolkit/live";
+import type { MemoryStore } from "@map-worker/toolkit/store";
 
 import type { AvwxStatus } from "../types.js";
 import type { Legend } from "./legend.js";
