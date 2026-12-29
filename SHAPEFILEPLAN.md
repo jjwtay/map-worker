@@ -197,7 +197,7 @@ Each step is a change of its own, with tests first.
 
 1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Done, with 0.7.0.
 2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator. Built. [Below](#whole-files) is what came of it.
-3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built. [Below](#parts) is what came of it. It needs version 0.8.0 of `shapefile-ts`.
+3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built, with version 0.8.0 of `shapefile-ts`. [Below](#parts) is what came of it.
 4. **Other coordinate systems,** with the module of the application.
 5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release.
 6. **The demo, the documentation and the first release.**
