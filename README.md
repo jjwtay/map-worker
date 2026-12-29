@@ -21,6 +21,7 @@ A map server that runs in a web worker. Drawing thousands of shapes does not blo
 | [`@map-worker/cap-alerts`](packages/cap-alerts) | A layer plugin for public alerts, such as weather warnings (CAP)                                            |
 | [`@map-worker/aixm`](packages/aixm)             | A layer plugin for aeronautical data in AIXM: it draws airspaces, routes, navaids and airports as charts do |
 | [`@map-worker/gpx`](packages/gpx)               | A layer plugin for GPX files: it reads and draws tracks, and gives their length, climb and profile          |
+| [`@map-worker/sld`](packages/sld)               | Map styles in SLD, for the layers of `features` and `shapefile`                                             |
 
 It began as the WMS worker of [wms-ts](https://github.com/jjwtay/wms-ts) ([#54](https://github.com/jjwtay/wms-ts/pull/54), [#55](https://github.com/jjwtay/wms-ts/pull/55)).
 

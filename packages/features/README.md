@@ -150,6 +150,8 @@ await cities.request({
 - **Maps are drawn again,** and ask for the styles that they had. When one is gone, that fails with `StyleNotDefined`, so keep its name or change the `styles` of the map too.
 - **With a mistake it is refused,** such as a rule about a field that is not there. The layer keeps the styles that it had.
 
+[`@map-worker/sld`](https://jjwtay.github.io/map-worker/packages/sld) makes such styles from a file in SLD, as GeoServer and QGIS write them.
+
 ## Legend
 
 [`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS gives the legend of a layer:

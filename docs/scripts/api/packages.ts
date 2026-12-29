@@ -100,6 +100,7 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     entry: "src/plugin.ts",
     description: "For the module of the plugin, which runs in the worker.",
   },
+  { name: "@map-worker/sld", slug: "sld", dir: "packages/sld" },
   { name: "@map-worker/view", slug: "view", dir: "packages/view" },
   {
     name: "@map-worker/view/plugin",

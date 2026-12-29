@@ -65,6 +65,10 @@ features:
     details: Airspaces, routes, navaids and airports in AIXM, drawn as on charts, with the NOTAMs that change them.
     link: /packages/aixm
     linkText: "@map-worker/aixm"
+  - title: Map styles
+    details: Styles in SLD, as GeoServer and QGIS write them, for the layers with features and shapefiles.
+    link: /packages/sld
+    linkText: "@map-worker/sld"
   - title: 3D views
     details: Images of the whole screen for the camera of any globe, for what has a height.
     link: /packages/view
