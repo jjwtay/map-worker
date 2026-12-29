@@ -57,6 +57,11 @@ export class LayerList {
     return [...this.#boxes].flatMap(([name, { checked }]) => (checked ? name : []));
   }
 
+  /** Puts something below a layer, such as its legend. */
+  append(name: string, element: HTMLElement): void {
+    this.#rows.get(name)?.append(element);
+  }
+
   show(name: string, status: AvwxStatus): void {
     const row = this.#rows.get(name);
     const text = row?.querySelector("small");

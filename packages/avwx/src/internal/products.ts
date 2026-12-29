@@ -1,6 +1,7 @@
 import type { AvwxLayer, AvwxProduct } from "../types.js";
 import { areaPainter } from "./area-painter.js";
 import { GAIRMET_FIELDS, readGairmets } from "./gairmets.js";
+import { gairmetLegend, metarLegend, pirepLegend, sigmetLegend } from "./legend.js";
 import { METAR_FIELDS, readMetars, readTafStations, STATION_ROOM } from "./metars.js";
 import { PIREP_FIELDS, readPireps } from "./pireps.js";
 import { readSigmets, SIGMET_FIELDS } from "./sigmets.js";
@@ -17,7 +18,13 @@ export function openLayer(layer: AvwxLayer, options: WeatherLayerOptions): Weath
   switch (layer.product) {
     case "gairmet":
       return new WeatherLayer(
-        { title: "G-AIRMETs", fields: GAIRMET_FIELDS, read: readGairmets, painter: areaPainter() },
+        {
+          title: "G-AIRMETs",
+          fields: GAIRMET_FIELDS,
+          read: readGairmets,
+          painter: areaPainter(),
+          legend: gairmetLegend,
+        },
         options,
       );
     case "metar":
@@ -27,6 +34,7 @@ export function openLayer(layer: AvwxLayer, options: WeatherLayerOptions): Weath
           fields: METAR_FIELDS,
           read: async (xml, signal) => readMetars(xml, signal, layer),
           painter: symbolPainter(STATION_ROOM),
+          legend: metarLegend,
           preferred: { product: "station", everyMs: DAY, read: readTafStations },
         },
         options,
@@ -38,12 +46,19 @@ export function openLayer(layer: AvwxLayer, options: WeatherLayerOptions): Weath
           fields: PIREP_FIELDS,
           read: (xml) => readPireps(xml, layer),
           painter: symbolPainter(),
+          legend: pirepLegend(layer),
         },
         options,
       );
     case "sigmet":
       return new WeatherLayer(
-        { title: "SIGMETs", fields: SIGMET_FIELDS, read: readSigmets, painter: areaPainter() },
+        {
+          title: "SIGMETs",
+          fields: SIGMET_FIELDS,
+          read: readSigmets,
+          painter: areaPainter(),
+          legend: sigmetLegend,
+        },
         options,
       );
   }

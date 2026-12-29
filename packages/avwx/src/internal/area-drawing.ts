@@ -2,6 +2,7 @@
 import { yieldToMessages } from "@map-worker/core/plugin";
 import { CLICK_TOLERANCE, type DrawingView, walkWkb } from "@map-worker/features/drawing";
 
+import { paintArea } from "./area-paint.js";
 import { contextOf, pixelsOf } from "./canvas.js";
 import { drawLabel, labelSize } from "./label.js";
 import type { Labels } from "./label-layout.js";
@@ -72,17 +73,8 @@ export async function drawAreas(
       signal.throwIfAborted();
     }
     const { style, geometry } = drawn.report;
-    const { inside, edge } = pathsOf(drawn, view);
-    if (style.fillOpacity > 0 && isAreaGeometry(geometry)) {
-      context.globalAlpha = style.fillOpacity;
-      context.fillStyle = style.color;
-      context.fill(inside, "evenodd");
-      context.globalAlpha = 1;
-    }
-    context.strokeStyle = style.color;
-    context.lineWidth = style.width * pixelRatio;
-    context.setLineDash(style.dashes.map((length) => length * pixelRatio));
-    context.stroke(edge);
+    const paths = { ...pathsOf(drawn, view), isArea: isAreaGeometry(geometry) };
+    paintArea(context, style, paths, pixelRatio);
   }
   context.setLineDash([]);
   const { toX, toY } = pixelsOf(view);

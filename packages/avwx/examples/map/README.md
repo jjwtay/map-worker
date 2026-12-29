@@ -1,6 +1,6 @@
 # Aviation weather in a web worker
 
-A map with all layers of `@map-worker/avwx`, how the loading of each goes, and the reports at the place of a click. It is not published to npm, but [the documentation has it](https://jjwtay.github.io/map-worker/demo/avwx/).
+A map with all layers of `@map-worker/avwx`, how the loading of each goes, their legends, and the reports at the place of a click. It is not published to npm, but [the documentation has it](https://jjwtay.github.io/map-worker/demo/avwx/).
 
 ```sh
 npm run demo:avwx        # in the root of the repository, on the sources of the packages

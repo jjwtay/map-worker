@@ -80,7 +80,11 @@ interface LegendEntry {
 
 ## `avwx`
 
-Its layers have fixed meanings, so the entries can be written down: the colors of the hazards for SIGMETs and G-AIRMETs, the symbols of a PIREP by their strength, and the colors of a METAR if it has any. The colors and symbols come from `@avwx-ts/symbols`, as on the map. Which ones there are is to be looked at then. The demo shows them.
+Its layers have fixed meanings, so the entries are written down, and are the same whatever is loaded. The colors and symbols come from `@avwx-ts/symbols`, as on the map. The demo shows them.
+
+- **SIGMETs and G-AIRMETs** have a box in the color of each hazard, with the short texts of the map in the title. Hazards with the same color are one entry. A freezing level is a line, and a SIGMET that begins later has a dotted edge.
+- **PIREPs** have each strength of turbulence and of icing, and wind shear.
+- **METARs** have the circle of the station plot: its color for the flight category, and its filling for the sky. The wind barb and the numbers are left out, since a symbol has no room for them.
 
 ## `kml`
 

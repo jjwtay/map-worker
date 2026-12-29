@@ -52,6 +52,30 @@ button {
   display: block;
   padding-left: 22px;
 }
+details {
+  padding-left: 22px;
+  font-size: 12px;
+}
+summary {
+  cursor: pointer;
+}
+details ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#layers details li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 2px;
+}
+details canvas {
+  flex: none;
+  /* As light as the map, which the colors are for. */
+  background: #ffffff;
+  border-radius: 3px;
+}
 .hint,
 small {
   color: var(--soft);
