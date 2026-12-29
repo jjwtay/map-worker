@@ -258,7 +258,7 @@ describe("the shapefile plugin", () => {
         {
           name: "test",
           editable: false,
-          filters: [],
+          filters: expect.arrayContaining(["=", "like", "and"]),
           fields: [
             { name: "NAME", type: "string" },
             { name: "SIZE", type: "integer" },
@@ -269,10 +269,21 @@ describe("the shapefile plugin", () => {
         },
       ]);
     });
-    const filter = { op: "=", field: "NAME", value: "near" } as const;
-    await expect(features.getFeature({ typeName: "test", filter })).rejects.toMatchObject({
-      code: "InvalidFilter",
+    const typeName = "test";
+    const filter = { op: "=", field: "NAME", value: "beside" } as const;
+    expect(await features.getFeature({ typeName, filter })).toMatchObject({
+      features: [{ id: "2" }],
     });
+    expect(await features.countFeatures({ typeName, filter })).toBe(1);
+    const spatial = {
+      op: "intersects",
+      geometry: { type: "Point", coordinates: [5, 5] },
+    } as const;
+    for (const wrong of [spatial, { ...filter, field: "OTHER" }]) {
+      await expect(features.getFeature({ typeName, filter: wrong })).rejects.toMatchObject({
+        code: "InvalidFilter",
+      });
+    }
   });
 
   it("draws by its rules, and has a legend of them", async () => {

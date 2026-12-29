@@ -1,4 +1,5 @@
-import type { BoundingBox, FeatureQuery } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureFilter, FeatureQuery } from "@map-worker/core/plugin";
+import { PROPERTY_FILTERS } from "@map-worker/features/store";
 import {
   type OpenShapefile,
   openShapefile,
@@ -69,12 +70,13 @@ const plain = write();
 
 /** Opens it in parts, and counts what is read. */
 async function inParts(files = plain, conversion?: Conversion) {
-  const asked = { shp: 0, dbf: 0 };
+  const asked = { shp: 0, dbf: 0, requests: 0 };
   const counted =
     (name: "shp" | "dbf"): ReadRange =>
     async (offset, length) => {
       const part = files[name].slice(offset, offset + length);
       asked[name] += part.length;
+      asked.requests += 1;
       return part;
     };
   const { shx, qix } = files;
@@ -86,7 +88,7 @@ async function inParts(files = plain, conversion?: Conversion) {
   const toFile = conversion?.within(file.box ?? undefined).toFile;
   const isConverted = conversion !== undefined;
   const source = new PartShapes(file, new Budget(1e8), toFile, isConverted);
-  Object.assign(asked, { shp: 0, dbf: 0 });
+  Object.assign(asked, { shp: 0, dbf: 0, requests: 0 });
   return { asked, source, records: new Records({ file, table, source, toFile, isConverted }) };
 }
 
@@ -103,11 +105,36 @@ async function whole() {
 
 type Asked = Omit<FeatureQuery, "layer" | "limit">;
 
+/** What each filter means, written once more without the code for filters. */
+type Test = (attributes: (typeof all)[number]["attributes"]) => boolean;
+const NAMED: FeatureFilter = { op: "=", field: "NAME", value: "Name 7" };
+const LARGE: FeatureFilter = { op: ">", field: "SIZE", value: 900 };
+const EMPTY: FeatureFilter = { op: "isNull", field: "NAME" };
+const NOT_LIKE: FeatureFilter = {
+  op: "not",
+  filter: { op: "like", field: "NAME", pattern: "Name 1%" },
+};
+const NEVER: FeatureFilter = { op: "<", field: "BUILT", value: "2026-12-28" };
+const BOTH: FeatureFilter = {
+  op: "and",
+  filters: [{ op: "=", field: "OPEN", value: true }, LARGE],
+};
+const TESTS: ReadonlyMap<FeatureFilter, Test> = new Map<FeatureFilter, Test>([
+  [NAMED, ({ NAME }) => NAME === "Name 7"],
+  [LARGE, ({ SIZE }) => SIZE > 900],
+  [EMPTY, ({ NAME }) => NAME === null],
+  // It is not known whether nothing is like something.
+  [NOT_LIKE, ({ NAME }) => NAME !== null && !NAME.startsWith("Name 1")],
+  [NEVER, () => false],
+  [BOTH, ({ OPEN, SIZE }) => OPEN && SIZE > 900],
+]);
+
 /** The ids that a question should give, found without any index. */
-function expected({ ids, bbox, sortBy = [] }: Asked): readonly string[] {
+function expected({ ids, bbox, filter, sortBy = [] }: Asked): readonly string[] {
   const found = all.filter(
-    ({ number, box, isDeleted }) =>
+    ({ number, box, isDeleted, attributes }) =>
       !isDeleted &&
+      (filter === undefined || TESTS.get(filter)?.(attributes) === true) &&
       (ids?.includes(String(number)) ?? true) &&
       (bbox === undefined || overlaps(box, bbox)),
   );
@@ -142,6 +169,17 @@ const QUESTIONS: Readonly<Record<string, Asked>> = {
     sortBy: [{ field: "NAME", descending: true }],
     bbox: [-90, -80, 90, 80],
   },
+  "a name": { filter: NAMED },
+  "no name": { filter: EMPTY },
+  "another name": { filter: NOT_LIKE },
+  "a condition that none meets": { filter: NEVER },
+  "two conditions": { filter: BOTH },
+  "a condition in a box": { filter: LARGE, bbox: [-90, -80, 90, 80] },
+  "a condition for some ids": {
+    filter: LARGE,
+    ids: all.map(({ number }) => String(number)).slice(100, 400),
+  },
+  "a condition in an order": { filter: NOT_LIKE, sortBy: [{ field: "SIZE", descending: true }] },
 };
 
 describe.each([
@@ -193,7 +231,7 @@ describe("a record", () => {
         { name: "OPEN", type: "boolean" },
         { name: "TEXT", type: "string" },
       ],
-      filters: [],
+      filters: PROPERTY_FILTERS,
     });
     const { features } = await records.query({ layer, ids: ["2"], limit: 5 }, signal);
     const [, second] = all;
@@ -260,6 +298,65 @@ describe("records that are read in parts", () => {
     expect(asked.dbf).toBe(0);
     await records.query({ layer, offset: 600, limit: 5, geometry: false }, signal);
     expect(asked.dbf).toBeLessThan(plain.dbf.length / 5);
+  });
+
+  it("are read only until enough of them meet a condition", async () => {
+    const { asked, records } = await inParts();
+    const filter = NOT_LIKE;
+    await records.query({ layer, filter, limit: 10, geometry: false }, signal);
+    expect(asked.dbf).toBeLessThan(plain.dbf.length / 5);
+  });
+
+  it("are read in larger and larger parts while none meets a condition", async () => {
+    const { asked, records } = await inParts();
+    const query = { layer, filter: NEVER, limit: 1, geometry: false };
+    expect(await records.query(query, signal)).toEqual({ features: [], more: false });
+    expect(asked.dbf).toBeGreaterThan(plain.dbf.length * 0.9);
+    expect(asked.requests).toBeLessThan(10);
+  });
+
+  it("are not tested again with the same condition", async () => {
+    const { asked, records } = await inParts();
+    const right = expected({ filter: LARGE }).length;
+    expect(await records.count({ layer, filter: LARGE }, signal)).toBe(right);
+    asked.dbf = 0;
+    // The page sends another object each time.
+    const filter = structuredClone(LARGE);
+    expect(await records.count({ layer, filter }, signal)).toBe(right);
+    expect(asked.dbf).toBe(0);
+    await records.query({ layer, filter, offset: right - 3, limit: 3, geometry: false }, signal);
+    expect(asked.dbf).toBeGreaterThan(0);
+    expect(asked.dbf).toBeLessThan(plain.dbf.length / 5);
+  });
+
+  it("only remember the latest conditions", async () => {
+    const { asked, records } = await inParts();
+    const sizes = Array.from({ length: 20 }, (_, value): FeatureFilter => ({
+      op: ">",
+      field: "SIZE",
+      value,
+    }));
+    const bytesFor = async (filter?: FeatureFilter): Promise<number> => {
+      asked.dbf = 0;
+      await records.count({ layer, ...(filter && { filter }) }, signal);
+      return asked.dbf;
+    };
+    await bytesFor(LARGE);
+    for (const filter of sizes) {
+      expect(await bytesFor(filter)).toBeGreaterThan(0);
+      // It is older than most, but in use.
+      expect(await bytesFor(LARGE)).toBe(0);
+    }
+    expect(await bytesFor(sizes.at(-1))).toBe(0);
+    expect(await bytesFor(sizes[0])).toBeGreaterThan(0);
+  });
+
+  it("cannot be compared with a value of another type", async () => {
+    const { records } = await inParts();
+    const filter: FeatureFilter = { op: "=", field: "SIZE", value: "large" };
+    const failure = { code: "InvalidFilter" };
+    await expect(records.count({ layer, filter }, signal)).rejects.toMatchObject(failure);
+    await expect(records.query({ layer, filter, limit: 1 }, signal)).rejects.toMatchObject(failure);
   });
 
   it("use the shapes that the map has already", async () => {

@@ -1,6 +1,6 @@
 # Plan: shapefiles
 
-Agreed on December 28, 2026, with the [decisions](#decisions) at the end. All but the conditions on attributes for WFS is built. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading.
+Agreed on December 28, 2026, with the [decisions](#decisions) at the end. All of it is built. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading.
 
 ## Goal
 
@@ -200,8 +200,8 @@ Each step is a change of its own, with tests first.
 3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built, with version 0.8.0 of `shapefile-ts`. [Below](#parts) is what came of it.
 4. **Other coordinate systems,** with the module of the application. Built. [Below](#other-coordinate-systems) is what came of it.
 5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release. Built. [Below](#wfs-as-built) is what came of it.
-6. **The demo, the documentation and the first release.** The demo and the documentation are built. [Below](#demo-as-built) is what came of it.
-7. **Conditions on attributes** for WFS.
+6. **The demo, the documentation and the first release.** Released with 0.13.0. [Below](#demo-as-built) is what came of it.
+7. **Conditions on attributes** for WFS. Built. [Below](#conditions-as-built) is what came of it.
 
 `rules` and the legend are a change of their own, before the release. Built. [Below](#rules-as-built) is what came of it.
 
@@ -282,6 +282,21 @@ The option is `projector`. It was tried with `proj4` 2.23.1 and files of Natural
 - **There is no `.qix` on GitHub.** The demo has those of three files, compressed to 0.7 MB, and gives them through its `fetcher`.
 - **The first map,** of northern Italy with all roads, reads 8 of 65 MB. The built demo had the files open after 0.5 to 1.2 seconds.
 - **A `fetcher` gets the `cache`** as well now. Without it, Chromium would load one part at a time through each `fetcher`.
+
+### Conditions as built
+
+- **The conditions are those of `features`,** but for the spatial ones.
+- **Which records meet the latest eight conditions** stays in memory, with a byte for each record. So a page goes on where the last one ended.
+- **More rows are read at once the longer it takes,** from 16 up to 1024. With 256 at most and without growing, a rare value took 18 seconds in place of 9. Counts and sorting read as many now.
+
+In Node.js, for the roads with 56,600 records, on the network of the trial:
+
+|                                        | Time  | Read    |
+| -------------------------------------- | ----- | ------- |
+| The first 100 major highways, of 9,752 | 0.1 s | 0.2 MB  |
+| The first 100 ferries, of 309          | 0.6 s | 2.6 MB  |
+| The next 100                           | 0.8 s | 3.7 MB  |
+| All 5 bypasses                         | 8.6 s | 41.9 MB |
 
 ## Decisions
 
