@@ -92,6 +92,17 @@ export class KmlReader<Node> {
   /** What a link to a shared style gives, for placemarks that have no style of their own. */
   readonly #shared = new Map<string, readonly [KmlStyle, KmlStyle]>();
 
+  /** How KML is read. With `onReport`, a value that is not right is left out. */
+  readonly #options = {
+    onReport: ({ message }: { readonly message: string }): void => {
+      // Files often have elements of their own. Nothing that can be drawn is lost with them.
+      if (!message.startsWith("unknown")) {
+        this.#sink.problem();
+      }
+    },
+    maxKmlBytes: MAX_KML_BYTES,
+  } as const;
+
   constructor(sink: KmlSink<Node>, web: Web) {
     this.#sink = sink;
     this.#web = web;
@@ -113,16 +124,6 @@ export class KmlReader<Node> {
     let { expires } = opened;
     let least: number | undefined;
     this.#sink.total(total);
-    const options = {
-      errors: "report",
-      onReport: ({ message }: { readonly message: string }) => {
-        // Files often have elements of their own. Nothing that can be drawn is lost with them.
-        if (!message.startsWith("unknown")) {
-          this.#sink.problem();
-        }
-      },
-      maxKmlBytes: MAX_KML_BYTES,
-    } as const;
     const archive = isKmz ? await bytesOf(chunks) : undefined;
     // Only the table of contents is read here, and a file when it is needed.
     const own = archive === undefined ? undefined : await fflateAdapter.read(archive);
@@ -135,8 +136,8 @@ export class KmlReader<Node> {
     }
     const pieces =
       archive === undefined
-        ? parseKmlStream(chunks, saxAdapter, options)
-        : parseKmlStream(archive, saxAdapter, { ...options, zip: fflateAdapter });
+        ? parseKmlStream(chunks, saxAdapter, this.#options)
+        : parseKmlStream(archive, saxAdapter, { ...this.#options, zip: fflateAdapter });
     let last: KmlDocument | undefined;
     for await (const piece of pieces) {
       signal.throwIfAborted();
@@ -186,9 +187,11 @@ export class KmlReader<Node> {
       },
       // Its features are those of the version of the document, which the compiler cannot follow.
     } as KmlDocument;
-    return kmzStyleResolver({ document: whole, path: main?.path ?? "doc.kml", files }, saxAdapter, {
-      maxKmlBytes: MAX_KML_BYTES,
-    });
+    return kmzStyleResolver(
+      { document: whole, path: main?.path ?? "doc.kml", files },
+      saxAdapter,
+      this.#options,
+    );
   }
 
   #piece(piece: KmlDocument): void {
@@ -200,7 +203,6 @@ export class KmlReader<Node> {
     const contents = new Map<KmlFeature, { geometry: Geometry | null; properties: object }>();
     const { features } = toGeoJson(piece, {
       folders: false,
-      errors: "report",
       onReport: () => this.#sink.problem(),
       // This is how a feature of GeoJSON says which one of KML it is from.
       style: (_style, feature) => ({ "kml:feature": feature }),

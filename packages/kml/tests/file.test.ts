@@ -68,6 +68,25 @@ describe("LoadedFile", () => {
     expect(file.box).toEqual([1, 2, 1, 2]);
   });
 
+  it("reads a file in a namespace that is almost right", async () => {
+    const file = await load(
+      `<kml xmlns="http://opengis.net/kml/2.2"><Document>${point("one")}</Document></kml>`,
+    );
+    expect(rows(file)).toEqual(["0 file file", "1 point one"]);
+  });
+
+  it("has the styles of another file in the archive with a bad value, which is a problem", async () => {
+    const styles = kml(
+      `<open>maybe</open><unheard/>${lineStyle("red", "ff0000ff")}${lineStyle("other", "ff000000")}`,
+    );
+    const lines = line("<styleUrl>styles.kml#red</styleUrl>").repeat(2);
+    const file = await load(
+      new Uint8Array(zipSync({ "doc.kml": strToU8(kml(lines)), "styles.kml": strToU8(styles) })),
+    );
+    expect(await strokes(file)).toEqual(["rgb(255 0 0 / 1)", "rgb(255 0 0 / 1)"]);
+    expect(file.status).toMatchObject({ type: "loaded", problems: 1, missingStyles: 0 });
+  });
+
   it("keeps a folder together that is in many pieces of the file", async () => {
     // A piece has about 65,000 characters.
     const many = Array.from({ length: 3000 }, (_, index) => point(`p${index}`)).join("");
