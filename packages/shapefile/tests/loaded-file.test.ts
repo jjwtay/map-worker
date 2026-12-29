@@ -6,7 +6,7 @@ import { Budget } from "../src/internal/budget.ts";
 import { LoadedFile, type Shared } from "../src/internal/loaded-file.ts";
 import { Web } from "../src/internal/web.ts";
 import { projected, sinusoidal } from "./projections.ts";
-import { namesOf, type Served, serveRanges } from "./range-server.ts";
+import { type Served, serveRanges } from "./range-server.ts";
 
 const { signal } = new AbortController();
 const COUNT = 400;
@@ -75,11 +75,12 @@ describe("a large shapefile on a server", () => {
       warnings: [],
       bbox: BOX,
     });
-    expect(asked.length).toBeLessThan(7);
-    expect(namesOf(asked)).not.toContain("a.dbf");
+    expect(asked.length).toBeLessThan(8);
+    // Its fields are known, for WFS.
+    expect(file.description).toMatchObject({ fields: [{ name: "NAME", type: "string" }] });
   });
 
-  it("reads what is in a box, and the table for the first click", async () => {
+  it("reads what is in a box", async () => {
     const asked = serveRanges(served(original));
     const { file, numbers } = await open();
     const before = file.status.type === "loaded" ? file.status.read : 0;
@@ -88,9 +89,10 @@ describe("a large shapefile on a server", () => {
     const after = file.status.type === "loaded" ? file.status.read : 0;
     expect(after - before).toBeGreaterThan(3 * 16_000);
     expect(after - before).toBeLessThan(6 * 17_000); // with those beside them
-    expect(namesOf(asked)).not.toContain("a.dbf");
+    const { length } = asked;
     expect(await file.attributes(302, signal)).toEqual({ NAME: "old 302" });
-    expect(namesOf(asked)).toContain("a.dbf");
+    // Such a small table came with its header.
+    expect(asked).toHaveLength(length);
   });
 
   it("knows a deleted record once it is clicked", async () => {
@@ -173,10 +175,30 @@ describe("a large shapefile on a server", () => {
     const { file, numbers } = await open();
     vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
     await expect(numbers([49.9, 0, 51.1, 1])).rejects.toThrow(/status 503/);
-    await expect(file.attributes(1, signal)).rejects.toThrow(/status 503/);
+    const query = async () =>
+      file.withRecords(
+        async (records) => records.query({ layer: "a", ids: ["400"], limit: 1 }, signal),
+        signal,
+      );
+    await expect(query()).rejects.toThrow(/status 503/);
     serveRanges(files);
     expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
-    expect(await file.attributes(1, signal)).toEqual({ NAME: "old 1" });
+    expect(await query()).toMatchObject({ features: [{ properties: { NAME: "old 400" } }] });
     expect(file.status.type).toBe("loaded");
+  });
+
+  it("answers questions for records once it is loaded, or says why it is not", async () => {
+    serveRanges(served(original));
+    const shared = { web: new Web(), budget: new Budget(1e8), maxBytes: 1e8 };
+    const start = (data: string) => new LoadedFile({ data }, {}, shared, () => {});
+    const waiting = start("https://a.example/a.shp");
+    expect(waiting.description).toBeUndefined();
+    const count = await waiting.withRecords(
+      async (records) => records.count({ layer: "a" }, signal),
+      signal,
+    );
+    expect(count).toBe(COUNT);
+    const missing = start("https://a.example/b.shp");
+    await expect(missing.withRecords(async () => 1, signal)).rejects.toThrow(/404/);
   });
 });

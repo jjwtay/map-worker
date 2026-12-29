@@ -1,5 +1,5 @@
 /** One layer: which of its files is for which scale, and how its shapes look. */
-import type { RenderRequest } from "@map-worker/core/plugin";
+import type { FeatureDescription, RenderRequest } from "@map-worker/core/plugin";
 import { type Look, lookOf, projectionOf, resolutionOf } from "@map-worker/features/drawing";
 import type { Shape } from "@map-worker/features/store";
 
@@ -7,6 +7,7 @@ import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } fro
 import { union } from "./boxes.js";
 import { LoadedFile, type Shared } from "./loaded-file.js";
 import { Pace } from "./pace.js";
+import type { Records } from "./records.js";
 import { type Dots, type SeenArea, visibleWkb } from "./visible.js";
 
 /** The size of a pixel in meters by which OGC defines the scale of a map. */
@@ -97,6 +98,22 @@ export class Layer {
   /** Begins to load the file for the furthest scales. The others wait until the map needs them. */
   start(): void {
     this.#levels.at(-1)?.file.start();
+  }
+
+  /** What WFS can ask for: the records of the first file. It is loaded for that. */
+  get description(): FeatureDescription {
+    const file = this.#levels[0]?.file;
+    file?.start();
+    return file?.description ?? { fields: [], filters: [] };
+  }
+
+  /** The records of the first file, which is the one for the nearest scales. */
+  async withRecords<T>(work: (records: Records) => Promise<T>, signal: AbortSignal): Promise<T> {
+    const [first] = this.#levels;
+    if (first === undefined) {
+      throw new Error(`The layer "${this.name}" has no files`);
+    }
+    return first.file.withRecords(work, signal);
   }
 
   stop(): void {

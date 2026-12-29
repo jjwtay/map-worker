@@ -79,6 +79,10 @@ export class PartShapes implements ShapeSource {
     return this.#cache.near(box);
   }
 
+  inMemory(box: BoundingBox): readonly Prepared[] | undefined {
+    return this.#cache.isComplete(box) ? this.#cache.near(box) : undefined;
+  }
+
   dispose(): void {
     this.#budget.delete(this.#cache);
   }

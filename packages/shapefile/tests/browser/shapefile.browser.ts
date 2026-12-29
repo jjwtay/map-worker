@@ -8,6 +8,7 @@ import {
   type ShapefileOptions,
   type ShapefileStatus,
 } from "@map-worker/shapefile";
+import { wfs } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 import { type RecordInput, wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { zipSync } from "fflate";
@@ -226,6 +227,52 @@ describe("the shapefile plugin", () => {
     expect(new Set(parts[0]).size).toBeGreaterThan(1);
     const status = await plugin.request({ type: "status", layer: "test" });
     expect(status.type === "loaded" && status.read).toBeLessThan((files.shp?.length ?? 0) / 2);
+  });
+
+  it("gives its records to WFS, those of the first file with levels", async () => {
+    const levels = [
+      {
+        data: zipOf([area("near", square(0, 0, 1)), area("beside", square(5, 5, 1))]),
+        maxScaleDenominator: 10_000,
+      },
+      { data: zipOf([area("far", square(0, 0, 5))]) },
+    ];
+    const worker = new MapWorker();
+    onTestFinished(() => worker.close());
+    const plugin = await worker.use(shapefile({ url, layers: [{ name: "test", levels }] }));
+    const features = await worker.addProtocol(wfs());
+    await features.addLayers(plugin);
+    // The question waits for the file, which the map has not needed yet.
+    const { features: found } = await features.getFeature({ typeName: "test", bbox: [4, 4, 6, 6] });
+    expect(found).toMatchObject([
+      {
+        type: "Feature",
+        id: "2",
+        geometry: { type: "Polygon" },
+        properties: { NAME: "beside", BUILT: "2026-12-28", OPEN: true },
+      },
+    ]);
+    expect(await features.countFeatures({ typeName: "test" })).toBe(2);
+    await vi.waitFor(async () => {
+      expect(await features.getFeatureTypes()).toMatchObject([
+        {
+          name: "test",
+          editable: false,
+          filters: [],
+          fields: [
+            { name: "NAME", type: "string" },
+            { name: "SIZE", type: "integer" },
+            { name: "BUILT", type: "date" },
+            { name: "OPEN", type: "boolean" },
+          ],
+          bounds: expect.any(Array),
+        },
+      ]);
+    });
+    const filter = { op: "=", field: "NAME", value: "near" } as const;
+    await expect(features.getFeature({ typeName: "test", filter })).rejects.toMatchObject({
+      code: "InvalidFilter",
+    });
   });
 
   it("draws files in other systems with the function of the application", async () => {
