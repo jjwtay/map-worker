@@ -1,12 +1,6 @@
 /** Makes polygons of the surfaces of a multipatch. Seen from above, they can lie on each other. */
+import type { ShapePositions } from "@map-worker/features/drawing";
 import type { MultiPatchShape } from "@shapefile-ts/parser";
-
-/** Some rings that are one polygon, in one list. */
-export interface Rings {
-  readonly positions: Float64Array;
-  /** The index of the first position of each ring. */
-  readonly parts: Uint32Array;
-}
 
 /** The corners of the triangles of a strip, or of a fan, by their index. */
 function* cornersOf(from: number, to: number, isFan: boolean): Generator<readonly number[]> {
@@ -15,7 +9,7 @@ function* cornersOf(from: number, to: number, isFan: boolean): Generator<readonl
   }
 }
 
-function joined(rings: readonly Float64Array[]): Rings {
+function joined(rings: readonly Float64Array[]): ShapePositions {
   const positions = new Float64Array(rings.reduce((sum, { length }) => sum + length, 0));
   const parts = new Uint32Array(rings.length);
   let at = 0;
@@ -28,7 +22,11 @@ function joined(rings: readonly Float64Array[]): Rings {
 }
 
 /** Gives one polygon for each surface: a ring with its holes, or the triangles of a part. */
-export function surfacesOf({ positions, parts, kinds }: MultiPatchShape): readonly Rings[] {
+export function surfacesOf({
+  positions,
+  parts,
+  kinds,
+}: MultiPatchShape): readonly ShapePositions[] {
   const surfaces: Float64Array[][] = [];
   let holes: string | undefined;
   for (const [index, from] of parts.entries()) {

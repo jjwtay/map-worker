@@ -238,6 +238,37 @@ async render(request: RenderRequest, signal: AbortSignal) {
 
 [`@map-worker/kml`](https://github.com/jjwtay/map-worker/tree/main/packages/kml) is such a plugin: it draws KML and KMZ files.
 
+### Shapes with many positions
+
+A track or a coast can have far more positions than an image has pixels. `visibleWkb` gives only what can be seen of a shape, which looks the same as all of it and is drawn far sooner. `prepareShape` makes a shape ready for that, once, when it is read:
+
+```ts
+import {
+  drawShapes,
+  lookOf,
+  prepareShape,
+  reachOf,
+  SeenArea,
+  SeenDots,
+  visibleWkb,
+} from "@map-worker/features/drawing";
+
+const LOOK = lookOf({ stroke: "#dc2626", strokeWidth: 3 });
+
+// Longitude and latitude, one after the other, and where each line begins.
+const positions = Float64Array.of(8.5, 47.3, 8.6, 47.4, 8.8, 47.4);
+const track = prepareShape("line", { positions, parts: Uint32Array.of(0) }, { canCrossSeam: true });
+
+async render(request: RenderRequest, signal: AbortSignal) {
+  const area = new SeenArea(request, request.bbox, reachOf(LOOK));
+  const wkb = track && visibleWkb(track, area, { dots: new SeenDots(), rule: 0 });
+  return drawShapes(wkb ? [{ id: "track", wkb, rule: 0 }] : [], [LOOK], request, signal);
+}
+```
+
+- **`canCrossSeam`** is for shapes that can cross 180 degrees of longitude, such as a track over the Pacific. Without it, they get a line through the whole map there.
+- **`SeenDots`** are the pixels that have a dot already, so that of many tiny shapes on one pixel only one is drawn. All shapes of an image share them. Leave them out for a click, which has to find each shape.
+
 ### Areas with a text
 
 `areaPainter` draws areas and lines with dashes and a short text, such as those of warnings. No text covers another, and one is only drawn where its area has room for it. Each area is a report, whose `label` says where its text can go:

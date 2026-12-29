@@ -27,6 +27,11 @@ export {
 export { legendEntries, type SymbolKind } from "./internal/legend.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
 export {
+  type PreparedShape,
+  prepareShape,
+  type PrepareShapeOptions,
+} from "./internal/prepare-shape.js";
+export {
   DRAWABLE_CRSS,
   fromDegrees,
   type Projection,
@@ -42,4 +47,6 @@ export {
   shapesAt,
 } from "./internal/renderer.js";
 export { Scales } from "./internal/scales.js";
+export type { ShapePositions } from "./internal/shape-positions.js";
+export { type RuledDots, SeenArea, SeenDots, visibleWkb } from "./internal/visible.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";

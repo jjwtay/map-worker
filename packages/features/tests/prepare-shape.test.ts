@@ -1,14 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { acrossSeam } from "../src/internal/seam.ts";
-import type { Rings } from "../src/internal/surfaces.ts";
+import { prepareShape, type PreparedShape, type ShapePositions } from "../src/drawing.ts";
 
-const rings = (...parts: readonly (readonly number[])[]) => ({
+const rings = (...parts: readonly (readonly number[])[]): ShapePositions => ({
   positions: Float64Array.from(parts.flat()),
   parts: Uint32Array.from(parts, (_, i) => parts.slice(0, i).flat().length / 2),
 });
+function acrossSeam(shape: ShapePositions, isArea: boolean): PreparedShape {
+  const prepared = prepareShape(isArea ? "area" : "line", shape, { canCrossSeam: true });
+  if (prepared === undefined) {
+    throw new Error("Nothing is left of the shape");
+  }
+  return prepared;
+}
 /** Whether a place is inside, by the rule of the drawing. */
-function isInside({ positions, parts }: Rings, x: number, y: number): boolean {
+function isInside({ positions, parts }: ShapePositions, x: number, y: number): boolean {
   let inside = false;
   for (const [index, from] of parts.entries()) {
     const to = parts[index + 1] ?? positions.length / 2;
@@ -28,10 +34,37 @@ function isInside({ positions, parts }: Rings, x: number, y: number): boolean {
   return inside;
 }
 
+describe("a prepared shape", () => {
+  it("has its box, and that of each piece of each part", () => {
+    const long = Array.from({ length: 130 }, (_, x) => [x, x % 2]).flat();
+    const shape = prepareShape("line", rings(long, [-5, 3, -4, 7]));
+    expect(shape).toMatchObject({ kind: "line", box: [-5, 0, 129, 7] });
+    expect([...(shape?.pieces ?? [])]).toEqual([0, 0, 128, 1, 128, 0, 129, 1, -5, 3, -4, 7]);
+    expectTypeOf(shape).toEqualTypeOf<PreparedShape | undefined>();
+  });
+
+  it("has no positions that are not numbers, and no parts without positions", () => {
+    const { NaN: none } = Number;
+    const shape = prepareShape("line", rings([none, 1, 2, none], [1, 1, none, 2, 3, 3]));
+    expect([...(shape?.positions ?? [])]).toEqual([1, 1, 3, 3]);
+    expect([...(shape?.parts ?? [])]).toEqual([0]);
+    expect(prepareShape("point", rings([none, 1]))).toBeUndefined();
+    expect(prepareShape("area", rings())).toBeUndefined();
+  });
+
+  it("goes through the whole map at 180 degrees unless it is said that it can cross them", () => {
+    const shape = rings([179, 0, -179, 0]);
+    expect(prepareShape("line", shape)?.box).toEqual([-179, 0, 179, 0]);
+    expect(prepareShape("line", shape, { canCrossSeam: true })?.box).toEqual([-181, 0, 181, 0]);
+    // Points are not joined, so there is nothing to repair.
+    expect(prepareShape("point", shape, { canCrossSeam: true })?.box).toEqual([-179, 0, 179, 0]);
+  });
+});
+
 describe("shapes at 180 degrees", () => {
   it("are the same when they do not cross it", () => {
     const shape = rings([0, 0, 0, 10, 10, 10, 0, 0], [170, 0, 180, 5, 170, 5, 170, 0]);
-    expect(acrossSeam(shape, true)).toBe(shape);
+    expect(acrossSeam(shape, true).positions).toBe(shape.positions);
   });
 
   it("are on both sides when they cross it, with their holes", () => {

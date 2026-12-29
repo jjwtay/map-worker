@@ -20,6 +20,8 @@ import {
   drawShapes,
   farthest,
   shapesAt,
+  SeenArea,
+  SeenDots,
 } from "@map-worker/features/drawing";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
@@ -27,7 +29,6 @@ import { Budget } from "./budget.js";
 import { Layer } from "./layer.js";
 import type { Shared } from "./loaded-file.js";
 import { importFunction } from "./modules.js";
-import { Dots, SeenArea } from "./visible.js";
 import { Web } from "./web.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
@@ -89,7 +90,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     const layer = this.#layerOf(request.layer);
     const style = layer.styleAt(request);
     const area = new SeenArea(request, request.bbox, farthest(style.looks));
-    const shapes = await layer.shapes(request, style, area, signal, new Dots());
+    const shapes = await layer.shapes(request, style, area, signal, new SeenDots());
     return drawShapes(shapes, style.looks, request, signal);
   }
 

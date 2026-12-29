@@ -1,15 +1,15 @@
 /**
- * Repairs shapes at 180 degrees. In the system of a file, such as one for Alaska or Antarctica, a
+ * Repairs shapes at 180 degrees. In a track over the Pacific, or a system such as one for Alaska or Antarctica, a
  * shape can go on where the longitudes of a map jump from 180 to -180. Without this, it would have
  * lines through the whole map there.
  */
-import type { Rings } from "./surfaces.js";
+import type { ShapePositions } from "./shape-positions.js";
 
 type Ring = readonly (readonly [x: number, y: number])[];
 
 const isJump = (from: number, to: number): boolean => Math.abs(to - from) > 180;
 
-function hasJump({ positions, parts }: Rings): boolean {
+function hasJump({ positions, parts }: ShapePositions): boolean {
   const starts = new Set(parts);
   for (let at = 1; at < positions.length / 2; at += 1) {
     if (isJump(positions[2 * at - 2] ?? 0, positions[2 * at] ?? 0) && !starts.has(at)) {
@@ -80,7 +80,7 @@ function placed(part: Ring, isArea: boolean): readonly Ring[] {
 }
 
 /** @param isArea - Whether the parts are rings, and not lines. */
-export function acrossSeam(rings: Rings, isArea: boolean): Rings {
+export function acrossSeam(rings: ShapePositions, isArea: boolean): ShapePositions {
   if (!hasJump(rings)) {
     return rings;
   }
