@@ -59,14 +59,14 @@ export class Web {
         headers: { Range: `bytes=${range[0]}-${range[0] + range[1] - 1}` },
       }),
     };
-    const cache: RequestCache = isPart ? "no-store" : isAgain ? "no-cache" : "default";
-    const own = { ...init, cache };
+    const cache = isPart ? "no-store" : isAgain ? "no-cache" : "default";
+    const own = { ...init, cache } as const;
     try {
       return await (isDirect
         ? fetch(safe(url), own)
         : this.#fetcher === undefined
           ? fetch(throughProxy(this.#proxy ?? "", url.href, HERE), own)
-          : this.#fetcher(url.href, init));
+          : this.#fetcher(url.href, own));
     } catch (error) {
       signal.throwIfAborted();
       const why = isDirect

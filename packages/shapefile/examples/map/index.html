@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./page/style.css" />
+    <title>Shapefiles in a web worker · map-worker</title>
+  </head>
+  <body>
+    <aside aria-label="Shapefiles">
+      <header>
+        <h1>Shapefiles in a web worker</h1>
+        <p>
+          The worker reads only the parts of the files that the map needs, straight from GitHub, and
+          draws them. This page only gets images.
+        </p>
+        <button id="open" type="button">Open shapefiles…</button>
+        <input id="files" type="file" multiple hidden />
+        <p class="hint">
+          Or drop them on the map: a zip, or a .shp together with its .dbf, .prj and .shx. They stay
+          on your computer.
+        </p>
+      </header>
+      <section aria-label="Layers">
+        <ul id="layers"></ul>
+      </section>
+      <section id="found" aria-live="polite">
+        <p class="hint">Click on the map to see what is there.</p>
+      </section>
+      <output id="error" role="alert"></output>
+    </aside>
+    <main id="drop">
+      <leaflet-map id="map" center="44.6, 9.2" zoom="7" min-zoom="2" max-zoom="18">
+        <leaflet-pane name="base">
+          <leaflet-tile-layer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            max-zoom="19"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, coast and roads: <a href='https://www.naturalearthdata.com/'>Natural Earth</a>"
+          ></leaflet-tile-layer>
+        </leaflet-pane>
+        <leaflet-pane name="shapes">
+          <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
+        </leaflet-pane>
+      </leaflet-map>
+    </main>
+    <script type="module" src="./page/main.ts"></script>
+  </body>
+</html>

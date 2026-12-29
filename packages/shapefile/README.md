@@ -164,13 +164,13 @@ For anything else, such as a login, `fetcher` is the URL of a module of yours th
 // src/fetcher.ts
 import type { ShapefileFetcher } from "@map-worker/shapefile";
 
-const fetcher: ShapefileFetcher = async (url, { signal, headers = {} }) =>
-  fetch(`/files?from=${encodeURIComponent(url)}`, { signal, headers, credentials: "include" });
+const fetcher: ShapefileFetcher = async (url, init) =>
+  fetch(`/files?from=${encodeURIComponent(url)}`, { ...init, credentials: "include" });
 
 export default fetcher;
 ```
 
-The `headers` have the `Range` for a part of a large file. A proxy has to pass that on, or the file is loaded whole.
+The `init` has the `headers` with the `Range` for a part of a large file, and the `cache` that makes parts fast. A proxy has to pass that on, or the file is loaded whole.
 
 ## Large files
 
