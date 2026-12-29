@@ -15,7 +15,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/avwx`** (`packages/avwx`): a layer plugin that loads and draws the weather for aviation, with [avwx-ts](https://github.com/jjwtay/avwx-ts). [AVWXPLAN.md](AVWXPLAN.md) has its plan.
 - **`@map-worker/shapefile`** (`packages/shapefile`): a layer plugin that reads and draws shapefiles, with [shapefile-ts](https://github.com/jjwtay/shapefile-ts). [SHAPEFILEPLAN.md](SHAPEFILEPLAN.md) has its plan.
 - **`@map-worker/cap-alerts`** (`packages/cap-alerts`): a layer plugin that loads and draws public alerts, such as weather warnings, with [cap-alerts-ts](https://github.com/jjwtay/cap-alerts-ts). [CAPPLAN.md](CAPPLAN.md) has its plan.
-- **`@map-worker/gpx`** (`packages/gpx`): a layer plugin that reads and draws GPX files, with [gpx-ts](https://github.com/jjwtay/gpx-ts). [GPXPLAN.md](GPXPLAN.md) has its plan. It is `private` until all that is in the first version is there.
+- **`@map-worker/gpx`** (`packages/gpx`): a layer plugin that reads and draws GPX files, with [gpx-ts](https://github.com/jjwtay/gpx-ts). [GPXPLAN.md](GPXPLAN.md) has its plan.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
@@ -52,6 +52,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/cap-alerts/      # Public alerts: `index` for the page, `plugin` for the worker
 │   └── examples/map/         # A map with examples, and the file of the US zones. Not published
 ├── packages/gpx/             # GPX files: `index` for the page, `plugin` for the worker
+│   └── examples/map/         # A map with a list of tracks, and their profiles. Not published
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work

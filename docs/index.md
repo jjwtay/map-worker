@@ -57,6 +57,10 @@ features:
     details: Weather warnings and other alerts of agencies (CAP), loaded, kept up to date and drawn in the worker.
     link: /packages/cap-alerts
     linkText: "@map-worker/cap-alerts"
+  - title: GPX tracks
+    details: Tracks, routes and waypoints of watches and phones, read and drawn in the worker, with their length, climb and profile.
+    link: /packages/gpx
+    linkText: "@map-worker/gpx"
   - title: 3D views
     details: Images of the whole screen for the camera of any globe, for what has a height.
     link: /packages/view

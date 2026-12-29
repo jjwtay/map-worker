@@ -30,6 +30,7 @@ const across = (name: string, latitude: number, ...more: readonly string[]): str
 /** On a day of May 2026, for a minute. */
 const ride = (name: string, latitude: number, day: number): string =>
   track(name, segment([0, latitude, at(day * 86_400, 5)], [1, latitude, at(day * 86_400 + 60, 5)]));
+const kind = (value: string) => ({ op: "=", field: "kind", value }) as const;
 const style = { stroke: "#f00", fill: "#f00", strokeWidth: 6 } as const;
 
 async function start(
@@ -206,6 +207,60 @@ describe("the GPX plugin", () => {
       },
     ]);
     expect(await features.countFeatures({ typeName: "rides", bbox: [2, 2, 4, 4] })).toBe(1);
+  });
+
+  it("has a legend of its rules, with a circle for waypoints and lines for others", async () => {
+    const { settled, load, maps } = await start({
+      rules: [
+        { title: "Peaks", filter: { op: "=", field: "sym", value: "Summit" } },
+        { title: "Waypoints", filter: kind("waypoint") },
+        { title: "Near", filter: kind("track"), maxScaleDenominator: 1000 },
+        { title: "Others" },
+      ],
+    });
+    await settled();
+    /** The titles, and whether each symbol reaches from the left to the right. */
+    const legend = async (scale?: number) => {
+      const { entries } = await maps.getLegendGraphic({
+        layer: "rides",
+        output: "entries",
+        width: 40,
+        height: 40,
+        ...(scale !== undefined && { scale }),
+      });
+      return entries.map(({ title, image }) => {
+        const context = new OffscreenCanvas(40, 40).getContext("2d");
+        context?.drawImage(image, 0, 0);
+        const alphaAt = (x: number) => context?.getImageData(x, 20, 1, 1).data[3] ?? 0;
+        expect(alphaAt(20)).toBeGreaterThan(0);
+        return [title, alphaAt(6) > 0 ? "line" : "circle"];
+      });
+    };
+    // Without any file, the filters say it, as far as they can.
+    expect(await legend()).toEqual([
+      ["Peaks", "line"],
+      ["Waypoints", "circle"],
+      ["Near", "line"],
+      ["Others", "line"],
+    ]);
+    expect((await legend(100_000)).map(([title]) => title)).toEqual([
+      "Peaks",
+      "Waypoints",
+      "Others",
+    ]);
+    // Now the file does.
+    await load(fileOf("a", waypoint(1, 1, "<sym>Summit</sym>") + across("A", 0)));
+    expect(await legend(100_000)).toEqual([
+      ["Peaks", "circle"],
+      ["Waypoints", "circle"],
+      ["Others", "line"],
+    ]);
+  });
+
+  it("has a legend without rules", async () => {
+    const { maps } = await start({ title: "My rides" });
+    const { entries } = await maps.getLegendGraphic({ layer: "rides", output: "entries" });
+    expect(entries.map(({ title }) => title)).toEqual(["My rides"]);
   });
 
   it("gives the profile of a track", async () => {

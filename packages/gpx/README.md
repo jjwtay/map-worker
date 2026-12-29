@@ -4,6 +4,8 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 
 It is for many files and long tracks. For a few small files, `toGeoJson` of `@gpx-ts/geojson` makes data for [`@map-worker/features`](https://github.com/jjwtay/map-worker/tree/main/packages/features), which can also edit them.
 
+[A demo](https://jjwtay.github.io/map-worker/demo/gpx/) shows it with tracks that are made up, and with your own files. They stay on your computer.
+
 ```sh
 npm install @map-worker/core @map-worker/gpx @map-worker/wms
 ```
@@ -86,6 +88,16 @@ layers: [
 ```
 
 Without a `style` and `rules`, a track or route has the color of its file, when it has the line style of TopoGrafix. Waypoints are above all lines.
+
+## Legend
+
+[`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS gives a symbol for each rule, with its `title`:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "rides", output: "entries" });
+```
+
+The symbol is a circle when only waypoints fit the rule, and otherwise a line. The colors that files give their own tracks are not in it.
 
 ## Fields
 

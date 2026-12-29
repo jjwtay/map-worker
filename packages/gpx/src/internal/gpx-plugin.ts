@@ -4,6 +4,8 @@ import {
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
   type MapLayer,
   MapWorkerError,
   type PluginHost,
@@ -113,6 +115,11 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
     const area = new SeenArea(request, request.bbox, farthest(style.looks));
     const { shapes, looks } = await layer.drawing(style, area, signal, new SeenDots());
     return drawShapes(shapes, looks, request, signal);
+  }
+
+  /** Says what the styles of a layer mean, with the titles of its rules. */
+  async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
+    return this.#layerOf(request.layer).legend(request, signal);
   }
 
   /** Gives the tracks, routes and waypoints at a pixel. */
