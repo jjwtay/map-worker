@@ -1,5 +1,5 @@
-/** Writes the WKB that `@map-worker/features/drawing` draws, with two dimensions. */
-import type { Prepared } from "./prepare.js";
+/** Writes WKB that is drawn, with two dimensions. */
+import type { PreparedShape } from "./prepare-shape.js";
 
 const HEADER = 5;
 const COUNT = 4;
@@ -25,7 +25,7 @@ export class Lines {
   }
 
   /** The geometry, or nothing without a line. All rings are of one polygon, and points are single. */
-  toWkb(kind: Prepared["kind"]): Uint8Array | undefined {
+  toWkb(kind: PreparedShape["kind"]): Uint8Array | undefined {
     const [starts, positions] = [this.#starts, this.#positions];
     if (starts.length === 0) {
       return undefined;

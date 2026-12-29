@@ -11,6 +11,9 @@ import {
   projectionOf,
   resolutionOf,
   type ScaleStyle,
+  type SeenArea,
+  type SeenDots,
+  visibleWkb,
 } from "@map-worker/features/drawing";
 import type { Shape } from "@map-worker/features/store";
 
@@ -19,7 +22,6 @@ import { union } from "./boxes.js";
 import { LoadedFile, type Shared } from "./loaded-file.js";
 import { Pace } from "./pace.js";
 import type { Records } from "./records.js";
-import { type Dots, type SeenArea, visibleWkb } from "./visible.js";
 
 /** The size of a pixel in meters by which OGC defines the scale of a map. */
 const PIXEL = 0.000_28;
@@ -164,7 +166,7 @@ export class Layer {
     { filters, looks }: ScaleStyle,
     area: SeenArea,
     signal: AbortSignal,
-    dots?: Dots,
+    dots?: SeenDots,
   ): Promise<readonly Shape[]> {
     if (looks.length === 0) {
       return [];

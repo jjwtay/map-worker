@@ -1,19 +1,17 @@
 /** Chooses the positions of a shape that can be seen in an image. */
 import type { BoundingBox } from "@map-worker/core/plugin";
-import {
-  type DrawingView,
-  type Projection,
-  projectionOf,
-  resolutionOf,
-  toDegrees,
-} from "@map-worker/features/drawing";
 
-import { overlaps } from "./boxes.js";
-import { boxAround, PIECE, piecesOf, type Prepared } from "./prepare.js";
-import { Lines } from "./wkb.js";
+import { overlaps } from "./box-index.js";
+import { boxAround, PIECE, piecesOf, type PreparedShape } from "./prepare-shape.js";
+import { type Projection, projectionOf, toDegrees } from "./projection.js";
+import { type DrawingView, resolutionOf } from "./renderer.js";
+import { Lines } from "./wkb-writer.js";
 
-/** The pixels of an image that have a dot. More of the same on one of them would not be seen. */
-export class Dots {
+/**
+ * The pixels of an image that have a dot already, for {@link visibleWkb}. More of the same on one of them
+ * would not be seen. Each image needs new ones.
+ */
+export class SeenDots {
   /** By the pixel, the rule of the topmost dot. */
   readonly #rules = new Map<number, number>();
 
@@ -27,13 +25,15 @@ export class Dots {
   }
 }
 
-/** The dots of an image, and the rule of a shape. */
+/** The dots of an image, and the rule of a shape, for {@link visibleWkb}. */
 export interface RuledDots {
-  readonly dots: Dots;
+  /** Those of the whole image. */
+  readonly dots: SeenDots;
+  /** Which of the looks the shape has. A dot is drawn on one of another rule. */
   readonly rule: number;
 }
 
-/** A part of an image, and how small something in it can be to be seen. */
+/** A part of an image, and how small something in it can be to be seen, for {@link visibleWkb}. */
 export class SeenArea {
   /** In degrees, with the margin. */
   readonly box: BoundingBox;
@@ -70,6 +70,7 @@ export class SeenArea {
     return [this.#across, this.#along[furthest] ?? 0];
   }
 
+  /** Whether something with this box is not larger than half a pixel. */
   isTiny(box: BoundingBox): boolean {
     const [across, along] = this.half(box);
     return box[2] - box[0] <= across && box[3] - box[1] <= along;
@@ -89,7 +90,7 @@ export class SeenArea {
 /** Something so small that only its box is drawn, unless there is a dot already. */
 function addDot(
   lines: Lines,
-  kind: Prepared["kind"],
+  kind: PreparedShape["kind"],
   [west, south, east, north]: BoundingBox,
   area: SeenArea,
   ruled: RuledDots | undefined,
@@ -118,7 +119,7 @@ function addDot(
  */
 function addLine(
   lines: Lines,
-  { positions, pieces }: Prepared,
+  { positions, pieces }: PreparedShape,
   { from, to, firstPiece }: { from: number; to: number; firstPiece: number },
   area: SeenArea,
 ): void {
@@ -145,7 +146,7 @@ function addLine(
   }
 }
 
-function addPoints(lines: Lines, { positions }: Prepared, { box }: SeenArea): void {
+function addPoints(lines: Lines, { positions }: PreparedShape, { box }: SeenArea): void {
   for (let at = 0; at < positions.length; at += 2) {
     const [x, y] = [positions[at] ?? 0, positions[at + 1] ?? 0];
     if (overlaps([x, y, x, y], box)) {
@@ -156,13 +157,28 @@ function addPoints(lines: Lines, { positions }: Prepared, { box }: SeenArea): vo
 }
 
 /**
- * Gives what can be seen of a shape, or nothing. It looks the same as all of it.
+ * Gives what can be seen of a shape as WKB for {@link drawShapes}. It looks the same as all of it, and
+ * is drawn far sooner when the shape has many positions, or is mostly outside of the image.
  *
+ * @param shape - The shape, from {@link prepareShape}.
+ * @param area - The image, or the part around a click.
  * @param ruled - The dots of the image, to draw only one of all tiny shapes on a pixel. Without it, each
  * is there, as a click needs it.
+ * @returns The WKB, or `undefined` when nothing of it can be seen.
+ *
+ * @example
+ * ```ts
+ * const area = new SeenArea(request, request.bbox, reachOf(LOOK));
+ * const dots = new SeenDots();
+ * const shapes = tracks.flatMap(({ id, shape }) => {
+ *   const wkb = visibleWkb(shape, area, { dots, rule: 0 });
+ *   return wkb === undefined ? [] : [{ id, wkb, rule: 0 }];
+ * });
+ * return drawShapes(shapes, [LOOK], request, signal);
+ * ```
  */
 export function visibleWkb(
-  shape: Prepared,
+  shape: PreparedShape,
   area: SeenArea,
   ruled?: RuledDots,
 ): Uint8Array | undefined {
