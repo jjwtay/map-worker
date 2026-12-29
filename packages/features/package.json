@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/features",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Vector features for @map-worker/core: a layer plugin that stores, draws, finds and edits them in a web worker.",
   "license": "MIT",
   "repository": {
@@ -52,7 +52,7 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.13.0"
+    "@map-worker/core": "^0.14.0"
   },
   "engines": {
     "node": ">=20"

@@ -1,5 +1,16 @@
 # @map-worker/shapefile
 
+## 0.14.0
+
+### Minor Changes
+
+- 8f260d7: WFS finds records by their fields, with a `filter` such as `{ op: "=", field: "type", value: "Ferry Route" }`. Counts and sorting read a table from a server in fewer requests.
+
+### Patch Changes
+
+- @map-worker/core@0.14.0
+  - @map-worker/features@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
