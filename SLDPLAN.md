@@ -62,14 +62,16 @@ What they have that map-worker does not draw:
 2. **`@map-worker/sld`** with `stylesOf`, its tests and its documentation.
 3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out.
 
-What could come later: labels, dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.
+What could come later: [labels](https://github.com/jjwtay/map-worker/issues/87), dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.
 
 ## Decided
 
 - **A function on the page translates a style.** It works for all layers with `styles`, without a change of their plugins, and only pages that use SLD load it.
 
+- **What cannot be drawn is left out, with a report.** The page says what to do with it. A style that only misses its labels is still useful.
+- **A rule whose filter cannot be translated is left out as a whole,** with a report. Without its filter it would color the wrong features.
+- **Labels come later,** for all layers and not only for SLD: see [the issue](https://github.com/jjwtay/map-worker/issues/87).
+
 ## Open decisions
 
-1. **What happens with what cannot be drawn:** it is left out with a report, or the style is refused.
-2. **What is drawn first:** only what there is, or labels and dashes before the first release.
-3. **How a loaded layer gets a new style:** with a new request, or by loading the layer again.
+1. **How a loaded layer gets a new style:** with a new request, or by loading the layer again.
