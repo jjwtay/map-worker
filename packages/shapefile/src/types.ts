@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/shapefile. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureStyle } from "@map-worker/features";
+import type { FeatureRule, FeatureStyle } from "@map-worker/features";
 
 /** Where a shapefile is. */
 export interface ShapefileData {
@@ -55,6 +55,14 @@ export interface ShapefileLayerDetails {
   readonly title?: string;
   /** How its shapes look, as for the layers of `@map-worker/features`. */
   readonly style?: FeatureStyle;
+  /**
+   * What is drawn at which scale, and how, as for the layers of `@map-worker/features`. The `filter`
+   * of a rule is about the fields of the table, so that is read for the shapes in an image. It cannot
+   * have a geometry. With `levels`, each file needs the fields of all rules.
+   *
+   * @defaultValue None: all shapes are drawn, with `style`.
+   */
+  readonly rules?: readonly FeatureRule[];
   /**
    * The encoding of the text in the table, such as `"windows-1251"`.
    *

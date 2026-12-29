@@ -11,8 +11,8 @@ import { around } from "./edge-tree.js";
 import { spatialTestOf } from "./spatial.js";
 import { comparable } from "./values.js";
 
-/** The conditions that there are here. */
-export const FILTERS = [
+/** Those of {@link FILTERS} that only look at properties. */
+export const PROPERTY_FILTERS = [
   "and",
   "or",
   "not",
@@ -24,6 +24,11 @@ export const FILTERS = [
   ">=",
   "like",
   "isNull",
+] as const satisfies readonly FeatureFilter["op"][];
+
+/** The conditions that there are here. */
+export const FILTERS = [
+  ...PROPERTY_FILTERS,
   "intersects",
   "disjoint",
   "within",
@@ -177,4 +182,23 @@ export function conditionOf(filter: FeatureFilter, fields: readonly FeatureField
       };
     }
   }
+}
+
+/**
+ * Makes a function that tests properties, for features that are not in a store.
+ *
+ * @param filter - It has conditions of {@link PROPERTY_FILTERS} only.
+ * @param fields - The fields that there are, with their types.
+ * @returns Whether some properties meet it. As in SQL, `null` meets no comparison.
+ * @throws MapWorkerError when it has another condition, or a value that does not fit its field.
+ */
+export function propertyTest(
+  filter: FeatureFilter,
+  fields: readonly FeatureField[],
+): (properties: Readonly<Record<string, FeatureValue>>) => boolean {
+  const { test, isSpatial } = conditionOf(filter, fields);
+  if (isSpatial) {
+    throw new MapWorkerError("InvalidFilter", "A condition with a geometry is not possible here");
+  }
+  return (properties) => test({ properties, wkb: undefined }) === true;
 }

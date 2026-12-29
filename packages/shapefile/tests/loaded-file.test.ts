@@ -56,7 +56,7 @@ async function open(url = "https://a.example/a.shp", more: Partial<Shared> = {})
   file.start();
   await vi.waitFor(() => expect(file.status.type).not.toMatch(/waiting|loading/));
   const numbers = async (box: BoundingBox) =>
-    (await file.near(box, signal)).map(({ number }) => number);
+    (await file.near(box, signal)).map(({ shape }) => shape.number);
   return { file, numbers, onChange };
 }
 
@@ -185,6 +185,30 @@ describe("a large shapefile on a server", () => {
     expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
     expect(await query()).toMatchObject({ features: [{ properties: { NAME: "old 400" } }] });
     expect(file.status.type).toBe("loaded");
+  });
+
+  it("has only the shapes that fit a rule, and says what is wrong with one", async () => {
+    serveRanges(served(original));
+    const shared = { web: new Web(), budget: new Budget(1e8), maxBytes: 1e8 };
+    const start = async (field: string) => {
+      const filter = { op: "like", field, pattern: "%2" } as const;
+      const details = { name: "squares", rules: [{ filter }] };
+      const file = new LoadedFile({ data: "https://a.example/a.shp" }, details, shared, () => {});
+      file.start();
+      await vi.waitFor(() => expect(file.status.type).not.toMatch(/waiting|loading/));
+      return { file, filters: [filter] };
+    };
+    const { file, filters } = await start("NAME");
+    const found = await file.near([49.9, 0, 56.1, 1], signal, { filters });
+    expect(found.map(({ shape, rule }) => [shape.number, rule])).toEqual([
+      [302, 0],
+      [312, 0],
+    ]);
+    const wrong = await start("NAMES");
+    expect(wrong.file.status).toEqual({
+      type: "failed",
+      message: expect.stringMatching(/rule 1 of the layer "squares".*NAMES/),
+    });
   });
 
   it("answers questions for records once it is loaded, or says why it is not", async () => {

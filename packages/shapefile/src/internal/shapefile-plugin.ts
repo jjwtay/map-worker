@@ -3,6 +3,8 @@ import {
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
   type MapLayer,
   MapWorkerError,
   type PluginHost,
@@ -16,7 +18,7 @@ import {
   CLICK_TOLERANCE,
   DRAWABLE_CRSS,
   drawShapes,
-  reachOf,
+  farthest,
   shapesAt,
 } from "@map-worker/features/drawing";
 
@@ -85,10 +87,15 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     const layer = this.#layerOf(request.layer);
-    const { look } = layer;
-    const area = new SeenArea(request, request.bbox, reachOf(look));
-    const shapes = await layer.shapes(request, area, signal, new Dots());
-    return drawShapes(shapes, [look], request, signal);
+    const style = layer.styleAt(request);
+    const area = new SeenArea(request, request.bbox, farthest(style.looks));
+    const shapes = await layer.shapes(request, style, area, signal, new Dots());
+    return drawShapes(shapes, style.looks, request, signal);
+  }
+
+  /** Says what the styles of a layer mean, with the titles of its rules. */
+  async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
+    return this.#layerOf(request.layer).legend(request, signal);
   }
 
   /** Gives the records at a pixel. */
@@ -98,14 +105,14 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   ): Promise<Found | undefined> {
     const { bbox, width, height, i, j, featureCount } = request;
     const layer = this.#layerOf(request.layer);
-    const { look } = layer;
+    const style = layer.styleAt(request);
     const [west, south, east, north] = bbox;
     const [x, y] = [(east - west) / width, (north - south) / height];
     const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const area = new SeenArea(request, pixel, reachOf(look) + CLICK_TOLERANCE);
-    const near = await layer.shapes(request, area, signal);
+    const area = new SeenArea(request, pixel, farthest(style.looks) + CLICK_TOLERANCE);
+    const near = await layer.shapes(request, style, area, signal);
     // A multipatch has several shapes with the same id, so all are looked at before counting them.
-    const all = shapesAt(near, [look], request, { i, j, count: near.length });
+    const all = shapesAt(near, style.looks, request, { i, j, count: near.length });
     const ids = [...new Set(all)].slice(0, featureCount);
     if (ids.length === 0) {
       return undefined;

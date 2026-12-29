@@ -203,7 +203,7 @@ Each step is a change of its own, with tests first.
 6. **The demo, the documentation and the first release.**
 7. **Conditions on attributes** for WFS.
 
-`rules` are a change of their own, before the release. Their code is in `features`, where the plan of legends changes them too, so that comes first.
+`rules` and the legend are a change of their own, before the release. Built. [Below](#rules-as-built) is what came of it.
 
 Before the release, on that network and with a `.qix`:
 
@@ -263,6 +263,18 @@ The option is `projector`. It was tried with `proj4` 2.23.1 and files of Natural
 - **Shapes that the map has in memory** are used to find those in a box. Others are read only until the page is full.
 - **With the roads of Natural Earth,** which have 56,600 records and a table of 42 MB, a page of 100 reads 0.1 MB, also one from the 50,000th record once they were counted. The first count reads the whole table, and so does each sorting.
 - **Layers have their `bounds` now,** for all protocols.
+
+### Rules as built
+
+- **The code is that of `features`,** whose entry points `drawing` and `store` have it for other plugins now.
+- **What is known of a record are a few bits:** whether it is deleted, and which filters it fits. So no row is read twice, whatever the scale, and images that wait at the same time share what they read.
+- **From far away, a filter is slow on a server.** With 56,600 roads and a table of 42 MB, in Chromium on the network of the trial:
+
+| Zoom | Without rules | With two filters |
+| ---- | ------------- | ---------------- |
+| 9    | 0.8 s         | 1.0 s            |
+| 6    | 1.3 s         | 2.1 s            |
+| 3    | 4.7 s         | 13.1 s           |
 
 ## Decisions
 
