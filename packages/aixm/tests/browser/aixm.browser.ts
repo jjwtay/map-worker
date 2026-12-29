@@ -13,9 +13,12 @@ import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 
 import {
   airspace,
+  element,
+  linkTo,
   memberOf,
   messageOf,
   navaid,
+  placeless,
   renamed,
   ring,
   segmentFrom,
@@ -361,6 +364,32 @@ describe("the AIXM plugin", () => {
     expect(orangeIn(await imageOf())).toBe(0);
     await load(fileOf("b", renamed(2, "OUT", { type: "VOR" })));
     expect(orangeIn(await imageOf())).toBeGreaterThan(40);
+  });
+
+  it("marks a runway that is closed, and says by what", async () => {
+    const { load, imageOf, click, features } = await start({
+      layers: [{ name: "all", maxScaleDenominators: { RunwayElement: Infinity } }],
+    });
+    await load(
+      fileOf(
+        "a",
+        placeless("Runway", 1, "09/27"),
+        placeless("RunwayDirection", 2, "09", linkTo("usedRunway", 1)),
+        element("RunwayElement", 3, linkTo("associatedRunway", 1), 5),
+      ),
+    );
+    expect(orangeIn(await imageOf())).toBe(0);
+    await load(fileOf("b", renamed(2, "09X", { type: "RunwayDirection" })));
+    expect(orangeIn(await imageOf())).toBeGreaterThan(400);
+    expect(await click(200, 200)).toHaveLength(1);
+    const found = await features.getFeature({ typeName: "all" });
+    expect(
+      found.features.map(({ properties }) => [properties.isChanged, properties.changedBy]),
+    ).toEqual([
+      [false, null],
+      [true, null],
+      [false, uuidOf(2)],
+    ]);
   });
 
   it("has the colors of a layer", async () => {

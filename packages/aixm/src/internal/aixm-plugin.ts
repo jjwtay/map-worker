@@ -19,6 +19,7 @@ import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
 import { Alarm } from "@map-worker/features/live";
 
 import type { AixmContract, AixmFile } from "../types.js";
+import { affectedBy } from "./affected.js";
 import { Archive } from "./archive.js";
 import { AtOnce } from "./at-once.js";
 import { boxOf, union } from "./boxes.js";
@@ -239,8 +240,9 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
       await this.#archive.settle(this.#disposed.signal);
       const items = [...this.#archive.items()];
       const roles = chartRoles(items.flatMap(({ links }) => (links === undefined ? [] : [links])));
+      const affected = affectedBy(items);
       for (const layer of this.#layers.values()) {
-        if (await layer.update(items, roles, this.#disposed.signal)) {
+        if (await layer.update(items, roles, affected, this.#disposed.signal)) {
           this.#host.invalidate({ layer: layer.name });
         }
       }

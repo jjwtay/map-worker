@@ -22,6 +22,7 @@ const TYPES = {
   upperFeet: "number",
   isChanged: "boolean",
   changes: "string",
+  changedBy: "string",
   validFrom: "dateTime",
   validTo: "dateTime",
   // As JSON.
@@ -79,6 +80,8 @@ export function fieldsOf(
     upperFeet: upper.feet,
     isChanged: changes.length > 0,
     changes: changes.length > 0 ? changes.join(", ") : null,
+    // The layer knows it, since it depends on others.
+    changedBy: null,
     validFrom: timeText(from),
     validTo: timeText(until),
     properties: JSON.stringify(

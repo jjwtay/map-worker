@@ -66,7 +66,8 @@ await data.request({ type: "date" }); // Now, and later what is now then.
 
 - **Without a date, it is now,** and the map changes by itself when something begins or ends. `date` of `aixm` is the one to begin with.
 - **What is temporary is marked in orange:** with a ring around a symbol, and a band along an area or a line. `marksChanges: false` of a layer turns that off.
-- **Not all that changes has a place.** A NOTAM that closes a runway changes a `RunwayDirection`, which only WFS finds, with `isChanged`. Nothing is marked on the map then.
+- **A NOTAM that closes a runway** changes a `RunwayDirection`, which has no place. So the surface of the runway is marked, and its `changedBy` has the UUID of the direction. Taxiways and aprons do the same.
+- **What else has no place** is only found by WFS, with `isChanged`.
 - **A new area that is only there for a time is not marked,** since it changes nothing. Its `validTo` says when it ends.
 - **Schedules are not evaluated,** such as "Mondays, 8 to 12". The feature has them in `properties`.
 
@@ -82,17 +83,18 @@ await data.request({ type: "date" }); // Now, and later what is now then.
 
 A click with the format `application/geo+json` gives the features at a pixel, and [`@map-worker/wfs`](https://github.com/jjwtay/map-worker/tree/main/packages/wfs) finds all of them, also those without a place, such as a `Runway`. There is one for each geometry, with these fields:
 
-| Field                    | What it has                                                |
-| ------------------------ | ---------------------------------------------------------- |
-| `file`, `identifier`     | Where it is from, and its UUID                             |
-| `type`, `label`          | Such as `Airspace`, and `Danger area EAD4`                 |
-| `designator`, `name`     | As in the file                                             |
-| `kind`                   | The `type` in AIXM, such as `D` for a danger area          |
-| `lower`, `upper`         | The limits as text, such as `5000 FT MSL`                  |
-| `lowerFeet`, `upperFeet` | The same as numbers, whatever they are measured from       |
-| `isChanged`, `changes`   | Whether something of it is temporary, and which properties |
-| `validFrom`, `validTo`   | From when to when all of this is the same. `null` is open  |
-| `properties`             | All that the file says of it, as JSON                      |
+| Field                    | What it has                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `file`, `identifier`     | Where it is from, and its UUID                                                    |
+| `type`, `label`          | Such as `Airspace`, and `Danger area EAD4`                                        |
+| `designator`, `name`     | As in the file                                                                    |
+| `kind`                   | The `type` in AIXM, such as `D` for a danger area                                 |
+| `lower`, `upper`         | The limits as text, such as `5000 FT MSL`                                         |
+| `lowerFeet`, `upperFeet` | The same as numbers, whatever they are measured from                              |
+| `isChanged`, `changes`   | Whether something of it is temporary, and which properties                        |
+| `changedBy`              | The UUIDs of what has changed, for the surface of a runway, a taxiway or an apron |
+| `validFrom`, `validTo`   | From when to when all of this is the same. `null` is open                         |
+| `properties`             | All that the file says of it, as JSON                                             |
 
 ## Files from other sites
 

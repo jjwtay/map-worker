@@ -67,10 +67,13 @@ const colorOf = ({ marks }: ChartSymbol): string => {
 export function reportOf(
   { id, type, geometry, fields, place }: Item,
   role: ChartRole | undefined,
+  changedBy: readonly string[],
   { colors, marksChanges = true }: Pick<AixmLayer, "colors" | "marksChanges">,
 ): AixmReport {
-  const isMarked = marksChanges && fields.isChanged === true;
-  const report = { id, geometry, properties: fields, type, isMarked };
+  const isMarked = marksChanges && (fields.isChanged === true || changedBy.length > 0);
+  const properties =
+    changedBy.length === 0 ? fields : { ...fields, changedBy: changedBy.join(", ") };
+  const report = { id, geometry, properties, type, isMarked };
   // The symbol of a navaid shows its equipment, which is at the same place. When only the equipment is
   // out of service, nothing but its mark says that.
   const isHidden = role?.isEquipment === true;
