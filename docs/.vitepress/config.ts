@@ -10,6 +10,9 @@ const base = process.env["DOCS_BASE"] ?? "/map-worker/";
 /** Every package with a page under `packages/`. */
 const PACKAGES = PACKAGE_PAGES.map((entry) => entry.slug);
 
+/** The published site. Link previews need the absolute URL of their image. */
+const SITE = "https://jjwtay.github.io/map-worker/";
+
 export default defineConfig({
   title: "map-worker",
   titleTemplate: ":title · map-worker",
@@ -17,7 +20,11 @@ export default defineConfig({
     "A map server in a web worker: your plugins draw, and WMS and XYZ ask for the images.",
   base,
   // VitePress does not add the base to what is in the head.
-  head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }]],
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }],
+    ["meta", { property: "og:image", content: `${SITE}social.png` }],
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+  ],
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ["scripts/**", "tests/**", "README.md"],
@@ -42,7 +49,9 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    logo: "/favicon.svg",
+    // Switched by the theme of the site itself, not that of the system.
+    logo: { light: "/logo-wordmark.svg", dark: "/logo-wordmark-dark.svg", alt: "map-worker" },
+    siteTitle: false,
     nav,
     sidebar,
     outline: { level: [2, 3] },
