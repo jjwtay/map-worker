@@ -1,6 +1,6 @@
 # Plan: AIXM
 
-Proposed on December 29, 2026. Nothing is built yet: the [questions](#to-decide) at the end are open. [PLAN.md](PLAN.md) has the design that this adds to, [AVWXPLAN.md](AVWXPLAN.md) that of the weather for aviation, whose symbols have the same form, and [GPXPLAN.md](GPXPLAN.md) that of reading in pieces.
+Agreed on December 29, 2026, with the [decisions](#decided) at the end. The [order](#order) says what is built. [PLAN.md](PLAN.md) has the design that this adds to, [AVWXPLAN.md](AVWXPLAN.md) that of the weather for aviation, whose symbols have the same form, and [GPXPLAN.md](GPXPLAN.md) that of reading in pieces.
 
 ## Goal
 
@@ -161,9 +161,9 @@ Each step is a pull request, with tests first:
 4. **Time:** the date, NOTAMs, and the changes by themselves.
 5. **The legend, the demo and the documentation.** Then the release.
 
-## To decide
+## Decided
 
-1. **Files belong to the plugin,** and layers choose types. **Agreed,** with the request `show` for a single file.
-2. **All three versions of AIXM,** for 296 kB, since a page mostly does not know what it gets. **Agreed.** An entry point without AIXM 5.2 can come later, when somebody needs it.
-3. **The two additions go into `aixm-ts`** before the package. **Agreed.**
-4. **NOTAMs are in the first version.** Recommended: they are what the demo is about, and the examples can be read already.
+1. **Files belong to the plugin,** and layers choose types. The request `show` hides a single file.
+2. **All three versions of AIXM,** for 296 kB, since a page mostly does not know what it gets. An entry point without AIXM 5.2 can come later, when somebody needs it.
+3. **The two additions go into `aixm-ts`** before the package.
+4. **NOTAMs and the date are in the first version.** A file can have several states of a feature, so a moment has to be chosen anyway.
