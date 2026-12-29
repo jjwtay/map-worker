@@ -164,6 +164,6 @@ Each step is a pull request, with tests first:
 ## To decide
 
 1. **Files belong to the plugin,** and layers choose types. **Agreed,** with the request `show` for a single file.
-2. **All three versions of AIXM,** for 296 kB. Recommended, since a page mostly does not know what it gets.
+2. **All three versions of AIXM,** for 296 kB, since a page mostly does not know what it gets. **Agreed.** An entry point without AIXM 5.2 can come later, when somebody needs it.
 3. **The two additions go into `aixm-ts`** before the package. Recommended.
 4. **NOTAMs are in the first version.** Recommended: they are what the demo is about, and the examples can be read already.
