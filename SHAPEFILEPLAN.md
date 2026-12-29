@@ -30,21 +30,23 @@ On December 28, 2026, with `@shapefile-ts/parser` 0.6.0. The map has 1500 by 900
 
 ### How much is read
 
-`GSHHS_f_L1.shp` of GSHHG 2.3.7 has the shores of the world in full resolution: 179,837 polygons with 9.5 million positions, in 161 MB. It was read in parts from a disk in Node.js, with a `.qix` and without the `.dbf`:
+`GSHHS_f_L1.shp` of GSHHG 2.3.7 has the shores of the world in full resolution: 179,837 polygons with 9.5 million positions, in 161 MB. This is what the first view of a map reads, in Node.js, with a `.qix` and without the `.dbf`. The time is that of a simulated network with 50 Mbit/s that takes 20 ms to answer, with 8 requests at once:
 
-| Zoom | Shapes  | Positions | Of these needed | Read   | Requests | Time     |
-| ---- | ------- | --------- | --------------- | ------ | -------- | -------- |
-| 2    | 164,219 | 8,735,219 | 211,286         | 157 MB | 441      | 1,016 ms |
-| 6    | 27,083  | 1,694,056 | 92,997          | 67 MB  | 582      | 222 ms   |
-| 8    | 2,164   | 1,205,145 | 33,708          | 28 MB  | 733      | 111 ms   |
-| 10   | 683     | 1,175,726 | 18,207          | 22 MB  | 390      | 85 ms    |
-| 14   | 3       | 1,161,109 | 264             | 19 MB  | 6        | 68 ms    |
+| Zoom | Shapes  | Positions | Of these needed | Read   | Requests | Time   |
+| ---- | ------- | --------- | --------------- | ------ | -------- | ------ |
+| 2    | 164,219 | 8,735,219 | 211,286         | 160 MB | 1,001    | 33.6 s |
+| 6    | 27,083  | 1,694,056 | 92,997          | 68 MB  | 638      | 12.7 s |
+| 8    | 2,164   | 1,205,145 | 33,708          | 30 MB  | 779      | 6.4 s  |
+| 10   | 683     | 1,175,726 | 18,207          | 23 MB  | 466      | 4.9 s  |
+| 14   | 3       | 1,161,109 | 264             | 19 MB  | 39       | 3.5 s  |
 
-"Needed" leaves out positions that are less than half a pixel from the one before, and most of those outside of the map. The time has no network in it.
+"Needed" leaves out positions that are less than half a pixel from the one before, and most of those outside of the map.
+
+These numbers are with the changes to `shapefile-ts` that come [before it](#before-it). The first version of this table was too low: all of its views used one open file, which knew the boxes of the records already. The parser read small records twice in a first view, 39 MB with 1,520 requests at zoom 8. That was found and corrected on the way.
 
 - **One polygon is 19 MB.** Europe, Asia and Africa are a single ring with 1,160,926 positions. A map of one fjord needs it, and there is no way to read a part of a record.
-- **Far away, nearly all of the file is needed.** The crudest of the five resolutions has the same view in 0.16 MB, where the full one needs 157.
-- **The attributes can be larger than the shapes.** With the roads of Natural Earth, the view at zoom 2 reads 67 MB with the `.dbf`, and 14 MB without it. Asking for no fields does not help: the parser reads the rows to see which are deleted.
+- **Far away, nearly all of the file is needed.** The crudest of the five resolutions has the whole world in a file of 0.16 MB, where the full one reads 160 MB.
+- **The attributes can be larger than the shapes.** With the roads of Natural Earth, the first view at zoom 2 reads 55 MB with the `.dbf`, and 16 MB without it. Asking for no fields does not help: the parser reads the rows to see which are deleted.
 
 ### How long it takes to draw
 
@@ -74,10 +76,13 @@ So most files come through a proxy, or are on the server of the application. NOA
 
 ## Before it
 
-Two small changes to `shapefile-ts`, in one release:
+Three changes to `shapefile-ts`, in one release. They are built, and not released yet:
 
-- **`records` without attributes,** which reads nothing of the `.dbf`. Until then the plugin can open the file twice, once without the table, but deleted rows are then drawn.
-- **Requests for a slow network.** 733 requests for one view are too many. The parser joins what is less than 16 kB apart, and makes 4 requests at once. Both should be options, since a disk and a server need other values. The right ones for a server are to be measured.
+- **`records({ attributes: false })`** reads nothing of the `.dbf`. Deleted rows cannot be told apart then, so the plugin draws them. The guide says so.
+- **The option `requests`** has `maxGap`, how far apart the parts of one request can be, and `atOnce`, how many requests there can be at the same time. The defaults are 16 kB and 4.
+- **Small records are read once** in a first view, and not twice.
+
+**What is right for a server** was tried with the shores on the simulated network. 8 requests at once are faster than 4 in each case. A gap of 64 kB in place of 16 is slower when the server takes 20 ms to answer, by 1.6 seconds at zoom 8, since it reads 47 MB and not 30. When it took 100 ms, the larger gap was the faster one. So the plugin uses 8 requests and 16 kB, and a layer can have other values.
 
 ## The layers
 
@@ -88,6 +93,7 @@ Two small changes to `shapefile-ts`, in one release:
 | `levels`          | In place of `data`: several files for one layer, each up to a scale                  |
 | `style`, `rules`  | As for `features`, with the same types                                               |
 | `encoding`        | For a table whose encoding is not known                                              |
+| `requests`        | `maxGap` and `atOnce` of the parser, for a server that is far away                   |
 
 - **One layer has one shapefile.** A zip with several needs the name of one: `{ url, path }`. The error lists those that are there.
 - **The other files are found by their names:** `.shx`, `.dbf`, `.cpg`, `.prj` and `.qix` beside the `.shp`. Any of them can be missing, but without a `.prj` the positions have to be in degrees.
@@ -188,7 +194,7 @@ From this repository, it needs `@map-worker/core` as a peer dependency, and `@ma
 
 Each step is a change of its own, with tests first.
 
-1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it).
+1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Built, and not released yet.
 2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator.
 3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s.
 4. **Other coordinate systems,** with the module of the application.
@@ -198,7 +204,7 @@ Each step is a change of its own, with tests first.
 
 Before the release, on that network and with a `.qix`:
 
-- The shores in full resolution are there after 5 seconds at zoom 10, where 22 MB have to be read. That alone takes 3.5 seconds.
+- The shores in full resolution are there after 6 seconds at zoom 10. Reading them takes 4.9.
 - Moving the map to where the shapes are in memory takes less than 0.1 seconds.
 - With `levels`, the whole world is there within 1 second.
 
