@@ -11,14 +11,15 @@ export interface AvwxOptions {
   /**
    * The address of a proxy, since the Aviation Weather Center does not allow requests of a page
    * (CORS): a complete one, or one that begins with `/`. It has `{url}` where the link goes, such as
-   * `https://example.com/proxy?url={url}`.
+   * `https://example.com/proxy?url={url}`. The website of the page itself is loaded without it.
    *
    * @defaultValue None.
    */
   readonly proxy?: string;
   /**
-   * The URL of a module of yours whose default export is an `AvwxFetcher`, in place of `proxy`. The
+   * The URL of a module of yours whose default export is a `Fetcher`, in place of `proxy`. The
    * worker imports it, so it has to be a file of its own. It can be relative to the page.
+   * It gets every link, also those of the website of the page, but for `data:` and `blob:`.
    *
    * @defaultValue None.
    */

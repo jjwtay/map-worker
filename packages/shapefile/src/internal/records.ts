@@ -9,13 +9,13 @@ import type {
   FeatureValue,
   MapFeature,
 } from "@map-worker/core/plugin";
+import { overlaps } from "@map-worker/toolkit/drawing";
+import { Pace } from "@map-worker/toolkit/loading";
 import { PROPERTY_FILTERS } from "@map-worker/toolkit/store";
 import { toFeature } from "@shapefile-ts/geojson";
 import type { Attributes, OpenShapefile, ShpRecord } from "@shapefile-ts/parser";
 
-import { overlaps } from "./boxes.js";
 import { Fittings } from "./fitting.js";
-import { Pace } from "./pace.js";
 import { prepare } from "./prepare.js";
 import { compareValues, fieldsOf, valueOf } from "./record-fields.js";
 import type { ShapeSource } from "./shape-source.js";

@@ -8,6 +8,7 @@ import {
   toDegrees,
 } from "@map-worker/toolkit/drawing";
 import { Alarm, type DrawnReport, Feed, ReportLayer } from "@map-worker/toolkit/live";
+import { Web } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
 import type { CapAlertsLayer, CapAlertsStatus } from "../types.js";
@@ -15,13 +16,12 @@ import { alertPainter } from "./alert-painter.js";
 import { Inbox } from "./inbox.js";
 import { ALERT_FIELDS, type AlertReport, nextLook, ReportMaker, shownAt } from "./reports.js";
 import { Shapes } from "./shapes.js";
-import { type Download, downloader } from "./web.js";
 
 /** The first loading can be of many hundred alerts. */
 const LIMIT = 10 * 60_000;
 
 export interface AlertLayerOptions extends CapAlertsLayer {
-  readonly download: Download;
+  readonly web: Web;
   readonly everyMs: number;
   /** Is told when other alerts are shown. */
   readonly onChanged: () => void;
@@ -51,16 +51,16 @@ export class AlertLayer {
   readonly #stopped = new AbortController();
 
   constructor(options: AlertLayerOptions) {
-    const { name, title = name, feed, download, everyMs, languages = [], shapes = {} } = options;
+    const { name, title = name, feed, web, everyMs, languages = [], shapes = {} } = options;
     const [file, another] = Object.entries(shapes);
     if (another !== undefined) {
       throw new TypeError(`The layer "${name}" has shapes for more than one kind of code`);
     }
     this.title = title;
     this.#options = options;
-    this.#inbox = new Inbox(feed, download);
+    this.#inbox = new Inbox(feed, web);
     // It is a file of the application, which needs no way around.
-    this.#shapes = file && new Shapes(...file, downloader({}));
+    this.#shapes = file && new Shapes(...file, new Web());
     this.#maker = new ReportMaker({ languages });
     this.#reports = new ReportLayer(name, ALERT_FIELDS);
     this.#feed = new Feed({

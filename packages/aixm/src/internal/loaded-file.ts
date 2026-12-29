@@ -1,10 +1,9 @@
 /** One file: reads it, and knows how far it is. */
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { openSource, type Web } from "@map-worker/toolkit/loading";
 
 import type { AixmFile, AixmFileStatus, AixmStatus } from "../types.js";
 import { type ReadPiece, readPieces } from "./pieces.js";
-import { openSource } from "./source.js";
-import type { Web } from "./web.js";
 
 /** What is in a file, once all of it was read and joined with the others. */
 export interface Contents {

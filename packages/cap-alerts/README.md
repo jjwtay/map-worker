@@ -44,8 +44,8 @@ It loads the feed every 2 minutes, and then only the alerts that are new, 6 at o
 
 The National Weather Service of the United States allows requests of a page. Most other agencies do not (CORS). There are two ways around it:
 
-- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`.
-- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own. Its default export is a `CapAlertsFetcher`.
+- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`. Your own website is loaded without it.
+- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own. Its default export is a `Fetcher`. It gets every link, also those of your own website.
 
 ## Shapes for codes
 

@@ -1,12 +1,11 @@
 /** One file of a layer: reads it, and knows how far it is. */
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { union } from "@map-worker/toolkit/drawing";
+import { openSource, type Web } from "@map-worker/toolkit/loading";
 
 import type { GpxFile, GpxStatus } from "../types.js";
-import { union } from "./boxes.js";
 import { type GpxFeature, readFeatures } from "./read-features.js";
-import { openSource } from "./source.js";
 import type { Turns } from "./turns.js";
-import type { Web } from "./web.js";
 
 /** What the files of all layers have in common. */
 export interface Shared {

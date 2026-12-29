@@ -3,11 +3,11 @@
  * airport and a NOTAM that closes it, since each alone would look right and be wrong.
  */
 import type { AixmDocument } from "@aixm-ts/parser";
+import { Pace } from "@map-worker/toolkit/loading";
 
 import { type Converted, type Item, type Joined, keyOf, type Member } from "./items.js";
-import { Pace } from "./pace.js";
-import { ALWAYS, overlap } from "./stretch.js";
 import { type Piece, reread, textOf } from "./pieces.js";
+import { ALWAYS, overlap } from "./stretch.js";
 
 /** What the archive has to know of a file. */
 export interface ArchiveFile {
@@ -205,7 +205,9 @@ export class Archive {
       if (converted.missing.length > 0) {
         this.#unlinked.add(key);
       }
-      await pace.restIfTired();
+      if (pace.isTired()) {
+        await pace.rest();
+      }
     }
   }
 

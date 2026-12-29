@@ -1,10 +1,10 @@
 /** Files that link to each other, for tests. */
 import type { KmlNode } from "@map-worker/kml";
+import { Web } from "@map-worker/toolkit/loading";
 import { afterEach, expect, vi } from "vitest";
 
 import { LoadedFile } from "../src/internal/loaded-file.ts";
 import type { TreeNode } from "../src/internal/tree.ts";
-import { Web } from "../src/internal/web.ts";
 
 export const kml = (content: string): string =>
   `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${content}</Document></kml>`;

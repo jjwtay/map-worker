@@ -10,7 +10,7 @@ This repository houses `map-worker`: a map server that runs in a web worker, who
 - **`@map-worker/wmts`** (`packages/wmts`): WMTS on the core, with the grids, types and capabilities of wmts-ts.
 - **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
 - **`@map-worker/wfs`** (`packages/wfs`): WFS on the core: the features of layers, as typed objects without XML. It has no dependencies.
-- **`@map-worker/toolkit`** (`packages/toolkit`): what the layer plugins have in common: drawing, stores for features, and data that is loaded again. It has no dependencies.
+- **`@map-worker/toolkit`** (`packages/toolkit`): what the layer plugins have in common: drawing, stores for features, loading files, and data that is loaded again. It has no dependencies.
 - **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features, with the toolkit. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
 - **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts). [KMLPLAN.md](KMLPLAN.md) has its plan.
 - **`@map-worker/avwx`** (`packages/avwx`): a layer plugin that loads and draws the weather for aviation, with [avwx-ts](https://github.com/jjwtay/avwx-ts). [AVWXPLAN.md](AVWXPLAN.md) has its plan.
@@ -44,7 +44,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/wmts/            # WMTS, with the same structure
 ├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
 ├── packages/wfs/             # WFS, with the same structure as WMS
-├── packages/toolkit/         # What the layer plugins share: `drawing`, `store` and `live` for the worker, `index` has types only
+├── packages/toolkit/         # What the layer plugins share: `drawing`, `store`, `loading` and `live` for the worker, `index` has types only
 │   └── tests/                # Tests in Node.js, and of drawing and saving in browsers
 ├── packages/features/        # Vector features: `index` for the page, `plugin` for the worker
 ├── packages/kml/             # KML files: `index` for the page, `plugin` for the worker

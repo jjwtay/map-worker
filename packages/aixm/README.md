@@ -112,7 +112,10 @@ A click with the format `application/geo+json` gives the features at a pixel, an
 
 ## Files from other sites
 
-A site has to allow that a page of another one loads its files. Where it does not, give the address of a proxy of yours as `proxy`, with `{url}` where the link goes, or a module that downloads as `fetcher`. It exports an `AixmFetcher`.
+A site has to allow that a page of another one loads its files. Where it does not, there are two ways around it:
+
+- **`proxy`** is the address of a proxy of yours, with `{url}` where the link goes. Your own website is loaded without it.
+- **`fetcher`** is a module of yours that downloads, in place of a proxy. Its default export is a `Fetcher`. It gets every link, also those of your own website.
 
 ## What it does not do
 

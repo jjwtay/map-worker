@@ -1,10 +1,10 @@
 /** Finds the files of a layer: on a server, in a zip, or among those that the user has chosen. */
+import type { Web } from "@map-worker/toolkit/loading";
 import type { ReadRange } from "@shapefile-ts/parser";
 import { fflateAdapter } from "@shapefile-ts/zip-adapter-fflate";
 
 import type { ShapefileData } from "../types.js";
 import { loadWhole, openRemote } from "./remote-file.js";
-import type { Web } from "./web.js";
 
 /** A file that is in memory, or on the computer of the user. */
 type Content = Uint8Array<ArrayBuffer> | Blob;

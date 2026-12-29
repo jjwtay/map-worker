@@ -14,7 +14,8 @@ import {
 
 import type { Shape, StoreLayer } from "../store-types.js";
 import type { SavedLayer } from "./database.js";
-import { BoxIndex, overlaps } from "./box-index.js";
+import { BoxIndex } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { type Condition, conditionOf, smallest } from "./filter.js";
 import { invalidFeature } from "./invalid-feature.js";
 import { Pace } from "./pace.js";
@@ -25,8 +26,6 @@ type Properties = Readonly<Record<string, FeatureValue>>;
 
 /** What all features fulfill. */
 const ALL: Condition = { test: () => true, isSpatial: false };
-/** After how many features to look at the time. */
-const CHUNK = 8;
 
 /** A feature as it is kept. It is never changed, only replaced. */
 export interface Row {
@@ -174,9 +173,9 @@ export class MemoryLayer {
     const answer: (readonly Shape[])[] = [];
     for (const rows of found) {
       const shapes: Shape[] = [];
-      for (const [index, row] of rows.entries()) {
-        if (isSpatial && index % CHUNK === 0 && pace.isDue) {
-          await pace.pause();
+      for (const row of rows) {
+        if (isSpatial && pace.isTired()) {
+          await pace.rest();
         }
         const rule = conditions.findIndex(({ test }) => test(row) === true);
         if (rule !== -1) {
@@ -213,9 +212,9 @@ export class MemoryLayer {
       return inBox.filter((row) => condition.test(row) === true);
     }
     const found: Row[] = [];
-    for (const [index, row] of inBox.entries()) {
-      if (index % CHUNK === 0 && pace.isDue) {
-        await pace.pause();
+    for (const row of inBox) {
+      if (pace.isTired()) {
+        await pace.rest();
       }
       if (condition.test(row) === true) {
         found.push(row);

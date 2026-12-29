@@ -1,9 +1,9 @@
-import type { AixmFetcher } from "@map-worker/aixm";
+import type { Fetcher } from "@map-worker/aixm";
 
 import { messageOf, navaid } from "../../aixm-xml.ts";
 
 /** Gets what is on other sites in its own way. */
-const fetcher: AixmFetcher = async (url) =>
+const fetcher: Fetcher = async (url) =>
   url.endsWith("/there.xml")
     ? new Response(messageOf(navaid(1, "FAR", [0, 0])))
     : new Response("", { status: 404 });

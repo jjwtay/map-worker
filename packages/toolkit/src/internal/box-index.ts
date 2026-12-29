@@ -1,5 +1,7 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 
+import { overlaps } from "./boxes.js";
+
 /** Cells of the finest level are 0.0003 degrees, or 38 meters at the equator. */
 const FINEST = 20;
 const WORLD = 360;
@@ -23,10 +25,6 @@ function cellOf(value: number, level: number): number {
 
 function keyOf([west, south]: BoundingBox, level: number): number {
   return cellOf(west, level) * ROW + cellOf(south, level);
-}
-
-export function overlaps(a: BoundingBox, b: BoundingBox): boolean {
-  return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 }
 
 interface Boxed {

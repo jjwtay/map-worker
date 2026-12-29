@@ -1,18 +1,20 @@
 /** One file: its tree, its shapes, and how they look. */
 import type { BoundingBox, FeatureEdit } from "@map-worker/core/plugin";
-import type { Look } from "@map-worker/toolkit/drawing";
+import { type Look, union } from "@map-worker/toolkit/drawing";
+import { Web } from "@map-worker/toolkit/loading";
 import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 
 import type { KmlFile, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
 import { Activity, regionFor } from "./activity.js";
+import { type Archive, archiveLookup, Archives } from "./archives.js";
 import { Fields, FIRST_FIELDS } from "./fields.js";
-import { type Geometry, shapesOf, union } from "./geometry.js";
+import { FileImages } from "./file-images.js";
+import { type Geometry, shapesOf } from "./geometry.js";
 import type { Icon } from "./icon.js";
 import { Images } from "./images.js";
 import { KmlReader, type KmlSink } from "./kml-reader.js";
-import { Looks } from "./looks.js";
-import { boxOfRegion, type Region, regionOf, type View } from "./region.js";
 import { isSame, type Link, Links, type NewLink } from "./links.js";
+import { Looks } from "./looks.js";
 import { Origin } from "./origin.js";
 import {
   type GroundOverlay,
@@ -21,13 +23,11 @@ import {
   type Overlay,
   overlayOf,
 } from "./overlay.js";
-import { type Archive, archiveLookup, Archives } from "./archives.js";
-import { FileImages } from "./file-images.js";
 import { type Control, linkOf, refreshOf } from "./refresh-times.js";
+import { boxOfRegion, type Region, regionOf, type View } from "./region.js";
 import { titleOf } from "./title.js";
 import { match } from "./tree-match.js";
 import { allIn, isOn, KmlTree, type TreeNode } from "./tree.js";
-import { Web } from "./web.js";
 
 /** One node can have an area, lines and points, each with a look of its own. */
 interface Drawn {

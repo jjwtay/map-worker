@@ -1,6 +1,6 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { overlaps } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { boxOfEdge, type Edge, type Position } from "./edges.js";
 
 /** How many edges or smaller branches a branch has. */

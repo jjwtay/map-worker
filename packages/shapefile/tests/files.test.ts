@@ -1,9 +1,9 @@
+import { Web } from "@map-worker/toolkit/loading";
 import { type Attributes, writeShapefile } from "@shapefile-ts/parser";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findFiles } from "../src/internal/files.ts";
-import { Web } from "../src/internal/web.ts";
 import type { ShapefileData } from "../src/types.ts";
 import { namesOf, serveRanges } from "./range-server.ts";
 

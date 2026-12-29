@@ -11,8 +11,6 @@ import {
   type RenderRequest,
   type RequestMessage,
 } from "@map-worker/core/plugin";
-
-import type { FoundFeature } from "@map-worker/toolkit";
 import {
   checkRules,
   CLICK_TOLERANCE,
@@ -21,6 +19,7 @@ import {
   farthest,
   fromDegrees,
   LayerStyles,
+  pixelBox,
   projectionOf,
   resolutionOf,
   type ScaleStyle,
@@ -30,6 +29,7 @@ import {
 } from "@map-worker/toolkit/drawing";
 import {
   type FeatureStore,
+  foundFeatures,
   MemoryStore,
   SavedStore,
   type SavedStoreLayer,
@@ -130,27 +130,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   ): Promise<Found | undefined> {
     const { layer, i, j, featureCount: count } = request;
     const style = this.#styleFor(request);
-    const [west, , , north] = request.bbox;
-    const [width, height] = [
-      (request.bbox[2] - west) / request.width,
-      (north - request.bbox[1]) / request.height,
-    ];
-    const bbox = [
-      west + i * width,
-      north - (j + 1) * height,
-      west + (i + 1) * width,
-      north - j * height,
-    ] as const;
-    const near = await this.#shapes(request, bbox, CLICK_TOLERANCE, style, signal);
+    const near = await this.#shapes(request, pixelBox(request), CLICK_TOLERANCE, style, signal);
     const ids = shapesAt(near, style.looks, request, { i, j, count });
-    if (ids.length === 0) {
-      return undefined;
-    }
-    const page = await this.#store.query({ layer, ids, limit: ids.length }, signal);
-    const features = page.features
-      .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((feature): FoundFeature => ({ type: "Feature", ...feature }));
-    return { type: "FeatureCollection", features };
+    return foundFeatures(this.#store, { layer, ids }, signal);
   }
 
   /** Says what the styles of a layer mean, with the titles of its rules. */

@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/kml. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureStyle, FoundFeature } from "@map-worker/toolkit";
+import type { FeatureStyle, FoundFeatures } from "@map-worker/toolkit";
 
 /** A KML or KMZ file. It becomes one layer. */
 export interface KmlFile {
@@ -51,12 +51,6 @@ export type KmlStatus =
       /** Why, for people. What was read before that stays on the map. */
       readonly message: string;
     };
-
-/**
- * The default export of a module that downloads files and images from other sites, such as through a
- * proxy with a login. It runs in the worker, and gets complete addresses only.
- */
-export type KmlFetcher = (url: string, init: { readonly signal: AbortSignal }) => Promise<Response>;
 
 /** A document, folder, placemark or anything else in a file, without what is in it. */
 export interface KmlNode {
@@ -191,9 +185,6 @@ export interface KmlContract extends PluginContract {
       };
   readonly info: {
     /** What is at a pixel, the topmost first. The `node` of each is in its properties. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

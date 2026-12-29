@@ -14,24 +14,24 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
+import type { NamedStyle } from "@map-worker/toolkit";
 import {
   CLICK_TOLERANCE,
   DRAWABLE_CRSS,
   drawShapes,
   farthest,
-  shapesAt,
+  pixelBox,
   SeenArea,
   SeenDots,
+  shapesAt,
 } from "@map-worker/toolkit/drawing";
-
-import type { NamedStyle } from "@map-worker/toolkit";
+import { Web } from "@map-worker/toolkit/loading";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
+import { importProjector } from "./import-projector.js";
 import { Layer } from "./layer.js";
 import type { Shared } from "./loaded-file.js";
-import { importFunction } from "./modules.js";
-import { Web } from "./web.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
 type Answer = RequestAnswer<ShapefileContract, RequestType<ShapefileContract>>;
@@ -59,12 +59,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** Begins to load the layers of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { layers = [], proxy, ...urls } = this.#options ?? {};
-    const [fetcher, projector] = await Promise.all([
-      importFunction("fetcher", urls.fetcher),
-      importFunction("projector", urls.projector),
+    const { layers = [], proxy, fetcher, projector: url } = this.#options ?? {};
+    const [web, projector] = await Promise.all([
+      Web.open({ proxy, fetcher }),
+      importProjector(url),
     ]);
-    this.#shared = { ...this.#shared, web: new Web({ proxy, fetcher }), projector };
+    this.#shared = { ...this.#shared, web, projector };
     for (const layer of layers.map((source) => this.#add(source))) {
       layer.start();
     }
@@ -108,13 +108,10 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     request: InfoRequest<"application/geo+json">,
     signal: AbortSignal,
   ): Promise<Found | undefined> {
-    const { bbox, width, height, i, j, featureCount } = request;
+    const { i, j, featureCount } = request;
     const layer = this.#layerOf(request.layer);
     const style = layer.styleAt(request);
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const area = new SeenArea(request, pixel, farthest(style.looks) + CLICK_TOLERANCE);
+    const area = new SeenArea(request, pixelBox(request), farthest(style.looks) + CLICK_TOLERANCE);
     const near = await layer.shapes(request, style, area, signal);
     // A multipatch has several shapes with the same id, so all are looked at before counting them.
     const all = shapesAt(near, style.looks, request, { i, j, count: near.length });

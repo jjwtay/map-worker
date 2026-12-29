@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/cap-alerts. */
 import type { PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeature } from "@map-worker/toolkit";
+import type { FoundFeatures } from "@map-worker/toolkit";
 
 /** A layer with the alerts of a feed. */
 export interface CapAlertsLayer {
@@ -73,21 +73,12 @@ export type CapAlertsStatus =
       readonly retryAt: string;
     };
 
-/**
- * The default export of a module that downloads the feed and the alerts, such as through a proxy with a
- * login. It runs in the worker, and gets complete addresses.
- */
-export type CapAlertsFetcher = (
-  url: string,
-  init: { readonly signal: AbortSignal },
-) => Promise<Response>;
-
 /** The options as the worker gets them. `capAlerts` makes them, with complete URLs. */
 export interface CapAlertsWorkerOptions {
   readonly layers: readonly CapAlertsLayer[];
   /** The address of a proxy, with `{url}` where the link goes. */
   readonly proxy?: string;
-  /** The complete URL of a module whose default export is a {@link CapAlertsFetcher}. */
+  /** The complete URL of a module whose default export is a `Fetcher`. */
   readonly fetcher?: string;
   readonly refreshMinutes?: number;
 }
@@ -116,9 +107,6 @@ export interface CapAlertsContract extends PluginContract {
   };
   readonly info: {
     /** The alerts at a pixel, the topmost first. */
-    readonly "application/geo+json": {
-      readonly type: "FeatureCollection";
-      readonly features: readonly FoundFeature[];
-    };
+    readonly "application/geo+json": FoundFeatures;
   };
 }

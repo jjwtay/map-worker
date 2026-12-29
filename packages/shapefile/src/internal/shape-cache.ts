@@ -1,8 +1,9 @@
 /** The shapes of a large file that were read so far. */
 import type { BoundingBox } from "@map-worker/core/plugin";
+import { overlaps } from "@map-worker/toolkit/drawing";
 
+import { contains } from "./boxes.js";
 import type { Budget } from "./budget.js";
-import { contains, overlaps } from "./boxes.js";
 import type { Prepared } from "./prepare.js";
 
 /** About what a shape needs besides its positions. */

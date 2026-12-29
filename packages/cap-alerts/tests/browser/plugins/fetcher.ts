@@ -1,4 +1,4 @@
-import type { CapAlertsFetcher } from "@map-worker/cap-alerts";
+import type { Fetcher } from "@map-worker/cap-alerts";
 
 import { alertXml, feedXml, type TestAlert } from "../../alert-xml.ts";
 
@@ -18,7 +18,7 @@ const FILES: ReadonlyMap<string, string> = new Map(
   Object.entries(ALERTS).map(([name, alert]) => [`https://a.example/${name}`, alertXml(alert)]),
 );
 
-const fetcher: CapAlertsFetcher = async (url) => {
+const fetcher: Fetcher = async (url) => {
   const file = url.endsWith("/feed")
     ? feedXml(Object.fromEntries([...FILES.keys()].map((link) => [link, "2026-12-28T00:00:00Z"])))
     : FILES.get(url);

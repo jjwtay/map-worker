@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { zipSync, strToU8 } from "fflate";
+import { gzipSync, strToU8, zipSync } from "fflate";
 
 import { LoadedFile } from "../src/internal/loaded-file.ts";
 import type { KmlNode } from "@map-worker/kml";
@@ -151,6 +151,12 @@ describe("LoadedFile", () => {
     const file = await load(new Uint8Array(archive));
     expect(await strokes(file)).toEqual(["rgb(255 0 0 / 1)", WHITE]);
     expect(file.status).toMatchObject({ type: "loaded", missingStyles: 1 });
+  });
+
+  it("unpacks a file that is compressed with gzip", async () => {
+    const file = await load(new Uint8Array(gzipSync(strToU8(kml(point("A") + point("B"))))));
+    expect(file.status).toMatchObject({ type: "loaded" });
+    expect(file.nodes(0, 0, 10).nodes.map(({ name }) => name)).toEqual(["A", "B"]);
   });
 
   it("splits a placemark with several kinds of geometry", async () => {

@@ -1,6 +1,9 @@
 /** One shapefile: opens it, and gives its shapes and the attributes of its records. */
 import type { BoundingBox, FeatureDescription, FeatureField } from "@map-worker/core/plugin";
 import type { NamedStyle } from "@map-worker/toolkit";
+import { checkRules, type SymbolKind, union } from "@map-worker/toolkit/drawing";
+import { Pace, type Web } from "@map-worker/toolkit/loading";
+import { PROPERTY_FILTERS, propertyTest } from "@map-worker/toolkit/store";
 import {
   type Attributes,
   openShapefile,
@@ -15,21 +18,16 @@ import type {
   ShapefileProjector,
   ShapefileStatus,
 } from "../types.js";
-import { checkRules, type SymbolKind } from "@map-worker/toolkit/drawing";
-import { PROPERTY_FILTERS, propertyTest } from "@map-worker/toolkit/store";
 import type { Budget } from "./budget.js";
-import { union } from "./boxes.js";
 import { type Files, findFiles, type TableFiles } from "./files.js";
-import { Pace } from "./pace.js";
 import { PartShapes } from "./part-shapes.js";
 import { type Placement, placementOf } from "./placement.js";
 import { prepare, type Prepared } from "./prepare.js";
 import { fieldsOf } from "./record-fields.js";
-import { FileChanged } from "./remote-file.js";
 import { Records } from "./records.js";
+import { FileChanged } from "./remote-file.js";
 import { type Filters, RuleChoice } from "./rule-choice.js";
 import { type ShapeSource, wholeShapes } from "./shape-source.js";
-import type { Web } from "./web.js";
 
 /** What is usual, and no problem: files that are not needed, and guesses that are mostly right. */
 const USUAL: ReadonlySet<string> = new Set(["missingIndex", "guessedEncoding", "missingMemos"]);

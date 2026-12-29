@@ -1,7 +1,7 @@
+import { Web } from "@map-worker/toolkit/loading";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FileChanged, openRemote, type RemoteOptions } from "../src/internal/remote-file.ts";
-import { Web } from "../src/internal/web.ts";
 import { type Served, serveRanges } from "./range-server.ts";
 
 const { signal } = new AbortController();

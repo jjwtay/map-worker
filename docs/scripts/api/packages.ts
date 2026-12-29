@@ -96,6 +96,13 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
       "For layer plugins of your own with reports that come and go, which run in the worker.",
   },
   {
+    name: "@map-worker/toolkit/loading",
+    slug: "toolkit-loading",
+    dir: "packages/toolkit",
+    entry: "src/loading.ts",
+    description: "For layer plugins of your own that load files, which run in the worker.",
+  },
+  {
     name: "@map-worker/toolkit/store",
     slug: "toolkit-store",
     dir: "packages/toolkit",

@@ -1,5 +1,5 @@
 /** Loads the files from GitHub, and their indexes, which are not there, from this demo. */
-import type { ShapefileFetcher } from "@map-worker/shapefile";
+import type { Fetcher } from "@map-worker/shapefile";
 
 import { INDEXED, nameOf } from "../files.js";
 
@@ -7,7 +7,7 @@ import { INDEXED, nameOf } from "../files.js";
 const PUBLIC = new URL(import.meta.env.DEV ? "../" : "./", import.meta.url);
 const NAMES: ReadonlySet<string> = new Set(INDEXED.map(nameOf));
 
-const fetcher: ShapefileFetcher = async (url, init) => {
+const fetcher: Fetcher = async (url, init) => {
   if (!url.endsWith(".qix")) {
     return fetch(url, init);
   }

@@ -2,7 +2,7 @@
  * Takes the place of an agency: it gives a feed and alerts that are made up, and says so in each. Their
  * times are from when the worker began. The worker loads this as its `fetcher`.
  */
-import type { CapAlertsFetcher } from "@map-worker/cap-alerts";
+import type { Fetcher } from "@map-worker/cap-alerts";
 
 interface Example {
   readonly event: string;
@@ -150,7 +150,7 @@ const feed = `<?xml version="1.0" encoding="UTF-8"?>
   .join("")}</feed>`;
 
 /** Nothing is asked of any server. */
-const examples: CapAlertsFetcher = async (url) => {
+const examples: Fetcher = async (url) => {
   const file = url === FEED ? feed : FILES.get(url);
   return new Response(file ?? null, { status: file === undefined ? 404 : 200 });
 };

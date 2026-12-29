@@ -44,8 +44,8 @@ await client.addLayers(weather);
 
 The Aviation Weather Center does not allow requests of a page (CORS). There are three ways around it:
 
-- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`.
-- **`fetcher`** is a module of yours, in place of a proxy. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own:
+- **`proxy`** is an address with `{url}` where the link goes, such as `https://example.com/proxy?url={url}`. Your own website is loaded without it.
+- **`fetcher`** is a module of yours, in place of a proxy. It gets every link, also those of your own website. The worker imports it, so it has no `document`, and a bundler has to keep it as a file of its own:
 
 ```ts
 // my-fetcher.js

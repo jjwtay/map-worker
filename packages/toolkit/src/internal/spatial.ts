@@ -6,7 +6,7 @@ import {
   MapWorkerError,
 } from "@map-worker/core/plugin";
 
-import { overlaps } from "./box-index.js";
+import { overlaps } from "./boxes.js";
 import { boxOfEdge, type Edges, edgesOf, meet } from "./edges.js";
 import { areNear, marginsOf } from "./sphere.js";
 import { isInside, isInsideEdges, isWithin, type Prepared, prepareEdges } from "./within.js";

@@ -212,7 +212,7 @@ describe("a link that refreshes", () => {
     });
     await open(kml(fresh("b", B)));
     await wait(61);
-    await vi.waitFor(() => expect(caches).toEqual([undefined, "no-cache"]));
+    await vi.waitFor(() => expect(caches).toEqual(["default", "no-cache"]));
   });
 
   it("keeps the files that links in it have loaded", async () => {

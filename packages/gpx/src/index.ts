@@ -4,10 +4,10 @@
 export { gpx, type GpxOptions } from "./internal/gpx.js";
 export type {
   GpxContract,
-  GpxFetcher,
   GpxFile,
   GpxFileStatus,
   GpxLayer,
   GpxProfile,
   GpxStatus,
 } from "./types.js";
+export type { Fetcher } from "@map-worker/toolkit";

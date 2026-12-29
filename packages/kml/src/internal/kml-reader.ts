@@ -11,16 +11,15 @@ import {
 } from "@kml-ts/parser";
 import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
 import { yieldToMessages } from "@map-worker/core/plugin";
+import { bytesOf, openSource, type Web } from "@map-worker/toolkit/loading";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { KmlFile } from "../types.js";
+import type { Archive } from "./archives.js";
+import type { Geometry } from "./geometry.js";
 import type { KmlStyle } from "./looks.js";
 import type { GroundOverlay, KmlFeature, NetworkLink } from "./overlay.js";
-import type { Archive } from "./archives.js";
-import type { Control } from "./refresh-times.js";
-import { bytesOf, openSource } from "./source.js";
-import type { Web } from "./web.js";
-import type { Geometry } from "./geometry.js";
+import { type Control, expiryOf } from "./refresh-times.js";
 
 type Selectors = Parameters<KmlStyleResolver>[0];
 
@@ -82,6 +81,11 @@ function goesOn(before: KmlFeature, now: KmlFeature): boolean {
   return before.kind === now.kind && before.name === now.name && before.id === now.id;
 }
 
+/** Whether these are the first bytes of a zip archive. Names can be wrong. */
+function isZip(start: Uint8Array): boolean {
+  return [0x50, 0x4b, 3, 4].every((byte, index) => start[index] === byte);
+}
+
 export class KmlReader<Node> {
   readonly #sink: KmlSink<Node>;
   readonly #web: Web;
@@ -119,12 +123,15 @@ export class KmlReader<Node> {
     signal: AbortSignal,
     { within, isAgain }: { readonly within?: Archive | undefined; readonly isAgain?: boolean } = {},
   ): Promise<Control> {
-    const opened = await openSource(source, this.#web, this.#sink.bytes, signal, isAgain);
-    const { chunks, isKmz, total } = opened;
-    let { expires } = opened;
+    const { chunks, start, headers, total } = await openSource(source.data, this.#web, {
+      onBytes: this.#sink.bytes,
+      signal,
+      isAgain: isAgain === true,
+    });
+    let expires = headers && expiryOf(headers, Date.now());
     let least: number | undefined;
-    this.#sink.total(total);
-    const archive = isKmz ? await bytesOf(chunks) : undefined;
+    this.#sink.total(total ?? source.bytes);
+    const archive = isZip(start) ? await bytesOf(chunks) : undefined;
     // Only the table of contents is read here, and a file when it is needed.
     const own = archive === undefined ? undefined : await fflateAdapter.read(archive);
     const entries = own ?? within?.entries;

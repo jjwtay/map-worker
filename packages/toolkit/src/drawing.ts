@@ -15,6 +15,7 @@ export type {
 export { paintArea } from "./internal/area-paint.js";
 export { areaPainter } from "./internal/area-painter.js";
 export { areaSymbol } from "./internal/area-symbol.js";
+export { overlaps, pixelBox, union } from "./internal/boxes.js";
 export { contextOf, pixelsOf } from "./internal/canvas.js";
 export { drawLabel, labelSize } from "./internal/label.js";
 export { labelPlace } from "./internal/label-place.js";

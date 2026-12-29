@@ -4,10 +4,10 @@
 export { aixm, type AixmOptions } from "./internal/aixm.js";
 export type {
   AixmContract,
-  AixmFetcher,
   AixmFile,
   AixmFileStatus,
   AixmLayer,
   AixmStatus,
   ChartColors,
 } from "./types.js";
+export type { Fetcher } from "@map-worker/toolkit";

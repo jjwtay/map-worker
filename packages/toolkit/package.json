@@ -1,7 +1,7 @@
 {
   "name": "@map-worker/toolkit",
   "version": "0.17.0",
-  "description": "What layer plugins for @map-worker/core have in common: drawing shapes, labels and symbols, stores for features, and data that is loaded again.",
+  "description": "What layer plugins for @map-worker/core have in common: drawing shapes, labels and symbols, stores for features, loading files, and data that is loaded again.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -30,6 +30,11 @@
       "@map-worker/source": "./src/live.ts",
       "types": "./dist/live.d.ts",
       "import": "./dist/live.js"
+    },
+    "./loading": {
+      "@map-worker/source": "./src/loading.ts",
+      "types": "./dist/loading.d.ts",
+      "import": "./dist/loading.js"
     },
     "./store": {
       "@map-worker/source": "./src/store.ts",
