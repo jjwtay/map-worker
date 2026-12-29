@@ -86,6 +86,7 @@ Both are small, and useful without this package too.
 
 - **Files belong to the plugin, and not to a layer,** other than for GPX: one file has everything, and links go from one to another. Each layer says which `types` it has.
 - **`load`, `remove` and `status`** as in `gpx`, with `proxy`, `fetcher`, `maxBytes`, and files with gzip.
+- **`show`** hides a file or shows it again, as it does in KML for a folder. It stays loaded, but its features and its changes are gone meanwhile. So the files of two countries, or single NOTAMs, can be switched without a layer for each.
 - **A digital NOTAM is a file like any other.** Its changes go into the features of the other files, also when it comes first.
 - **`date`** is the moment that is shown, by default now. The request `date` changes it. Without a date, the state changes by itself when something begins or ends, with the timer of `features/live`.
 - **The text of the members stays in memory,** to read again what a NOTAM or another date changes. The objects of the parser need far more: with all of them, 49 MB of XML were 473 MB.
@@ -162,7 +163,7 @@ Each step is a pull request, with tests first:
 
 ## To decide
 
-1. **Files belong to the plugin,** and layers choose types. Recommended.
+1. **Files belong to the plugin,** and layers choose types. **Agreed,** with the request `show` for a single file.
 2. **All three versions of AIXM,** for 296 kB. Recommended, since a page mostly does not know what it gets.
 3. **The two additions go into `aixm-ts`** before the package. Recommended.
 4. **NOTAMs are in the first version.** Recommended: they are what the demo is about, and the examples can be read already.
