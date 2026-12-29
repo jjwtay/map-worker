@@ -47,6 +47,13 @@ export interface AixmLayer {
    * close.
    */
   readonly maxScaleDenominators?: Readonly<Record<string, number>>;
+  /**
+   * Whether what is temporary is marked, such as an airport that a NOTAM closes: with an orange ring
+   * around a symbol, and an orange band along an area or a line.
+   *
+   * @defaultValue `true`
+   */
+  readonly marksChanges?: boolean;
 }
 
 /** How the loading of a file goes. */
@@ -101,6 +108,8 @@ export interface AixmContract extends PluginContract {
   readonly options: {
     readonly layers: readonly AixmLayer[];
     readonly files?: readonly AixmFile[];
+    /** The moment that is shown. Without it, it is now, and the map changes by itself. */
+    readonly date?: Date;
     /** The address of a proxy, with `{url}` where the link goes. */
     readonly proxy?: string;
     /** The complete URL of a module that downloads, which the worker imports. */
@@ -125,6 +134,11 @@ export interface AixmContract extends PluginContract {
       readonly message: { readonly file: string; readonly shown: boolean };
       readonly answer: void;
     };
+    /**
+     * Shows the state at a moment. Without a `date`, it is now again, and the map changes by itself. It
+     * is answered when the layers have changed.
+     */
+    readonly date: { readonly message: { readonly date?: Date }; readonly answer: void };
     /** Says how far each file is, in the order in which they were added. */
     readonly status: {
       readonly message: Readonly<Record<never, never>>;

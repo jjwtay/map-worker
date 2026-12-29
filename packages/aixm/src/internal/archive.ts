@@ -6,6 +6,7 @@ import type { AixmDocument } from "@aixm-ts/parser";
 
 import { type Converted, type Item, type Joined, keyOf, type Member } from "./items.js";
 import { Pace } from "./pace.js";
+import { ALWAYS, overlap } from "./stretch.js";
 import { type Piece, reread, textOf } from "./pieces.js";
 
 /** What the archive has to know of a file. */
@@ -33,7 +34,7 @@ interface FileParts {
 
 /** How many pieces are kept as objects while features are joined. */
 const MOST_READ = 8;
-const NOTHING: Converted = { items: [], problems: 0, missing: [] };
+const NOTHING: Converted = { stretch: ALWAYS, items: [], problems: 0, missing: [] };
 
 /** Reads pieces again, and keeps the last ones for a moment. */
 class Rereader {
@@ -73,6 +74,7 @@ class Rereader {
 
 export class Archive {
   readonly #convert: (joined: Joined) => Converted;
+  #date: Date;
   readonly #files = new Map<ArchiveFile, FileParts>();
   readonly #known = new Map<string, Known>();
   /** What has to be converted again, by the key. */
@@ -81,9 +83,34 @@ export class Archive {
   readonly #unlinked = new Set<string>();
   #hasGrown = false;
 
-  /** @param convert - Makes the items of a feature. */
-  constructor(convert: (joined: Joined) => Converted) {
-    this.#convert = convert;
+  /**
+   * @param convert - Makes the items of a feature for a moment.
+   * @param date - The moment.
+   */
+  constructor(convert: (joined: Joined, date: Date) => Converted, date: Date) {
+    this.#convert = (joined) => convert(joined, this.#date);
+    this.#date = date;
+  }
+
+  /** Goes to another moment. What is different then waits for {@link settle}. */
+  at(date: Date): void {
+    this.#date = date;
+    const time = date.getTime();
+    for (const [key, { converted }] of this.#known) {
+      const { from, until } = converted.stretch;
+      if (time < from || time >= until) {
+        this.#waiting.add(key);
+      }
+    }
+  }
+
+  /** When something changes next by itself, in milliseconds. */
+  get nextChange(): number | undefined {
+    let next = ALWAYS.until;
+    for (const { converted } of this.#known.values()) {
+      next = Math.min(next, converted.stretch.until);
+    }
+    return next === ALWAYS.until ? undefined : next;
   }
 
   /**
@@ -111,7 +138,13 @@ export class Archive {
         this.#waiting.add(key);
         continue;
       }
-      known.converted = this.#convert({ key, file: piece.file.id, document, members, others: [] });
+      known.converted = this.#convert({
+        key,
+        files: members.map(() => piece.file.id),
+        document,
+        members,
+        others: [],
+      });
       if (known.converted.missing.length > 0) {
         this.#waiting.add(key);
       }
@@ -155,17 +188,20 @@ export class Archive {
     const reader = new Rereader();
     const pace = new Pace(signal);
     for (const key of this.#waiting) {
+      // What changes while links are looked for makes it wait again, at the end.
+      this.#waiting.delete(key);
       const known = this.#known.get(key);
       if (known === undefined) {
-        this.#waiting.delete(key);
         continue;
       }
-      const converted = await this.#joined(key, known.places, reader, pace);
-      // It can have changed while links were looked for.
-      if (this.#known.get(key) === known) {
-        known.converted = converted;
-        this.#waiting.delete(key);
+      let converted: Converted;
+      try {
+        converted = await this.#joined(key, known.places, reader, pace);
+      } catch (error) {
+        this.#waiting.add(key);
+        throw error;
       }
+      known.converted = converted;
       if (converted.missing.length > 0) {
         this.#unlinked.add(key);
       }
@@ -201,7 +237,7 @@ export class Archive {
     const shown = places.filter(({ piece }) => this.#files.get(piece.file)?.isShown);
     const documents = shown.map(({ piece, index }) => {
       const document = reader.document(piece);
-      return { piece, document, member: document.message.hasMember[index] };
+      return { file: piece.file, document, member: document.message.hasMember[index] };
     });
     // The parser has types of its own for each version, so only members of the same one fit.
     const versions = [...new Set(documents.map(({ document }) => document.version))];
@@ -212,13 +248,14 @@ export class Archive {
       if (first === undefined) {
         continue;
       }
-      const { document, piece } = first;
+      const { document } = first;
       const members = own.flatMap(({ member }) => member ?? []);
-      const joined = { key, file: piece.file.id, document, members };
+      const files = own.flatMap(({ member, file }) => (member === undefined ? [] : [file.id]));
+      const joined = { key, files, document, members };
       const converted = this.#convert({ ...joined, others: [] });
       if (converted.missing.length > 0) {
         const linked = new Set<Piece>();
-        for (const from of new Set(own.map((one) => one.piece.file))) {
+        for (const from of new Set(own.map(({ file }) => file))) {
           for (const id of converted.missing) {
             const found = await reader.pieceWith(id, this.#partsOf(from), pace);
             if (found !== undefined) {
@@ -237,6 +274,7 @@ export class Archive {
       all.push(converted);
     }
     return {
+      stretch: all.map(({ stretch }) => stretch).reduce(overlap, ALWAYS),
       items: all.flatMap(({ items }) => items),
       problems: all.reduce((sum, { problems }) => sum + problems, 0),
       missing: all.flatMap(({ missing }) => missing),

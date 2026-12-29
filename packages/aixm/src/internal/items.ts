@@ -5,6 +5,7 @@ import type { ChartFeature } from "@aixm-ts/symbols";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
 import { type Fields, fieldsOf } from "./fields.js";
+import { type Stretch, stretchOf } from "./stretch.js";
 import { valueAt } from "./values.js";
 
 export interface Item {
@@ -27,7 +28,8 @@ export type Member = AixmDocument["message"]["hasMember"][number];
 /** The members of one feature, and others that they can have links to. */
 export interface Joined {
   readonly key: string;
-  readonly file: string;
+  /** The names of the files that the members are from, in the same order. */
+  readonly files: readonly string[];
   /** What the members are read as, and the message around them. */
   readonly document: AixmDocument;
   readonly members: readonly Member[];
@@ -35,6 +37,8 @@ export interface Joined {
 }
 
 export interface Converted {
+  /** When all of this is the same. */
+  readonly stretch: Stretch;
   readonly items: readonly Item[];
   readonly problems: number;
   /** The ids of geometries that there are links to, and that are not here. */
@@ -80,7 +84,9 @@ const isDrawable = (geometry: object | null): geometry is FeatureGeometry | null
 
 /** Converts the state of a feature at a moment. There is no item when it has none then. */
 export function itemsOf(joined: Joined, date: Date): Converted {
-  const { key, file, document, members, others } = joined;
+  const { key, files, document, members, others } = joined;
+  const { stretch, baseline } = stretchOf(members, date);
+  const file = files[baseline] ?? "";
   let [problems, isBroken] = [0, false];
   const message = { ...document.message, hasMember: [...members, ...others] };
   // All members were read as the version of the document.
@@ -100,6 +106,7 @@ export function itemsOf(joined: Joined, date: Date): Converted {
     return identifier === undefined ? others.length === 0 || key.includes("#") : identifier === key;
   });
   return {
+    stretch,
     items: own.flatMap(({ geometry, properties }, index): readonly Item[] =>
       isDrawable(geometry)
         ? [
@@ -108,7 +115,7 @@ export function itemsOf(joined: Joined, date: Date): Converted {
               key,
               type: properties["@type"],
               geometry,
-              fields: fieldsOf(file, properties),
+              fields: fieldsOf(file, properties, stretch),
               place: properties["@geometry"],
               links: linksOf(properties),
             },

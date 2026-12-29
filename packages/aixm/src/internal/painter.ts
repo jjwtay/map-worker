@@ -14,6 +14,7 @@ import {
 import type { DrawnReport } from "@map-worker/features/live";
 
 import { drawEdges } from "./edges.js";
+import { MARK_ROOM, markShapes, markSymbols, ringOf } from "./marks.js";
 import type { AixmReport, PointReport, ShapeReport } from "./reports.js";
 import { denominatorOf } from "./scales.js";
 import { placeTexts, type TextOwner } from "./texts.js";
@@ -33,12 +34,21 @@ function ownerOf(report: PointReport | ShapeReport): TextOwner {
   const { size, anchor = [size.width / 2, size.height / 2], rank, text } = report;
   const [longitude = 0, latitude = 0] = report.geometry.coordinates;
   const [x, y] = anchor;
+  const ring = ringOf(report);
+  const box = report.isMarked
+    ? ([
+        ring.x - ring.radius,
+        ring.y - ring.radius,
+        ring.x + ring.radius,
+        ring.y + ring.radius,
+      ] as const)
+    : ([-x, -y, size.width - x, size.height - y] as const);
   return {
     id,
     text,
     order: -rank,
     at: [longitude, latitude],
-    box: [-x, -y, size.width - x, size.height - y],
+    box,
   };
 }
 
@@ -94,11 +104,13 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
       areas.show(shapes);
       symbols.show(points);
       texts.clear();
-      reach = Math.max(areas.reach(), symbols.reach());
+      reach = Math.max(areas.reach(), symbols.reach()) + MARK_ROOM;
       for (const report of shown) {
         const { width, height } = labelSize(isShape(report) ? report.chart.text : report.text);
         // Beside a symbol, a text begins where the symbol ends.
-        const from = isPoint(report) ? Math.max(report.size.width, report.size.height) : 0;
+        const from = isPoint(report)
+          ? Math.max(report.size.width, report.size.height) + MARK_ROOM
+          : 0;
         reach = Math.max(reach, from + width, from + height);
       }
     },
@@ -115,9 +127,19 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         shapes.map(({ report }) => report),
         view,
       );
+      markShapes(
+        context,
+        shapes.map(({ report }) => report),
+        view,
+      );
       if (points.length > 0) {
         context.drawImage(await symbols.draw(points, view, signal), 0, 0);
       }
+      markSymbols(
+        context,
+        points.map(({ report }) => report),
+        view,
+      );
       const { toX, toY } = pixelsOf(view);
       const { pixelRatio } = view;
       for (const { report } of [...shapes, ...points]) {

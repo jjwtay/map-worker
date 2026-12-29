@@ -71,7 +71,7 @@ export class Layer {
         next.set(item.id, before);
       } else {
         isDifferent = true;
-        const report = reportOf(item, role, this.#source.colors);
+        const report = reportOf(item, role, this.#source);
         next.set(item.id, { item, role: roleKey, report });
         await pace.restIfTired();
       }

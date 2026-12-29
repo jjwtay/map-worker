@@ -100,7 +100,7 @@ Both are useful without this package too. [The issue](https://github.com/jjwtay/
 - **Texts are placed as in `avwx`:** none covers another of its layer.
 - **Each type has the scale from which it is shown,** such as lights of runways only from close. Otherwise all 5,102 features are on top of each other. An option of the layer changes it.
 - **`colors`** as in `aixm-ts`, such as magenta lines.
-- **What is temporary is marked:** a ring around a symbol, and a second line along an area, in a color of its own that the charts do not have. An option turns it off.
+- **What is temporary is marked:** a ring around a symbol, and a band along an area or a line, in a color of its own that the charts do not have. An option turns it off.
 - **A legend** with what the types of the layer look like.
 
 ## Clicks and WFS
@@ -158,8 +158,8 @@ Each step is a pull request, with tests first:
 
 1. **Done: `parseAixmStream` and the box of `edgePath` in `aixm-ts`,** and its release.
 2. **Done: the drawing of symbols** from `avwx` to `features/drawing`. The images of `avwx` stay the same.
-3. **The package:** loading, layers, symbols and areas, texts and scales, clicks and WFS. Then a file of a real country is measured.
-4. **Time:** the date, NOTAMs, and the changes by themselves.
+3. **Done: the package:** loading, layers, symbols and areas, texts and scales, clicks and WFS. Then a file of a real country is measured.
+4. **Done: time:** the date, NOTAMs, and the changes by themselves.
 5. **The legend, the demo and the documentation.** Then the release.
 
 ## Decided

@@ -16,6 +16,13 @@ export interface AixmOptions {
    */
   readonly files?: readonly AixmFile[];
   /**
+   * The moment that is shown, since a file can have several states of a feature, and NOTAMs are only
+   * for a time. The request `date` changes it.
+   *
+   * @defaultValue None: it is now, and the map changes by itself when something begins or ends.
+   */
+  readonly date?: Date;
+  /**
    * The address of a proxy, for downloads from sites that do not allow requests of the page (CORS):
    * a complete one, or one that begins with `/`. It has `{url}` where the link goes, such as
    * `https://example.com/proxy?url={url}`. The proxy sees every file that is loaded through it.
@@ -72,6 +79,7 @@ export function aixm({
   url,
   layers,
   files,
+  date,
   proxy,
   fetcher,
   maxBytes,
@@ -82,6 +90,7 @@ export function aixm({
       options: {
         layers,
         ...(files !== undefined && { files: files.map(forWorker) }),
+        ...(date !== undefined && { date }),
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
         ...(maxBytes !== undefined && { maxBytes }),

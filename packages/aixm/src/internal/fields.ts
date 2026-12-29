@@ -4,6 +4,7 @@ import { chartStyle, chartSymbol } from "@aixm-ts/symbols";
 import type { FeatureField, FeatureValue } from "@map-worker/core/plugin";
 
 import { limitOf } from "./limits.js";
+import type { Stretch } from "./stretch.js";
 import { parentAt, textAt } from "./values.js";
 
 /** The type of each field, in their order. */
@@ -21,6 +22,8 @@ const TYPES = {
   upperFeet: "number",
   isChanged: "boolean",
   changes: "string",
+  validFrom: "dateTime",
+  validTo: "dateTime",
   // As JSON.
   properties: "string",
 } as const satisfies Readonly<Record<string, FeatureField["type"]>>;
@@ -38,8 +41,16 @@ const words = (type: string): string => {
   return [first, ...others.map((word) => word.toLowerCase())].join(" ");
 };
 
+/** `null` when it is open, and for a year that has no text. */
+const timeText = (time: number): string | null =>
+  Math.abs(time) <= 8.64e15 ? new Date(time).toISOString() : null;
+
 /** Makes the fields of a feature of a file. */
-export function fieldsOf(file: string, properties: AixmProperties): Fields {
+export function fieldsOf(
+  file: string,
+  properties: AixmProperties,
+  { from, until }: Stretch,
+): Fields {
   const {
     "@type": type,
     "@identifier": identifier,
@@ -68,6 +79,8 @@ export function fieldsOf(file: string, properties: AixmProperties): Fields {
     upperFeet: upper.feet,
     isChanged: changes.length > 0,
     changes: changes.length > 0 ? changes.join(", ") : null,
+    validFrom: timeText(from),
+    validTo: timeText(until),
     properties: JSON.stringify(
       Object.fromEntries(Object.entries(properties).filter(([key]) => !key.startsWith("@"))),
     ),

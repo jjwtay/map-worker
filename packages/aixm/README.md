@@ -54,7 +54,20 @@ const files = await data.request({ type: "status" });
 
 - **`load`** is answered at once. `message` events say how far each file is: `loading`, `loaded` or `failed`.
 - **`show`** hides a file or shows it again. It stays loaded, but its features and its changes are gone meanwhile.
-- **A digital NOTAM is a file like any other.** What it changes is put into the features of the other files, in any order. It counts when it is in force at the time when it is read.
+
+## Time and NOTAMs
+
+**A digital NOTAM is a file like any other.** What it changes is put into the features of the other files, in any order, for as long as it is in force.
+
+```ts
+await data.request({ type: "date", date: new Date("2027-03-01T12:00:00Z") });
+await data.request({ type: "date" }); // Now, and later what is now then.
+```
+
+- **Without a date, it is now,** and the map changes by itself when something begins or ends. `date` of `aixm` is the one to begin with.
+- **What is temporary is marked in orange:** with a ring around a symbol, and a band along an area or a line. `marksChanges: false` of a layer turns that off.
+- **Not all that changes has a place.** A NOTAM that closes a runway changes a `RunwayDirection`, which only WFS finds, with `isChanged`. Nothing is marked on the map then.
+- **A new area that is only there for a time is not marked,** since it changes nothing. Its `validTo` says when it ends.
 - **Schedules are not evaluated,** such as "Mondays, 8 to 12". The feature has them in `properties`.
 
 ## Layers
@@ -78,6 +91,7 @@ A click with the format `application/geo+json` gives the features at a pixel, an
 | `lower`, `upper`         | The limits as text, such as `5000 FT MSL`                  |
 | `lowerFeet`, `upperFeet` | The same as numbers, whatever they are measured from       |
 | `isChanged`, `changes`   | Whether something of it is temporary, and which properties |
+| `validFrom`, `validTo`   | From when to when all of this is the same. `null` is open  |
 | `properties`             | All that the file says of it, as JSON                      |
 
 ## Files from other sites

@@ -159,16 +159,20 @@ export const airspace = ({
     ],
   });
 
-/** A NOTAM that gives a navaid another designator in 2026 and later. */
-export const renamed = (id: number, designator: string): string =>
+/** A NOTAM that gives a feature another designator, in 2026 and later unless it says otherwise. */
+export const renamed = (
+  id: number,
+  designator: string,
+  { type = "Navaid", begin = "2026-01-01T00:00:00Z", end = "2199-01-01T00:00:00Z" } = {},
+): string =>
   memberOf({
-    type: "Navaid",
+    type,
     id,
     slices: [
       {
         isDelta: true,
-        begin: "2026-01-01T00:00:00Z",
-        end: "2199-01-01T00:00:00Z",
+        begin,
+        end,
         content: `<aixm:designator>${designator}</aixm:designator>`,
       },
     ],

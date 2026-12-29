@@ -24,7 +24,7 @@ const { signal } = new AbortController();
 
 /** Reads files one after the other, with a piece for each member. */
 class Reader {
-  readonly archive = new Archive((joined) => itemsOf(joined, DATE));
+  readonly archive = new Archive(itemsOf, DATE);
   readonly files = new Map<string, ArchiveFile>();
 
   async read(id: string, xml: string): Promise<void> {
@@ -33,6 +33,11 @@ class Reader {
     for await (const { piece, document } of readPieces([xml], { file, pieceLength: 1 })) {
       this.archive.add(piece, document);
     }
+    await this.archive.settle(signal);
+  }
+
+  async at(date: string): Promise<void> {
+    this.archive.at(new Date(date));
     await this.archive.settle(signal);
   }
 
@@ -95,6 +100,26 @@ describe("the archive", () => {
     reader.archive.remove(reader.file("0"));
     await reader.archive.settle(signal);
     expect(reader.names).toEqual([]);
+  });
+
+  it("does not lose a change that comes while it looks for a link", async () => {
+    const link = edged('<gml:curveMember xlink:href="#shared"/>');
+    const reader = await readAll(
+      messageOf(
+        airspace({ id: 1, designator: "OLD", surface: link }),
+        airspace({ id: 2, designator: "OWN", surface: edged(curveOf("shared", square(5))) }),
+      ),
+    );
+    const change = messageOf(renamed(1, "NEW", { type: "Airspace" }));
+    const { value: read } = await readPieces([change], { file: { id: "b" } }).next();
+    if (read === undefined) throw new Error("no piece");
+    reader.archive.show(reader.file("0"), false);
+    reader.archive.show(reader.file("0"), true);
+    const settled = reader.archive.settle(signal);
+    reader.archive.add(read.piece, read.document);
+    await settled;
+    await reader.archive.settle(signal);
+    expect(reader.names).toEqual(["NEW", "OWN"]);
   });
 
   it("keeps the items that nothing changed", async () => {
@@ -160,6 +185,84 @@ describe("the archive", () => {
       [`${uuidOf(1)}.1`, "Polygon"],
       [uuidOf(2), undefined],
     ]);
+  });
+});
+
+describe("the date", () => {
+  const begin = "2026-05-01T00:00:00Z";
+  const end = "2026-07-01T00:00:00Z";
+  const files = [
+    messageOf(navaid(1, "OLD", [1, 2]), navaid(2, "B", [3, 4])),
+    messageOf(renamed(1, "NEW", { begin, end })),
+  ];
+
+  it("chooses the state, and keeps what is the same then", async () => {
+    const reader = await readAll(...files);
+    expect(reader.names).toEqual(["NEW", "B"]);
+    const [, other] = reader.archive.items();
+    await reader.at("2026-04-30T23:59:59Z");
+    expect(reader.names).toEqual(["OLD", "B"]);
+    // It is valid from its begin on, and without its end.
+    await reader.at(begin);
+    expect(reader.names).toEqual(["NEW", "B"]);
+    await reader.at(end);
+    expect(reader.names).toEqual(["OLD", "B"]);
+    expect([...reader.archive.items()][1]).toBe(other);
+    await reader.at("2019-01-01T00:00:00Z");
+    expect(reader.names).toEqual([]);
+  });
+
+  it("says when something changes next", async () => {
+    const reader = await readAll(...files);
+    expect(reader.archive.nextChange).toBe(Date.parse(end));
+    await reader.at("2026-04-01T00:00:00Z");
+    expect(reader.archive.nextChange).toBe(Date.parse(begin));
+    await reader.at("2019-01-01T00:00:00Z");
+    expect(reader.archive.nextChange).toBe(Date.parse("2020-01-01T00:00:00Z"));
+    await reader.at(end);
+    expect(reader.archive.nextChange).toBeUndefined();
+  });
+
+  it("is in the fields, as when the state begins and ends", async () => {
+    const reader = await readAll(...files);
+    const valid = () =>
+      [...reader.archive.items()].map(({ fields }) => [fields.validFrom, fields.validTo]);
+    const start = "2020-01-01T00:00:00.000Z";
+    const [from, to] = [new Date(begin).toISOString(), new Date(end).toISOString()];
+    expect(valid()).toEqual([
+      [from, to],
+      [start, null],
+    ]);
+    await reader.at("2026-04-01T00:00:00Z");
+    expect(valid()[0]).toEqual([start, from]);
+  });
+
+  it("does not count a change that was cancelled", async () => {
+    const change = renamed(1, "NEW", { begin, end }).replace(
+      "</aixm:interpretation>",
+      "</aixm:interpretation><aixm:sequenceNumber>7</aixm:sequenceNumber>",
+    );
+    const cancelled = change
+      .replace(/<gml:validTime>[^]*<\/gml:validTime>/, '<gml:validTime xsi:nil="true"/>')
+      .replace(
+        "</aixm:sequenceNumber>",
+        "</aixm:sequenceNumber><aixm:correctionNumber>1</aixm:correctionNumber>",
+      )
+      .replaceAll(/gml:id="x/g, 'gml:id="y');
+    const [first = ""] = files;
+    const xsi = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"';
+    const reader = await readAll(
+      first,
+      messageOf(change),
+      messageOf(cancelled).replace(" xmlns:m", ` ${xsi} xmlns:m`),
+    );
+    expect(reader.names).toEqual(["OLD", "B"]);
+    expect(reader.archive.nextChange).toBeUndefined();
+  });
+
+  it("does not matter for the file, which is that of the feature and not of its change", async () => {
+    const reader = await readAll(...files.toReversed());
+    expect([...reader.archive.items()].map(({ fields }) => fields.file)).toEqual(["1", "1"]);
   });
 });
 

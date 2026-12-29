@@ -1,6 +1,5 @@
 /** How an item looks in a layer. */
 import {
-  type ChartColors,
   type ChartFeature,
   type ChartRole,
   type ChartStyle,
@@ -11,10 +10,13 @@ import {
 import { type AreaReport, labelPlace, type SymbolReport } from "@map-worker/features/drawing";
 import type { Report } from "@map-worker/features/live";
 
+import type { AixmLayer } from "../types.js";
 import type { Item } from "./items.js";
 
 interface Typed {
   readonly type: string;
+  /** Whether it has the mark for what is temporary. */
+  readonly isMarked: boolean;
 }
 
 /** A symbol at a place, with a text beside it. */
@@ -61,15 +63,18 @@ const colorOf = ({ marks }: ChartSymbol): string => {
   return last?.stroke ?? last?.fill ?? "#000000";
 };
 
-/** Makes the report of an item for a layer with some colors. */
+/** Makes the report of an item for a layer. */
 export function reportOf(
   { id, type, geometry, fields, place }: Item,
   role: ChartRole | undefined,
-  colors: Partial<ChartColors> | undefined,
+  { colors, marksChanges = true }: Pick<AixmLayer, "colors" | "marksChanges">,
 ): AixmReport {
-  const report = { id, geometry, properties: fields, type };
-  // The symbol of a navaid shows its equipment, which is at the same place.
-  if (geometry === null || role?.isEquipment === true) {
+  const isMarked = marksChanges && fields.isChanged === true;
+  const report = { id, geometry, properties: fields, type, isMarked };
+  // The symbol of a navaid shows its equipment, which is at the same place. When only the equipment is
+  // out of service, nothing but its mark says that.
+  const isHidden = role?.isEquipment === true;
+  if (geometry === null || (isHidden && !isMarked)) {
     return { ...report, draws: "nothing" };
   }
   const feature: ChartFeature = {
@@ -88,11 +93,12 @@ export function reportOf(
           draws: "symbol",
           size: { width: symbol.width, height: symbol.height },
           anchor: symbol.anchor,
-          symbol: () => symbol,
-          imageKey: symbol.key,
+          // Without its marks, it still has the room for the ring around it.
+          symbol: () => (isHidden ? { ...symbol, marks: [] } : symbol),
+          imageKey: isHidden ? `no ${symbol.key}` : symbol.key,
           rank: RANKS.get(type) ?? 0,
           time: 0,
-          text: symbol.text,
+          text: isHidden ? "" : symbol.text,
           color: colorOf(symbol),
         };
   }

@@ -15,6 +15,7 @@ export default defineConfig({
     include: [
       "@aixm-ts/geojson",
       "@aixm-ts/parser",
+      "@aixm-ts/parser/features",
       "@aixm-ts/symbols",
       "@avwx-ts/awc-parser/gairmet",
       "@avwx-ts/awc-parser/metar",
