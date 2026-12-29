@@ -1,0 +1,333 @@
+import {
+  aixm,
+  type AixmContract,
+  type AixmFile,
+  type AixmFileStatus,
+  type AixmLayer,
+  type AixmOptions,
+} from "@map-worker/aixm";
+import { type BoundingBox, MapWorker } from "@map-worker/core";
+import { wfs } from "@map-worker/wfs";
+import { wms } from "@map-worker/wms";
+import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
+
+import {
+  airspace,
+  memberOf,
+  messageOf,
+  navaid,
+  renamed,
+  ring,
+  segmentFrom,
+  square,
+  uuidOf,
+  waypoint,
+} from "../aixm-xml.ts";
+
+/** Not written in one go, because Vite would replace a URL that it recognizes. */
+const here = import.meta.url;
+const plugin = (name: string) => new URL(`./plugins/${name}.ts`, here).href;
+/** 20 pixels for each degree, with 0 and 0 at the pixel 200. */
+const NEAR: BoundingBox = [-10, -10, 10, 10];
+/** That is far away for points. */
+const maxScaleDenominators = { Navaid: Infinity, DesignatedPoint: Infinity };
+type Found = AixmContract["info"]["application/geo+json"];
+type Pixels = (x: number, y: number) => readonly number[];
+
+const fileOf = (id: string, ...members: readonly string[]): AixmFile => ({
+  id,
+  data: new Blob([messageOf(...members)]),
+});
+
+interface Start extends Partial<Omit<AixmOptions, "layers">> {
+  readonly layers?: readonly AixmLayer[];
+}
+
+async function start({ layers = [{ name: "all", maxScaleDenominators }], ...more }: Start = {}) {
+  const worker = new MapWorker();
+  onTestFinished(() => worker.close());
+  const data = await worker.use(aixm({ url: plugin("entry"), layers, ...more }));
+  const [maps, features] = await Promise.all([
+    worker.addProtocol(wms()),
+    worker.addProtocol(wfs()),
+  ]);
+  await Promise.all([maps.addLayers(data), features.addLayers(data)]);
+  const settled = async (): Promise<readonly AixmFileStatus[]> => {
+    let all: readonly AixmFileStatus[] = [];
+    await vi.waitFor(
+      async () => {
+        all = await data.request({ type: "status" });
+        expect(all.some(({ status }) => status.type === "loading")).toBe(false);
+      },
+      { timeout: 10_000 },
+    );
+    return all;
+  };
+  const load = async (...files: readonly AixmFile[]) => {
+    await data.request({ type: "load", files });
+    return settled();
+  };
+  const view = { crs: "EPSG:4326", bbox: NEAR, width: 400, height: 400 } as const;
+  const imageOf = async (layer = "all", bbox = NEAR): Promise<ImageData> => {
+    const { image } = await maps.getMap({ layers: [layer], ...view, bbox });
+    const context = new OffscreenCanvas(400, 400).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    return context?.getImageData(0, 0, 400, 400) ?? new ImageData(400, 400);
+  };
+  const click = async (i: number, j: number, layer = "all") => {
+    const { answers } = await maps.getFeatureInfo({
+      layers: [layer],
+      ...view,
+      i,
+      j,
+      infoFormat: "application/geo+json",
+      featureCount: 9,
+    });
+    return answers
+      .flatMap(({ content }) => (content as Found).features)
+      .map(({ properties }) => properties.designator);
+  };
+  const designators = async (typeName = "all") =>
+    (await features.getFeature({ typeName })).features.map(
+      ({ properties }) => properties.designator,
+    );
+  return { worker, data, maps, features, settled, load, imageOf, click, designators };
+}
+
+const pixelsOf =
+  ({ data, width }: ImageData): Pixels =>
+  (x, y) =>
+    Array.from(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
+
+/** How many pixels in a part of an image are drawn. */
+function drawnIn(
+  { data, width }: ImageData,
+  [left, top, right, bottom]: BoundingBox = [0, 0, 400, 400],
+): number {
+  let count = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      count += (data[(y * width + x) * 4 + 3] ?? 0) > 60 ? 1 : 0;
+    }
+  }
+  return count;
+}
+
+describe("the AIXM plugin", () => {
+  it("draws a navaid with its text, and finds it", async () => {
+    const { settled, imageOf, click } = await start({
+      files: [fileOf("a", navaid(1, "KAV", [0, 0]))],
+    });
+    expect(await settled()).toMatchObject([
+      {
+        file: "a",
+        shown: true,
+        status: { type: "loaded", features: 1, problems: 0, bbox: [0, 0, 0, 0] },
+      },
+    ]);
+    const image = await imageOf();
+    expect(drawnIn(image, [184, 184, 216, 216])).toBeGreaterThan(80);
+    // The text is to the right.
+    expect(drawnIn(image, [218, 190, 250, 210])).toBeGreaterThan(40);
+    expect(drawnIn(image, [150, 150, 180, 250])).toBe(0);
+    expect([await click(200, 200), await click(300, 300)]).toEqual([["KAV"], []]);
+  });
+
+  it("draws a danger area with slanted lines on its inside, and its text", async () => {
+    const { settled, imageOf, click } = await start({
+      files: [fileOf("a", airspace({ id: 1, designator: "EAD4" }))],
+    });
+    await settled();
+    const image = await imageOf();
+    // From 100 to 300: lines inside of the edge, and nothing outside.
+    expect(drawnIn(image, [102, 140, 107, 260])).toBeGreaterThan(80);
+    expect(drawnIn(image, [90, 140, 98, 260])).toBe(0);
+    expect(drawnIn(image, [170, 170, 230, 230])).toBeGreaterThan(60);
+    expect(await click(100, 200)).toEqual(["EAD4"]);
+  });
+
+  it("has edges that fit from image to image", async () => {
+    const { settled, imageOf } = await start({
+      files: [fileOf("a", airspace({ id: 1, designator: "", surface: ring(square(5)) }))],
+    });
+    await settled();
+    const [whole, moved] = [await imageOf(), await imageOf("all", [-5, -10, 15, 10])];
+    let different = 0;
+    // The right side of the first is the left side of the second, 100 pixels further.
+    for (let y = 95; y < 305; y += 1) {
+      for (let x = 110; x < 390; x += 1) {
+        const [a = 0, b = 0] = [pixelsOf(whole)(x, y)[3], pixelsOf(moved)(x - 100, y)[3]];
+        different += Math.abs(a - b) > 40 ? 1 : 0;
+      }
+    }
+    expect(different).toBe(0);
+  });
+
+  it("has the types of each layer, in WFS too", async () => {
+    const { load, imageOf, designators, features } = await start({
+      layers: [
+        { name: "areas", title: "Airspaces", types: ["Airspace"] },
+        { name: "points", types: ["Navaid", "DesignatedPoint"], maxScaleDenominators },
+      ],
+    });
+    await load(
+      fileOf("a", airspace({ id: 1, designator: "D1" }), navaid(2, "N1", [8, 8])),
+      fileOf("b", waypoint(3, "P1", [-8, 8])),
+    );
+    expect([await designators("areas"), await designators("points")]).toEqual([
+      ["D1"],
+      ["N1", "P1"],
+    ]);
+    expect(drawnIn(await imageOf("areas"), [340, 20, 400, 60])).toBe(0);
+    expect(drawnIn(await imageOf("points"), [340, 20, 400, 60])).toBeGreaterThan(40);
+    const found = await features.getFeature({
+      typeName: "areas",
+      filter: { op: "<", field: "upperFeet", value: 6000 },
+    });
+    expect(found.features).toMatchObject([
+      { properties: { type: "Airspace", kind: "D", lower: "GND", upper: "5000 FT MSL" } },
+    ]);
+  });
+
+  it("applies a NOTAM of another file, and takes it back when it is hidden or removed", async () => {
+    const { data, load, designators } = await start({
+      files: [fileOf("country", navaid(1, "OLD", [0, 0]))],
+    });
+    await load(fileOf("notam", renamed(1, "NEW")));
+    expect(await designators()).toEqual(["NEW"]);
+    await data.request({ type: "show", file: "notam", shown: false });
+    expect(await designators()).toEqual(["OLD"]);
+    expect(await data.request({ type: "status" })).toMatchObject([
+      { file: "country", shown: true },
+      { file: "notam", shown: false },
+    ]);
+    await data.request({ type: "show", file: "notam", shown: true });
+    expect(await designators()).toEqual(["NEW"]);
+    await data.request({ type: "remove", file: "notam" });
+    expect(await designators()).toEqual(["OLD"]);
+    await data.request({ type: "remove", file: "country" });
+    expect(await designators()).toEqual([]);
+  });
+
+  it("fills a point where reports are compulsory, also when the route comes later", async () => {
+    const { load, imageOf } = await start({
+      layers: [{ name: "all", types: ["DesignatedPoint"], maxScaleDenominators }],
+    });
+    await load(fileOf("points", waypoint(1, "", [0, 0])));
+    // It is an outline with a light middle before.
+    const redAt = async () => pixelsOf(await imageOf())(200, 202)[0];
+    expect(await redAt()).toBeGreaterThan(200);
+    await load(
+      fileOf(
+        "routes",
+        segmentFrom(2, 1, [
+          [0, 0],
+          [5, 5],
+        ]),
+      ),
+    );
+    expect(await redAt()).toBeLessThan(100);
+  });
+
+  it("draws a VOR of a navaid once, but WFS has both", async () => {
+    const withVor = navaid(1, "KAV", [0, 0]).replace(
+      "<aixm:location>",
+      `<aixm:navaidEquipment><aixm:NavaidComponent gml:id="c">
+        <aixm:theNavaidEquipment xlink:href="urn:uuid:${uuidOf(2)}"/>
+      </aixm:NavaidComponent></aixm:navaidEquipment><aixm:location>`,
+    );
+    const vor = memberOf({
+      type: "VOR",
+      id: 2,
+      slices: [
+        {
+          content: `<aixm:designator>VOR</aixm:designator><aixm:location>
+            <aixm:ElevatedPoint srsName="urn:ogc:def:crs:EPSG::4326" gml:id="p">
+              <gml:pos>0 0</gml:pos></aixm:ElevatedPoint></aixm:location>`,
+        },
+      ],
+    });
+    const { settled, click, designators } = await start({ files: [fileOf("a", withVor, vor)] });
+    await settled();
+    expect([await click(200, 200), await designators()]).toEqual([["KAV"], ["KAV", "VOR"]]);
+  });
+
+  it("draws a type from its scale on, which an option changes", async () => {
+    const obstacle = navaid(1, "", [0, 0])
+      .replaceAll("aixm:Navaid", "aixm:DesignatedPoint")
+      .replace("<aixm:type>VOR</aixm:type>", "")
+      .replaceAll("ElevatedPoint", "Point");
+    const { settled, imageOf, click } = await start({
+      layers: [
+        { name: "usual" },
+        { name: "never", maxScaleDenominators: { DesignatedPoint: 1 } },
+        { name: "always", maxScaleDenominators: { DesignatedPoint: Infinity } },
+      ],
+      files: [fileOf("a", obstacle)],
+    });
+    await settled();
+    const close: BoundingBox = [-0.5, -0.5, 0.5, 0.5];
+    expect(drawnIn(await imageOf("usual", close))).toBeGreaterThan(40);
+    expect(drawnIn(await imageOf("usual"))).toBe(0);
+    expect(drawnIn(await imageOf("always"))).toBeGreaterThan(40);
+    expect(drawnIn(await imageOf("never", close))).toBe(0);
+    expect([await click(200, 200, "usual"), await click(200, 200, "always")]).toEqual([[], [null]]);
+  });
+
+  it("has the colors of a layer", async () => {
+    const { settled, imageOf } = await start({
+      layers: [{ name: "all", colors: { lines: "#ff0000" } }],
+      files: [fileOf("a", airspace({ id: 1, designator: "D" }))],
+    });
+    await settled();
+    expect(pixelsOf(await imageOf())(100, 200).slice(0, 3)).toEqual([255, 0, 0]);
+  });
+
+  it("says why a file cannot be loaded, and keeps the others", async () => {
+    const { load, designators } = await start({ files: [fileOf("a", navaid(1, "A", [0, 0]))] });
+    const all = await load(
+      { id: "kml", data: new Blob(["<kml/>"]) },
+      { id: "gone", data: new URL("/gone.xml", here).href },
+    );
+    expect(all.map(({ status }) => status)).toMatchObject([
+      { type: "loaded" },
+      { type: "failed", features: 0, message: expect.stringContaining("AIXMBasicMessage") },
+      { type: "failed", message: expect.any(String) },
+    ]);
+    expect(await designators()).toEqual(["A"]);
+  });
+
+  it("rejects what cannot be right", async () => {
+    const { data } = await start({ files: [fileOf("a", navaid(1, "A", [0, 0]))] });
+    const again = data.request({ type: "load", files: [fileOf("b"), fileOf("a")] });
+    await expect(again).rejects.toThrow('There is a file "a" already');
+    await expect(
+      data.request({ type: "load", files: [{ id: "c", data: "relative.xml" }] }),
+    ).rejects.toThrow("not a complete address");
+    await expect(data.request({ type: "remove", file: "b" })).rejects.toThrow('no file "b"');
+    await expect(start({ layers: [{ name: "x" }, { name: "x" }] })).rejects.toThrow("two layers");
+  });
+
+  it("loads from other sites with a fetcher", async () => {
+    const { settled, designators } = await start({
+      fetcher: plugin("fetcher"),
+      files: [{ id: "far", data: "https://other.example/there.xml" }],
+    });
+    await settled();
+    expect(await designators()).toEqual(["FAR"]);
+  });
+
+  it("tells how far the files are, and has types for it", async () => {
+    const { data, load } = await start();
+    const heard: string[] = [];
+    data.on("message", (event) => {
+      heard.push(`${event.file} ${event.status.type}`);
+    });
+    await load(fileOf("a", navaid(1, "A", [0, 0])));
+    await vi.waitFor(() => expect(heard).toContain("a loaded"));
+    expectTypeOf<AixmContract["requests"]["show"]["message"]>().toEqualTypeOf<{
+      readonly file: string;
+      readonly shown: boolean;
+    }>();
+  });
+});
