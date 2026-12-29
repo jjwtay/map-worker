@@ -12,18 +12,25 @@ import { overlaps } from "./boxes.js";
 import { boxAround, PIECE, piecesOf, type Prepared } from "./prepare.js";
 import { Lines } from "./wkb.js";
 
-/** The pixels of an image that have a dot. More of them on the same one would not be seen. */
+/** The pixels of an image that have a dot. More of the same on one of them would not be seen. */
 export class Dots {
-  readonly #taken = new Set<number>();
+  /** By the pixel, the rule of the topmost dot. */
+  readonly #rules = new Map<number, number>();
 
-  /** Whether the pixel had none so far. It has one after that. */
-  take(column: number, row: number): boolean {
+  /** Whether the topmost dot of the pixel had another rule, or there was none. It has one then. */
+  take(column: number, row: number, rule: number): boolean {
     // Images are far smaller than this, and what is outside of them is not asked for.
     const key = column * 2 ** 24 + row;
-    const isFree = !this.#taken.has(key);
-    this.#taken.add(key);
+    const isFree = this.#rules.get(key) !== rule;
+    this.#rules.set(key, rule);
     return isFree;
   }
+}
+
+/** The dots of an image, and the rule of a shape. */
+export interface RuledDots {
+  readonly dots: Dots;
+  readonly rule: number;
 }
 
 /** A part of an image, and how small something in it can be to be seen. */
@@ -85,9 +92,9 @@ function addDot(
   kind: Prepared["kind"],
   [west, south, east, north]: BoundingBox,
   area: SeenArea,
-  dots: Dots | undefined,
+  ruled: RuledDots | undefined,
 ): void {
-  if (dots !== undefined && !dots.take(...area.pixel(west, north))) {
+  if (ruled !== undefined && !ruled.dots.take(...area.pixel(west, north), ruled.rule)) {
     return;
   }
   lines.begin();
@@ -151,10 +158,14 @@ function addPoints(lines: Lines, { positions }: Prepared, { box }: SeenArea): vo
 /**
  * Gives what can be seen of a shape, or nothing. It looks the same as all of it.
  *
- * @param dots - Those of the image, to draw only one of all tiny shapes on a pixel. Without it, each
+ * @param ruled - The dots of the image, to draw only one of all tiny shapes on a pixel. Without it, each
  * is there, as a click needs it.
  */
-export function visibleWkb(shape: Prepared, area: SeenArea, dots?: Dots): Uint8Array | undefined {
+export function visibleWkb(
+  shape: Prepared,
+  area: SeenArea,
+  ruled?: RuledDots,
+): Uint8Array | undefined {
   const { kind, box, parts, positions, pieces } = shape;
   if (!overlaps(box, area.box)) {
     return undefined;
@@ -163,7 +174,7 @@ export function visibleWkb(shape: Prepared, area: SeenArea, dots?: Dots): Uint8A
   if (kind === "point") {
     addPoints(lines, shape, area);
   } else if (area.isTiny(box)) {
-    addDot(lines, kind, box, area, dots);
+    addDot(lines, kind, box, area, ruled);
   } else {
     let firstPiece = 0;
     for (const [index, from] of parts.entries()) {
@@ -172,7 +183,7 @@ export function visibleWkb(shape: Prepared, area: SeenArea, dots?: Dots): Uint8A
       const partBox = parts.length === 1 ? box : boxAround(pieces, firstPiece, nextPiece);
       if (overlaps(partBox, area.box)) {
         if (area.isTiny(partBox)) {
-          addDot(lines, kind, partBox, area, dots);
+          addDot(lines, kind, partBox, area, ruled);
         } else {
           addLine(lines, shape, { from, to, firstPiece }, area);
         }

@@ -14,6 +14,8 @@ import type {
   ShapefileProjector,
   ShapefileStatus,
 } from "../types.js";
+import { checkRules, type SymbolKind } from "@map-worker/features/drawing";
+import { PROPERTY_FILTERS, propertyTest } from "@map-worker/features/store";
 import type { Budget } from "./budget.js";
 import { union } from "./boxes.js";
 import { type Files, findFiles, type TableFiles } from "./files.js";
@@ -21,8 +23,10 @@ import { Pace } from "./pace.js";
 import { PartShapes } from "./part-shapes.js";
 import { type Placement, placementOf } from "./placement.js";
 import { prepare, type Prepared } from "./prepare.js";
+import { fieldsOf } from "./record-fields.js";
 import { FileChanged } from "./remote-file.js";
 import { Records } from "./records.js";
+import { type Filters, RuleChoice } from "./rule-choice.js";
 import { type ShapeSource, wholeShapes } from "./shape-source.js";
 import type { Web } from "./web.js";
 
@@ -57,6 +61,17 @@ class Problems {
   }
 }
 
+/** What a file needs to know of its layer. */
+export type FileDetails = Partial<
+  Pick<ShapefileLayerDetails, "name" | "encoding" | "requests" | "rules">
+>;
+
+/** A shape to draw, and the place of its rule among those of the scale. */
+export interface Ruled {
+  readonly shape: Prepared;
+  readonly rule: number;
+}
+
 interface Opened {
   readonly source: ShapeSource;
   readonly shapes: number;
@@ -69,6 +84,9 @@ interface Opened {
   readonly table: OpenShapefile | undefined;
   /** The records, for WFS. */
   readonly records: Records;
+  readonly rules: RuleChoice;
+  /** What its symbol in a legend is. */
+  readonly kind: SymbolKind;
 }
 
 const areDegrees = ([west, south, east, north]: BoundingBox): boolean =>
@@ -79,6 +97,18 @@ function checkPlace(prj: string | undefined, bbox: BoundingBox | undefined): voi
     throw new Error(
       "There is no .prj that says where the shapes are, and their positions are not degrees",
     );
+  }
+}
+
+function kindOf(type: OpenShapefile["type"]): SymbolKind {
+  switch (type) {
+    case "point":
+    case "multipoint":
+      return "point";
+    case "polyline":
+      return "line";
+    default:
+      return "area";
   }
 }
 
@@ -95,7 +125,7 @@ function statedBox({ box, type }: OpenShapefile): BoundingBox | undefined {
 
 export class LoadedFile {
   readonly #data: ShapefileData;
-  readonly #details: Pick<ShapefileLayerDetails, "encoding" | "requests">;
+  readonly #details: FileDetails;
   readonly #shared: Shared;
   readonly #onChange: (isNew: boolean) => void;
   readonly #stop = new AbortController();
@@ -111,7 +141,7 @@ export class LoadedFile {
    */
   constructor(
     data: ShapefileData,
-    details: Pick<ShapefileLayerDetails, "encoding" | "requests">,
+    details: FileDetails,
     shared: Shared,
     onChange: (isNew: boolean) => void,
   ) {
@@ -152,9 +182,29 @@ export class LoadedFile {
     this.#opened?.source.dispose();
   }
 
-  /** The shapes that touch a box in degrees. There are none before it is loaded. */
-  async near(box: BoundingBox, signal: AbortSignal, isAhead = false): Promise<readonly Prepared[]> {
-    return (await this.#use(async ({ source }) => source.near(box, signal, isAhead))) ?? [];
+  /**
+   * The shapes that touch a box in degrees and fit a rule. There are none before it is loaded.
+   *
+   * @param filters - Those of the rules at the scale of the image, if the layer has any.
+   */
+  async near(
+    box: BoundingBox,
+    signal: AbortSignal,
+    { filters, isAhead = false }: { readonly filters?: Filters; readonly isAhead?: boolean } = {},
+  ): Promise<readonly Ruled[]> {
+    const found = await this.#use(async ({ source, rules }) => {
+      const shapes = await source.near(box, signal, isAhead);
+      const ruleOf = await rules.of(
+        shapes.map(({ number }) => number),
+        filters,
+        signal,
+      );
+      return shapes.flatMap((shape): readonly Ruled[] => {
+        const rule = ruleOf(shape.number);
+        return rule === undefined ? [] : [{ shape, rule }];
+      });
+    });
+    return found ?? [];
   }
 
   /** The attributes of a record. Nothing for one that is deleted. */
@@ -179,10 +229,19 @@ export class LoadedFile {
    * @throws Error with a message for people when it cannot be loaded.
    */
   async withRecords<T>(work: (records: Records) => Promise<T>, signal: AbortSignal): Promise<T> {
+    return this.#whenOpened(async ({ records }) => work(records), signal);
+  }
+
+  /** What its symbol in a legend is. Waits as {@link withRecords} does. */
+  async kind(signal: AbortSignal): Promise<SymbolKind> {
+    return this.#whenOpened(async ({ kind }) => kind, signal);
+  }
+
+  async #whenOpened<T>(work: (opened: Opened) => Promise<T>, signal: AbortSignal): Promise<T> {
     this.start();
     await this.#opening;
     signal.throwIfAborted();
-    const done = await this.#use(async ({ records }) => ({ answer: await work(records) }));
+    const done = await this.#use(async (opened) => ({ answer: await work(opened) }));
     if (done === undefined) {
       const status = this.#status;
       throw new Error(status.type === "failed" ? status.message : "The file is not loaded");
@@ -295,6 +354,11 @@ export class LoadedFile {
     const { warning, isConverted, hasFailed } = placement;
     const toFile = place?.toFile;
     const table = await opening;
+    const { name = "", rules = [] } = this.#details;
+    const fields = fieldsOf(table?.fields ?? []);
+    await checkRules({ name, rules }, { fields, filters: PROPERTY_FILTERS }, async (filter) =>
+      propertyTest(filter, fields),
+    );
     const source = shapes?.source ?? new PartShapes(file, this.#shared.budget, toFile, isConverted);
     const { qix, sbn } = files.shapes;
     const isSlow =
@@ -305,6 +369,8 @@ export class LoadedFile {
     return {
       source,
       records: new Records({ file, table, source, toFile, isConverted }),
+      rules: new RuleChoice(rules, table, fields, file.count),
+      kind: kindOf(file.type),
       shapes: shapes?.count ?? file.count,
       bbox,
       problems,

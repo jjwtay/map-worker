@@ -40,6 +40,7 @@ function rulesAt(rules: readonly Rule[], scale: number): readonly Rule[] {
   return rules.filter(({ from, to }) => from <= scale && scale < to);
 }
 
+/** The style and the rules of a layer. */
 export class LayerStyle {
   readonly #only: Look;
   /** For the legend of a layer without rules. */
@@ -48,7 +49,13 @@ export class LayerStyle {
   /** How far any feature reaches past its geometry, at any scale, in pixels of the page. */
   readonly reach: number;
 
-  constructor({ name, title: shown = name, style, rules }: Partial<FeatureLayer>) {
+  /** @param layer - What the options say. Its `name` is for the legend when it has no `title`. */
+  constructor({
+    name,
+    title: shown = name,
+    style,
+    rules,
+  }: Partial<Pick<FeatureLayer, "name" | "title" | "style" | "rules">>) {
     this.#only = lookOf(style);
     this.#whole = { look: this.#only, ...(shown !== undefined && { title: shown }) };
     this.#rules = rules?.map(
@@ -72,7 +79,7 @@ export class LayerStyle {
   /**
    * What there is to say in a legend.
    *
-   * @param scale - The denominator of the scale of the map. Without it, all scales.
+   * @param scale - The denominator of the scale of the map. `undefined` is for all scales.
    */
   legend(scale: number | undefined): readonly TitledLook[] {
     if (this.#rules === undefined) {
@@ -81,7 +88,11 @@ export class LayerStyle {
     return scale === undefined ? this.#rules : rulesAt(this.#rules, scale);
   }
 
-  /** @param metersPerPixel - How many meters a pixel of the page has. */
+  /**
+   * How to draw it at one scale.
+   *
+   * @param metersPerPixel - How many meters a pixel of the page has.
+   */
   at(metersPerPixel: number): ScaleStyle {
     if (this.#rules === undefined) {
       return { looks: [this.#only] };

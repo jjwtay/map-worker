@@ -97,6 +97,35 @@ shapefile({ url: "/shapefile.js", projector: "/projector.js" });
 - **Lines are straight on the map,** between the positions of the file. In the system of the file they would be curves, which can be seen for very long ones.
 - **How exact an old datum is** depends on your function. `proj4` needs a grid for some of them, such as NAD27.
 
+## Rules and legend
+
+`rules` draw shapes in another style, or only some of them, by the fields of the table and the scale of the map. They are [those of `@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#rules):
+
+```ts
+{
+  name: "roads",
+  data: "/roads.shp",
+  rules: [
+    {
+      title: "Highways",
+      filter: { op: "=", field: "type", value: "Major Highway" },
+      style: { stroke: "#c00", strokeWidth: 3 },
+    },
+    { title: "Other roads", maxScaleDenominator: 5_000_000 },
+  ],
+}
+```
+
+- **The first rule that fits is used,** and a shape that none fits is not drawn, nor found by a click.
+- **A filter needs the table,** which is read once for each shape that is in an image. From near, that is little. From far away it is nearly all of the table: for the roads of Natural Earth, whose table has 42 MB, the first map of most of the world took 13 seconds in place of 5, on a network with 50 Mbit/s. So use a `maxScaleDenominator`, or `levels` with smaller files.
+- **Nothing is read beyond the scales of all rules.**
+- **Deleted records are not drawn** when a filter had to be looked at.
+- **A filter cannot have a geometry,** such as `intersects`.
+- **With `levels`,** each file needs the fields of all rules.
+- **A mistake makes the layer fail,** with a message that says which rule it is. The fields are only known once the file is there.
+
+`getLegendGraphic` of [WMS](https://jjwtay.github.io/map-worker/packages/wms#legends) gives an entry for each rule with its `title`, or one with the title of the layer. The symbol is a circle, a line or a box, as the file has points, lines or polygons.
+
 ## Clicks
 
 `getFeatureInfo` gives the records at a pixel as `application/geo+json`, the topmost first. The `id` is the number of the record in the file, from 1, and the `properties` are its attributes. Dates are text such as `2026-12-28`. An integer above 9,007,199,254,740,991 is rounded, since a number cannot hold it. The `geometry` is `null`.

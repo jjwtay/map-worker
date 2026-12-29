@@ -12,13 +12,13 @@ import type { Look } from "./look.js";
 import { drawShapes } from "./renderer.js";
 import { writeWkb } from "./wkb.js";
 
-/** What a symbol can be. */
-type Kind = "point" | "line" | "area";
+/** What a symbol of a legend can be. */
+export type SymbolKind = "point" | "line" | "area";
 
 /** How many features to look at for one that has a geometry. */
 const MOST = 20;
 
-function kindOf({ type }: FeatureGeometry): Kind {
+function symbolKindOf({ type }: FeatureGeometry): SymbolKind {
   switch (type) {
     case "Point":
     case "MultiPoint":
@@ -33,7 +33,7 @@ function kindOf({ type }: FeatureGeometry): Kind {
 
 /** The geometry of a symbol, on a map whose units are the pixels of its image. */
 function symbolOf(
-  kind: Kind,
+  kind: SymbolKind,
   { strokeWidth }: Look,
   { width, height, pixelRatio }: LegendRequest,
 ): FeatureGeometry {
@@ -67,7 +67,7 @@ function symbolOf(
 }
 
 async function draw(
-  kind: Kind,
+  kind: SymbolKind,
   look: Look,
   request: LegendRequest,
   signal: AbortSignal,
@@ -85,11 +85,42 @@ async function draw(
   return drawShapes([{ id: "", wkb }], [look], view, signal);
 }
 
+/**
+ * Draws the symbols of a legend: one for each look, but for those that are the same or cannot be
+ * seen.
+ *
+ * @param looks - What there is to say, as {@link LayerStyle.legend} gives it.
+ * @param kindOf - Says what the features are that have a look.
+ * @param request - What the plugin was asked for.
+ * @param signal - Stops it.
+ */
+export async function legendEntries(
+  looks: readonly TitledLook[],
+  kindOf: (titled: TitledLook) => Promise<SymbolKind>,
+  request: LegendRequest,
+  signal: AbortSignal,
+): Promise<readonly LegendEntry[]> {
+  const entries = new Map<string, LegendEntry>();
+  for (const titled of looks) {
+    const { look, title } = titled;
+    if (look.fill !== "none" || look.stroke !== "none") {
+      const kind = await kindOf(titled);
+      const { fill, stroke, strokeWidth, pointRadius } = look;
+      const key = JSON.stringify([title, kind, fill, stroke, strokeWidth, pointRadius]);
+      if (!entries.has(key)) {
+        const image = await draw(kind, look, request, signal);
+        entries.set(key, { ...(title !== undefined && { title }), image });
+      }
+    }
+  }
+  return [...entries.values()];
+}
+
 /** The legends of the layers of a store. */
 export class Legends {
   readonly #store: Pick<FeatureStore, "query">;
   /** By the layer, what its symbols are, until it is edited. */
-  readonly #kinds = new Map<string, Map<TitledLook, Kind>>();
+  readonly #kinds = new Map<string, Map<TitledLook, SymbolKind>>();
 
   constructor(store: Pick<FeatureStore, "query">) {
     this.#store = store;
@@ -106,26 +137,14 @@ export class Legends {
     request: LegendRequest,
     signal: AbortSignal,
   ): Promise<readonly LegendEntry[]> {
-    const entries = new Map<string, LegendEntry>();
-    for (const titled of looks) {
-      const { look, title } = titled;
-      if (look.fill !== "none" || look.stroke !== "none") {
-        const kind = await this.#kindOf(request.layer, titled, signal);
-        const { fill, stroke, strokeWidth, pointRadius } = look;
-        const key = JSON.stringify([title, kind, fill, stroke, strokeWidth, pointRadius]);
-        if (!entries.has(key)) {
-          const image = await draw(kind, look, request, signal);
-          entries.set(key, { ...(title !== undefined && { title }), image });
-        }
-      }
-    }
-    return [...entries.values()];
+    const kindOf = async (titled: TitledLook) => this.#kindOf(request.layer, titled, signal);
+    return legendEntries(looks, kindOf, request, signal);
   }
 
   /** What the first feature is that has the look. */
-  async #kindOf(layer: string, titled: TitledLook, signal: AbortSignal): Promise<Kind> {
+  async #kindOf(layer: string, titled: TitledLook, signal: AbortSignal): Promise<SymbolKind> {
     // An edit in the meantime takes this one out, so that nothing old is kept.
-    const kinds = this.#kinds.get(layer) ?? new Map<TitledLook, Kind>();
+    const kinds = this.#kinds.get(layer) ?? new Map<TitledLook, SymbolKind>();
     this.#kinds.set(layer, kinds);
     const known = kinds.get(titled);
     if (known !== undefined) {
@@ -135,7 +154,7 @@ export class Legends {
     const geometry =
       (await this.#first(layer, titled.filter, signal)) ??
       (titled.filter && (await this.#first(layer, undefined, signal)));
-    const kind = geometry === undefined ? "area" : kindOf(geometry);
+    const kind = geometry === undefined ? "area" : symbolKindOf(geometry);
     kinds.set(titled, kind);
     return kind;
   }

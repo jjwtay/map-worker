@@ -43,7 +43,7 @@ const viewOf = (bbox: BoundingBox, crs = "EPSG:4326", margin = 0) =>
 function drawn(shape: Shape, view: SeenArea, dots?: Dots): readonly (readonly Position[])[] {
   const lines: Position[][] = [];
   for (const prepared of prepare(7, shape)) {
-    const wkb = visibleWkb(prepared, view, dots);
+    const wkb = visibleWkb(prepared, view, dots && { dots, rule: 0 });
     if (wkb !== undefined) {
       walkWkb(wkb, {
         point: (x, y) => lines.push([[x, y]]),
@@ -190,5 +190,18 @@ describe("what is drawn of a shape", () => {
       ],
     ]);
     expect(prepare(1, { type: "point", x: Number.NaN, y: 1 })).toEqual([]);
+  });
+
+  it("are drawn as one dot for each change of the rule on a pixel", () => {
+    const dots = new Dots();
+    expect([0, 0, 1, 1, 0].map((rule) => dots.take(5, 5, rule))).toEqual([
+      true,
+      false,
+      true,
+      false,
+      // It is above the one of the other rule.
+      true,
+    ]);
+    expect(dots.take(5, 6, 0)).toBe(true);
   });
 });

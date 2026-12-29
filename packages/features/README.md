@@ -233,6 +233,7 @@ async render(request: RenderRequest, signal: AbortSignal) {
 
 - **`shapesAt`** gives the ids of the shapes at a pixel. A click can be `CLICK_TOLERANCE` pixels off, so look for shapes with that much more margin.
 - **`DRAWABLE_CRSS`** has the CRSs that it can draw in, for `crs` of your layers.
+- **`LayerStyle`** has the rules of a layer: `at` gives the looks for a scale and the `filters` for the store, and `legend` what `legendEntries` draws. `checkRules` finds mistakes. For features that are not in a store, `propertyTest` of `@map-worker/features/store` tests a filter.
 - **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
 
 [`@map-worker/kml`](https://github.com/jjwtay/map-worker/tree/main/packages/kml) is such a plugin: it draws KML and KMZ files.
