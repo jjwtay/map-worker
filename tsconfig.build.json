@@ -11,6 +11,9 @@
       "path": "packages/kml/tsconfig.build.json"
     },
     {
+      "path": "packages/shapefile/tsconfig.build.json"
+    },
+    {
       "path": "packages/avwx/tsconfig.build.json"
     },
     {

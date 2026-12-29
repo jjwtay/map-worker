@@ -1,0 +1,190 @@
+/** The plugin: keeps shapefiles in the worker, and draws them. */
+import {
+  type InfoRequest,
+  type LayerPlugin,
+  type MapLayer,
+  MapWorkerError,
+  type PluginHost,
+  type PluginImage,
+  type RenderRequest,
+  type RequestAnswer,
+  type RequestMessage,
+  type RequestType,
+} from "@map-worker/core/plugin";
+import {
+  CLICK_TOLERANCE,
+  DRAWABLE_CRSS,
+  drawShapes,
+  reachOf,
+  shapesAt,
+} from "@map-worker/features/drawing";
+
+import type { ShapefileContract, ShapefileLayer } from "../types.js";
+import { LoadedLayer } from "./loaded-layer.js";
+import { Dots, SeenArea } from "./visible.js";
+import { importFetcher, Web } from "./web.js";
+
+type Found = ShapefileContract["info"]["application/geo+json"];
+
+const MAX_BYTES = 250_000_000;
+/** How often the page hears how far a layer is, in milliseconds. */
+const PROGRESS = 200;
+
+/** The plugin: loads shapefiles in the worker, draws them, and says what is at a pixel. */
+export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
+  /** What this answers clicks with. */
+  readonly infoFormats = ["application/geo+json"] as const;
+  readonly #host: PluginHost<ShapefileContract>;
+  readonly #options: ShapefileContract["options"];
+  readonly #layers = new Map<string, LoadedLayer>();
+  #web = new Web();
+
+  constructor(host: PluginHost<ShapefileContract>, options: ShapefileContract["options"]) {
+    this.#host = host;
+    this.#options = options;
+  }
+
+  /** Begins to load the layers of the options. The plugin does not wait for them. */
+  async init(): Promise<void> {
+    const { layers = [], proxy, fetcher } = this.#options ?? {};
+    this.#web = new Web({
+      proxy,
+      fetcher: fetcher === undefined ? undefined : await importFetcher(fetcher),
+    });
+    for (const layer of layers.map((source) => this.#add(source))) {
+      this.#read(layer);
+    }
+  }
+
+  /** The layers, in the order in which they were added. */
+  layers(): readonly MapLayer[] {
+    return Array.from(this.#layers.values(), ({ name, title }) => ({
+      name,
+      title,
+      crs: DRAWABLE_CRSS,
+      queryable: true,
+    }));
+  }
+
+  /** Stops all that is still loading. */
+  dispose(): void {
+    for (const layer of this.#layers.values()) {
+      layer.stop();
+    }
+  }
+
+  /** Draws a layer, as far as it is loaded. */
+  async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
+    const layer = this.#layerOf(request.layer);
+    const { look } = layer;
+    const area = new SeenArea(request, request.bbox, reachOf(look));
+    const shapes = await layer.shapes(area, signal, new Dots());
+    return drawShapes(shapes, [look], request, signal);
+  }
+
+  /** Gives the records at a pixel. */
+  async featureInfo(
+    request: InfoRequest<"application/geo+json">,
+    signal: AbortSignal,
+  ): Promise<Found | undefined> {
+    const { bbox, width, height, i, j, featureCount } = request;
+    const layer = this.#layerOf(request.layer);
+    const { look } = layer;
+    const [west, south, east, north] = bbox;
+    const [x, y] = [(east - west) / width, (north - south) / height];
+    const pixel = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
+    const area = new SeenArea(request, pixel, reachOf(look) + CLICK_TOLERANCE);
+    const near = await layer.shapes(area, signal);
+    // A multipatch has several shapes with the same id, so all are looked at before counting them.
+    const all = shapesAt(near, [look], request, { i, j, count: near.length });
+    const ids = [...new Set(all)].slice(0, featureCount);
+    if (ids.length === 0) {
+      return undefined;
+    }
+    const features = await Promise.all(
+      ids.map(async (id) => ({
+        type: "Feature" as const,
+        id,
+        geometry: null,
+        properties: await layer.attributes(id, signal),
+      })),
+    );
+    return { type: "FeatureCollection", features };
+  }
+
+  /** Answers the page. */
+  onRequest(
+    message: RequestMessage<ShapefileContract, RequestType<ShapefileContract>>,
+  ): RequestAnswer<ShapefileContract, RequestType<ShapefileContract>> {
+    switch (message.type) {
+      case "load":
+        return this.#load(message.layer);
+      case "remove":
+        return this.#remove(message.layer);
+      case "status":
+        return this.#layerOf(message.layer).status;
+    }
+  }
+
+  #add(source: ShapefileLayer): LoadedLayer {
+    const { name, data } = source;
+    if (this.#layers.has(name)) {
+      throw new MapWorkerError("DuplicateLayer", `There is a layer "${name}" already`, name);
+    }
+    if (typeof data === "string" && !URL.canParse(data)) {
+      throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
+    }
+    const layer = new LoadedLayer(source);
+    this.#layers.set(name, layer);
+    return layer;
+  }
+
+  #load(source: ShapefileLayer): void {
+    const layer = this.#add(source);
+    try {
+      this.#host.layersChanged();
+    } catch (error) {
+      // Another plugin has a layer with this name.
+      this.#layers.delete(layer.name);
+      throw error;
+    }
+    this.#read(layer);
+  }
+
+  /** Reads a layer, and says how far it is. */
+  #read(layer: LoadedLayer): void {
+    let last = 0;
+    const onProgress = (): void => {
+      const now = performance.now();
+      if (now - last > PROGRESS) {
+        last = now;
+        this.#sendStatus(layer);
+      }
+    };
+    const { maxBytes = MAX_BYTES } = this.#options ?? {};
+    void layer.load(this.#web, maxBytes, onProgress).then(() => {
+      if (this.#layers.get(layer.name) === layer) {
+        this.#host.invalidate({ layer: layer.name });
+        this.#sendStatus(layer);
+      }
+    });
+  }
+
+  #remove(name: string): void {
+    this.#layerOf(name).stop();
+    this.#layers.delete(name);
+    this.#host.layersChanged();
+  }
+
+  #layerOf(name: string): LoadedLayer {
+    const layer = this.#layers.get(name);
+    if (layer === undefined) {
+      throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
+    }
+    return layer;
+  }
+
+  #sendStatus({ name, status }: LoadedLayer): void {
+    this.#host.send({ type: "status", layer: name, status });
+  }
+}

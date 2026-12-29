@@ -2,12 +2,13 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 import { fakeFiles } from "./packages/features/tests/fake-files.ts";
+import { fakeShapefiles } from "./packages/shapefile/tests/fake-shapefiles.ts";
 import { fakeWms } from "./packages/wms/tests/fake-wms.ts";
 import { fakeWmts } from "./packages/wmts/tests/fake-wmts.ts";
 
 /** The tests that need a real browser: `npm run test:browser`. */
 export default defineConfig({
-  plugins: [fakeFiles(), fakeWms(), fakeWmts()],
+  plugins: [fakeFiles(), fakeShapefiles(), fakeWms(), fakeWmts()],
   optimizeDeps: {
     // The plugins of the examples import these in a worker, where Vite finds them too late: it
     // would then reload the page in the middle of a test.
@@ -23,6 +24,8 @@ export default defineConfig({
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
+      "@shapefile-ts/parser",
+      "@shapefile-ts/zip-adapter-fflate",
       "@wms-ts/parser",
       "@wms-ts/request",
       "@wmts-ts/grid",
