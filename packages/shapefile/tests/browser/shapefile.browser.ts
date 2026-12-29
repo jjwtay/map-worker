@@ -275,6 +275,74 @@ describe("the shapefile plugin", () => {
     });
   });
 
+  it("draws by its rules, and has a legend of them", async () => {
+    const data = zipOf([
+      area("a", square(-5, 0, 2)),
+      area("b", square(5, 0, 2)),
+      area("c", square(0, 7, 2)),
+    ]);
+    const rules = [
+      { title: "A", filter: { op: "=", field: "NAME", value: "a" }, style: { fill: "#00f" } },
+      {
+        title: "B, near",
+        filter: { op: "=", field: "NAME", value: "b" },
+        maxScaleDenominator: 100_000_000,
+      },
+    ] as const;
+    const { settled, pixels, click, maps } = await start([{ name: "test", style, rules, data }]);
+    expect(await settled()).toMatchObject({ type: "loaded" });
+    const near = await pixels();
+    expect(near(25, 50)).toEqual([0, 0, 255, 255]);
+    expect(near(75, 50)).toEqual(RED);
+    expect(near(50, 15)).toEqual(NOTHING);
+    expect(await click(75, 50)).toMatchObject([{ id: "2" }]);
+    expect(await click(50, 15)).toEqual([]);
+    const far = await pixels({ bbox: [-20, -20, 20, 20] });
+    expect(far(37, 50)).toEqual([0, 0, 255, 255]);
+    expect(far(62, 50)).toEqual(NOTHING);
+    const legend = async (scale?: number) => {
+      const { entries } = await maps.getLegendGraphic({
+        layer: "test",
+        output: "entries",
+        ...(scale !== undefined && { scale }),
+      });
+      return entries.map(({ title }) => title);
+    };
+    expect(await legend()).toEqual(["A", "B, near"]);
+    expect(await legend(200_000_000)).toEqual(["A"]);
+  });
+
+  it("has a legend with a line for lines, also while it is loading", async () => {
+    const record: RecordInput = {
+      shape: {
+        type: "polyline",
+        positions: Float64Array.of(0, 0, 1, 1),
+        parts: Uint32Array.of(0),
+      },
+    };
+    const layer = {
+      name: "test",
+      title: "Lines",
+      style: { stroke: "#f00", strokeWidth: 4 },
+      levels: [{ data: zipOf([record]), maxScaleDenominator: 1_000_000 }],
+    };
+    const { maps } = await start([layer]);
+    const { entries } = await maps.getLegendGraphic({ layer: "test", output: "entries" });
+    expect(entries.map(({ title }) => title)).toEqual(["Lines"]);
+    const [entry] = entries;
+    const context = new OffscreenCanvas(100, 100).getContext("2d");
+    if (entry !== undefined) {
+      context?.drawImage(entry.image, 0, 0);
+    }
+    const { width = 0, height = 0 } = entry?.image ?? {};
+    const at = (x: number, y: number) => [...(context?.getImageData(x, y, 1, 1).data ?? [])];
+    expect(at(Math.floor(width / 2), Math.floor(height / 2))).toEqual(RED);
+    expect(at(Math.floor(width / 2), 0)).toEqual(NOTHING);
+    // Nothing is drawn from further away.
+    const beyond = { layer: "test", output: "entries", scale: 2_000_000 } as const;
+    expect((await maps.getLegendGraphic(beyond)).entries).toEqual([]);
+  });
+
   it("draws files in other systems with the function of the application", async () => {
     const projector = new URL("./plugins/projector.ts", here).href;
     const { load, pixels, click } = await start([], { projector });

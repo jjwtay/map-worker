@@ -16,6 +16,14 @@ export { paintArea } from "./internal/area-paint.js";
 export { areaPainter } from "./internal/area-painter.js";
 export { contextOf, pixelsOf } from "./internal/canvas.js";
 export { labelPlace } from "./internal/label-place.js";
+export {
+  checkRules,
+  farthest,
+  LayerStyle,
+  type ScaleStyle,
+  type TitledLook,
+} from "./internal/layer-style.js";
+export { legendEntries, type SymbolKind } from "./internal/legend.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
 export {
   DRAWABLE_CRSS,

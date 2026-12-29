@@ -1,6 +1,17 @@
 /** One layer: which of its files is for which scale, and how its shapes look. */
-import type { FeatureDescription, RenderRequest } from "@map-worker/core/plugin";
-import { type Look, lookOf, projectionOf, resolutionOf } from "@map-worker/features/drawing";
+import type {
+  FeatureDescription,
+  LegendEntry,
+  LegendRequest,
+  RenderRequest,
+} from "@map-worker/core/plugin";
+import {
+  LayerStyle,
+  legendEntries,
+  projectionOf,
+  resolutionOf,
+  type ScaleStyle,
+} from "@map-worker/features/drawing";
 import type { Shape } from "@map-worker/features/store";
 
 import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
@@ -41,6 +52,11 @@ function levelsOf(layer: ShapefileLayer): readonly ShapefileLevel[] {
   return layer.levels;
 }
 
+/** How many meters a pixel of the page has at the equator. */
+function metersOf(request: RenderRequest): number {
+  return resolutionOf(request) * projectionOf(request.crs).meters;
+}
+
 /** What several files are together. */
 function combined(all: readonly Loaded[]): Loaded | undefined {
   const [first, ...others] = all;
@@ -65,14 +81,14 @@ function combined(all: readonly Loaded[]): Loaded | undefined {
 export class Layer {
   readonly name: string;
   readonly title: string;
-  readonly look: Look;
+  readonly #style: LayerStyle;
   readonly #levels: readonly Level[];
 
   /** @param onChange - As for a {@link LoadedFile}. */
   constructor(source: ShapefileLayer, shared: Shared, onChange: (isNew: boolean) => void) {
     this.name = source.name;
     this.title = source.title ?? source.name;
-    this.look = lookOf(source.style);
+    this.#style = new LayerStyle(source);
     this.#levels = levelsOf(source).map((level) => ({
       file: new LoadedFile(level, source, shared, onChange),
       max: (level.maxScaleDenominator ?? Infinity) * (1 - TOLERANCE),
@@ -122,21 +138,48 @@ export class Layer {
     }
   }
 
+  /** How to draw it at the scale of an image. Without any looks, nothing is drawn. */
+  styleAt(request: RenderRequest): ScaleStyle {
+    return this.#style.at(metersOf(request));
+  }
+
+  /** The symbols for a scale, or for all. A file is loaded for that, to know what its shapes are. */
+  async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
+    const { scaleDenominator: scale } = request;
+    const last = this.#levels.at(-1);
+    if (last === undefined || (scale !== undefined && scale >= last.max)) {
+      return [];
+    }
+    return legendEntries(
+      this.#style.legend(scale),
+      async () => last.file.kind(signal),
+      request,
+      signal,
+    );
+  }
+
   /** What can be seen of the shapes in a part of an image, the first at the bottom. */
   async shapes(
     request: RenderRequest,
+    { filters, looks }: ScaleStyle,
     area: SeenArea,
     signal: AbortSignal,
     dots?: Dots,
   ): Promise<readonly Shape[]> {
-    const level = this.#levelFor(request);
-    const near = (await level?.file.near(area.box, signal, request.isAhead)) ?? [];
+    if (looks.length === 0) {
+      return [];
+    }
+    const { isAhead = false } = request;
+    const near = await this.#levelFor(request)?.file.near(area.box, signal, {
+      isAhead,
+      ...(filters !== undefined && { filters }),
+    });
     const found: Shape[] = [];
     const pace = new Pace(signal);
-    for (const shape of near) {
-      const wkb = visibleWkb(shape, area, dots);
+    for (const { shape, rule } of near ?? []) {
+      const wkb = visibleWkb(shape, area, dots && { dots, rule });
       if (wkb !== undefined) {
-        found.push({ id: String(shape.number), wkb });
+        found.push({ id: String(shape.number), wkb, rule });
       }
       if (pace.isTired()) {
         await pace.rest();
@@ -173,7 +216,7 @@ export class Layer {
 
   /** The level for the scale of an image, or one for further away until that is loaded. */
   #levelFor(request: RenderRequest): Level | undefined {
-    const scale = (resolutionOf(request) * projectionOf(request.crs).meters) / PIXEL;
+    const scale = metersOf(request) / PIXEL;
     const index = this.#levels.findIndex(({ max }) => scale < max);
     if (index === -1) {
       return undefined;
