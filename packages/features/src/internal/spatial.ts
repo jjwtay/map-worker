@@ -7,9 +7,9 @@ import {
 } from "@map-worker/core/plugin";
 
 import { overlaps } from "./box-index.js";
-import { boxOfEdge, type Edges, edgesOf, isCrossedFrom, meet } from "./edges.js";
+import { boxOfEdge, type Edges, edgesOf, meet } from "./edges.js";
 import { areNear, marginsOf } from "./sphere.js";
-import { isInside, isWithin, type Prepared, prepareEdges } from "./within.js";
+import { isInside, isInsideEdges, isWithin, type Prepared, prepareEdges } from "./within.js";
 import { writeWkb } from "./wkb.js";
 
 /** A geometry of a feature, and the box around it when it has any positions. */
@@ -54,10 +54,7 @@ function touches(feature: Edges, geometry: Prepared): boolean {
     feature.edges.some((edge) =>
       geometry.tree.some(boxOfEdge(edge), (other) => meet(edge, other)),
     ) ||
-    (feature.isArea &&
-      geometry.starts.some(
-        (start) => feature.edges.filter((edge) => isCrossedFrom(start, edge)).length % 2 === 1,
-      ))
+    (feature.isArea && geometry.starts.some((start) => isInsideEdges(start, feature)))
   );
 }
 
@@ -76,7 +73,7 @@ function within(geometry: Prepared): SpatialTest {
   const { box: around } = geometry.tree;
   return {
     test: ({ wkb, box }) =>
-      box !== undefined && isBoxIn(box, around) && isWithin(prepareEdges(edgesOf(wkb)), geometry),
+      box !== undefined && isBoxIn(box, around) && isWithin(edgesOf(wkb), geometry),
     box: around,
   };
 }

@@ -296,6 +296,39 @@ Each step is a pull request, with tests first:
 2. **`within` and `contains`,** which are harder, since they have to know what is on an edge.
 3. **Measuring** in a built application, in Chromium and Firefox. Then the release.
 
+### What came of it
+
+On December 28, 2026, in a built application, with 100,000 polygons of 12 points and no image cache. The times are medians in milliseconds, with the message to the worker and back. A small circle has a radius of 0.1 degrees and a large one of 0.4, both with 40 points. The area is a star with 50,000 positions.
+
+| Query                      | Found  | Chromium | Firefox |
+| -------------------------- | ------ | -------- | ------- |
+| `intersects`, small circle | 847    | 3        | 3       |
+| `intersects`, large circle | 12,708 | 37       | 54      |
+| `intersects`, area         | 32,546 | 216      | 338     |
+| `within`, small circle     | 772    | 4        | 6       |
+| `within`, large circle     | 12,447 | 55       | 93      |
+| `within`, area             | 24,885 | 358      | 592     |
+| `contains`, a point        | 1      | 0.2      | under 1 |
+| `disjoint`, large circle   | 87,292 | 37       | 52      |
+| `dwithin`, 500 m           | 5      | 0.3      | under 1 |
+| `dwithin`, 10 km           | 1,104  | 5        | 5       |
+
+An image of 1024 by 1024 pixels with all of the polygons, with one rule that leaves out some of them:
+
+| Rule                              | Drawn   | Chromium | Firefox |
+| --------------------------------- | ------- | -------- | ------- |
+| None                              | 100,000 | 740      | 1,069   |
+| A property                        | 32,000  | 249      | 385     |
+| `intersects`, large circle        | 12,708  | 141      | 243     |
+| `intersects`, area                | 32,546  | 421      | 698     |
+| A property that no polygon has    | 0       | 26       | 84      |
+| `intersects`, where no polygon is | 0       | 32       | 82      |
+
+- **The goals are reached** for a small circle and for `dwithin`. More than about 5,000 features take longer than 20 ms, since each needs a test of its own.
+- **Images wait about 5 ms in Chromium and 11 in Firefox** while a long query runs, instead of 1. With the area, single ones waited about 40 ms in Chromium, where preparing it is done in one go, and up to 290 in Firefox.
+- **Measuring made it faster:** whole runs of edges are skipped when looking whether a position is inside, `within` makes no tree for each feature, and messages come through after 4 ms and not 8. In Node, `within` the area went from about 1,000 ms to 430.
+- **Not measured:** WebKit, phones, and features with many positions themselves.
+
 ### Not in the first version
 
 - **Other conditions,** such as `touches`, `crosses` and `overlaps`. The core does not have them.
