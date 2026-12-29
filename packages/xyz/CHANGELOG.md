@@ -1,5 +1,12 @@
 # @map-worker/xyz
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [0dcd3dc]
+  - @map-worker/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @map-worker/kml
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [b97da33]
+- Updated dependencies [0dcd3dc]
+  - @map-worker/features@0.12.0
+  - @map-worker/core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

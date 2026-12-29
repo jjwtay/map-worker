@@ -1,5 +1,18 @@
 # @map-worker/avwx
 
+## 0.12.0
+
+### Minor Changes
+
+- 7c5d515: All layers have a legend, which says what their colors and symbols mean.
+
+### Patch Changes
+
+- Updated dependencies [b97da33]
+- Updated dependencies [0dcd3dc]
+  - @map-worker/features@0.12.0
+  - @map-worker/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
