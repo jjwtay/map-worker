@@ -63,14 +63,17 @@ export function fieldsOf(
   const designator = textAt(properties, "designator");
   const name = textAt(properties, "name");
   const drawn = chartSymbol(properties) ?? chartStyle(properties);
-  const own = designator ?? name;
+  const names = [designator, name].filter((one) => one !== null);
   // The charts have it in the label of areas, and beside a symbol.
   const label = drawn?.label ?? words(type);
   return {
     file,
     identifier: identifier ?? null,
     type,
-    label: own === null || label.includes(own) ? label : `${label} ${own}`,
+    label:
+      names.length === 0 || names.some((one) => label.includes(one))
+        ? label
+        : `${label} ${names[0]}`,
     designator,
     name,
     kind: textAt(properties, "type"),

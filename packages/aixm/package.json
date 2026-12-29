@@ -32,7 +32,7 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p examples/map/tsconfig.json",
     "prepack": "node ../../scripts/source-condition.ts strip",
     "postpack": "node ../../scripts/source-condition.ts restore"
   },

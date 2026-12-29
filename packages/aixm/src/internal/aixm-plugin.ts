@@ -5,6 +5,8 @@ import {
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
   type MapLayer,
   MapWorkerError,
   type PluginHost,
@@ -112,6 +114,11 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     return this.#layerOf(request.layer).render(request, signal);
+  }
+
+  /** Says what the symbols and lines of a layer mean. */
+  legend(request: LegendRequest): readonly LegendEntry[] {
+    return this.#layerOf(request.layer).legend(request);
   }
 
   /** Gives the features at a pixel. */

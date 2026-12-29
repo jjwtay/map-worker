@@ -1,6 +1,6 @@
 /** One layer: some types of features, and how they look. */
 import type { ChartRole } from "@aixm-ts/symbols";
-import type { BoundingBox } from "@map-worker/core/plugin";
+import type { BoundingBox, LegendEntry, LegendRequest } from "@map-worker/core/plugin";
 import {
   CLICK_TOLERANCE,
   type DrawingView,
@@ -16,6 +16,7 @@ import type { AixmLayer } from "../types.js";
 import { FIELDS } from "./fields.js";
 import type { Item } from "./items.js";
 import { Pace } from "./pace.js";
+import { aixmLegend } from "./legend.js";
 import { aixmPainter } from "./painter.js";
 import { type AixmReport, reportOf } from "./reports.js";
 import { largestFor } from "./scales.js";
@@ -87,6 +88,10 @@ export class Layer {
     this.#made = next;
     this.#painter.show(reports);
     return true;
+  }
+
+  legend(request: LegendRequest): readonly LegendEntry[] {
+    return aixmLegend(this.#source, request);
   }
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {

@@ -49,6 +49,8 @@ npm run test:browser  # the tests that need a real browser, in all three
 
 `npm run demo:gpx` starts a map with tracks, a list of them and their profiles, with [`@map-worker/gpx`](packages/gpx). It is [on the web](https://jjwtay.github.io/map-worker/demo/gpx/) too.
 
+`npm run demo:aixm` starts a map with aeronautical data and NOTAMs that change it, with [`@map-worker/aixm`](packages/aixm). It is [on the web](https://jjwtay.github.io/map-worker/demo/aixm/) too.
+
 `npm run docs:dev` shows the documentation while you edit it.
 
 [AGENTS.md](AGENTS.md) has the conventions. Releases are versioned with [changesets](https://github.com/changesets/changesets): `npm run version`, and then `npm run release` to publish.

@@ -4,6 +4,8 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 
 **Not for navigation.** The data can be old or incomplete, and so can what this shows of it.
 
+[A demo](https://jjwtay.github.io/map-worker/demo/aixm/) shows it with Donlon, a country that EUROCONTROL and the FAA made up, with NOTAMs that change it, and with your own files. They stay on your computer.
+
 ```sh
 npm install @map-worker/core @map-worker/aixm @map-worker/wms
 ```
@@ -77,7 +79,17 @@ await data.request({ type: "date" }); // Now, and later what is now then.
 - **`maxScaleDenominators`** says from which scale a type is drawn, such as `{ VerticalStructure: 1_000_000 }`. Without it, airspaces are drawn at every scale, and what is on the ground of an airport only from close.
 - **`colors`** replaces those of the charts, such as `{ lines: "#a21caf" }`.
 - **The symbols are those of Annex 4 of ICAO,** as [`@aixm-ts/symbols`](https://jjwtay.github.io/aixm-ts/guide/symbols) draws them. Types that charts have no symbol for, such as markings on the ground, are not drawn, but WFS has them.
-- **No text covers another text or a symbol** of its layer. One without room is not drawn.
+- **No text covers another text or a symbol** of its layer. One without room is not drawn. So have in one layer what lies on the same lines, such as airspaces and routes.
+
+## Legend
+
+[`getLegendGraphic`](https://jjwtay.github.io/map-worker/packages/wms#legends) of WMS says what the symbols and lines mean, in English:
+
+```ts
+const { entries } = await client.getLegendGraphic({ layer: "airspaces", output: "entries" });
+```
+
+It has what the types of the layer can look like, whatever is loaded. With a `scale`, it leaves out what is not drawn at it.
 
 ## Clicks and WFS
 

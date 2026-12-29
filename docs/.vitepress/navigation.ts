@@ -40,6 +40,7 @@ export const nav: DefaultTheme.NavItem[] = [
       { text: "Shapefiles", link: "/demo/shapefile/", target: "_self" },
       { text: "Public alerts", link: "/demo/cap-alerts/", target: "_self" },
       { text: "GPX tracks", link: "/demo/gpx/", target: "_self" },
+      { text: "Aeronautical data", link: "/demo/aixm/", target: "_self" },
     ],
   },
 ];
