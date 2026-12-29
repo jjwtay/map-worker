@@ -89,6 +89,7 @@ Both are useful without this package too. [The issue](https://github.com/jjwtay/
 - **`show`** hides a file or shows it again, as it does in KML for a folder. It stays loaded, but its features and its changes are gone meanwhile. So the files of two countries, or single NOTAMs, can be switched without a layer for each.
 - **A digital NOTAM is a file like any other.** Its changes go into the features of the other files, also when it comes first.
 - **`date`** is the moment that is shown, by default now. The request `date` changes it. Without a date, the state changes by itself when something begins or ends, with the timer of `features/live`.
+- **A piece alone is not enough for the state at a date.** The baseline of a feature and a temporary change to it can be in different pieces, and the old state would then look like the current one, without a report. The same is true for links between geometries of different members, and for `chartRoles`. So the plugin first collects by the identifier of the feature, over all pieces and files, and converts what belongs together at once. A test has a baseline and its change in two pieces.
 - **The text of the members stays in memory,** to read again what a NOTAM or another date changes. The objects of the parser need far more: with all of them, 49 MB of XML were 473 MB.
 - **Schedules are not evaluated,** such as "Mondays, 8 to 12". `aixm-ts` does not do it. The feature has them as text.
 
