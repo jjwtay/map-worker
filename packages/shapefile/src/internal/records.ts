@@ -1,4 +1,4 @@
-/** The records of an open shapefile as features, for WFS: by box, by number, and in pages. */
+/** The records of an open shapefile as features, for WFS: by box, number and condition, in pages. */
 import type {
   BoundingBox,
   FeatureDescription,
@@ -9,10 +9,12 @@ import type {
   FeatureValue,
   MapFeature,
 } from "@map-worker/core/plugin";
+import { PROPERTY_FILTERS } from "@map-worker/features/store";
 import { toFeature } from "@shapefile-ts/geojson";
 import type { Attributes, OpenShapefile, ShpRecord } from "@shapefile-ts/parser";
 
 import { overlaps } from "./boxes.js";
+import { Fittings } from "./fitting.js";
 import { Pace } from "./pace.js";
 import { prepare } from "./prepare.js";
 import { compareValues, fieldsOf, valueOf } from "./record-fields.js";
@@ -31,8 +33,11 @@ export interface RecordFiles {
   readonly isConverted?: boolean | undefined;
 }
 
-/** The rows that are read at once, at most and at least. */
-const [MOST_ROWS, LEAST_ROWS] = [256, 16];
+/**
+ * The rows that are read at once, at most and at least. It begins with few, since a page can be full
+ * soon, and takes twice as many each time, since each request to a server far away takes its time.
+ */
+const [MOST_ROWS, LEAST_ROWS] = [1024, 16];
 /** What is known about a row. Only reading it tells whether it is deleted. */
 const [UNKNOWN, THERE, DELETED] = [0, 1, 2];
 
@@ -53,6 +58,7 @@ export class Records {
   readonly #count: number;
   /** What is known of each row, so that the next page does not read those before it again. */
   readonly #rows: Uint8Array;
+  readonly #fittings: Fittings;
 
   constructor(files: RecordFiles) {
     const { file, table } = files;
@@ -64,20 +70,22 @@ export class Records {
     const { type } = file;
     const geometryType =
       type === "point" ? "Point" : type === "multipoint" ? "MultiPoint" : undefined;
+    const fields = fieldsOf(table?.fields ?? []);
+    this.#fittings = new Fittings(fields, this.#count);
     this.description = {
-      fields: fieldsOf(table?.fields ?? []),
+      fields,
       ...(geometryType !== undefined && { geometryType }),
-      filters: [],
+      filters: fields.length === 0 ? [] : PROPERTY_FILTERS,
     };
   }
 
   /** Gives a page of the records, in the order of the file when there is no other one. */
   async query(query: FeatureQuery, signal: AbortSignal): Promise<FeaturePage> {
-    const { offset = 0, limit, geometry = true, fields, sortBy = [] } = query;
+    const { geometry = true, fields, sortBy = [] } = query;
     const names = fields ?? this.description.fields.map(({ name }) => name);
     const found =
       sortBy.length === 0
-        ? await this.#page(this.#lists(query, offset + limit + 1, signal), offset, limit, signal)
+        ? await this.#page(query, signal)
         : await this.#sortedPage(query, sortBy, signal);
     const { numbers, more, rows } = found;
     const attributes = names.length === 0 ? rows : await this.#read(numbers, rows, signal);
@@ -95,10 +103,7 @@ export class Records {
 
   async count(selection: FeatureSelection, signal: AbortSignal): Promise<number> {
     let count = 0;
-    for await (const { there } of this.#existing(
-      this.#lists(selection, Infinity, signal),
-      signal,
-    )) {
+    for await (const { there } of this.#fitting(selection, Infinity, signal)) {
       count += there.length;
     }
     return count;
@@ -106,15 +111,13 @@ export class Records {
 
   /** The numbers of the records of a page. */
   async #page(
-    lists: AsyncIterable<readonly number[]>,
-    offset: number,
-    limit: number,
+    { offset = 0, limit, ...selection }: FeatureQuery,
     signal: AbortSignal,
   ): Promise<{ readonly numbers: readonly number[]; readonly more: boolean; readonly rows: Rows }> {
     const numbers: number[] = [];
     const rows = new Map<number, Attributes>();
     let before = 0;
-    for await (const { there, read } of this.#existing(lists, signal)) {
+    for await (const { there, read } of this.#fitting(selection, offset + limit + 1, signal)) {
       const own = there.slice(Math.max(0, offset - before));
       before += there.length;
       for (const number of own) {
@@ -138,9 +141,9 @@ export class Records {
     signal: AbortSignal,
   ): Promise<{ readonly numbers: readonly number[]; readonly more: boolean; readonly rows: Rows }> {
     const all: { readonly number: number; readonly keys: readonly FeatureValue[] }[] = [];
-    for await (const list of this.#lists(selection, Infinity, signal)) {
-      const rows = await this.#read(list, new Map(), signal);
-      for (const number of list.filter((one) => this.#rows[one] !== DELETED)) {
+    for await (const { there, read } of this.#fitting(selection, Infinity, signal)) {
+      const rows = await this.#read(there, read, signal);
+      for (const number of there) {
         const row = rows.get(number) ?? {};
         all.push({ number, keys: sortBy.map(({ field }) => valueOf(row, field)) });
       }
@@ -162,15 +165,32 @@ export class Records {
     };
   }
 
-  /** The records of each list that are not deleted, with the rows that had to be read for that. */
-  async *#existing(
-    lists: AsyncIterable<readonly number[]>,
+  /**
+   * The records that fit, in lists, with the rows that had to be read to know that.
+   *
+   * @param needed - How many will be needed.
+   */
+  async *#fitting(
+    selection: Omit<FeatureSelection, "layer">,
+    needed: number,
     signal: AbortSignal,
   ): AsyncGenerator<{ readonly there: readonly number[]; readonly read: Rows }> {
-    for await (const list of lists) {
-      const unknown = list.filter((number) => this.#rows[number] === UNKNOWN);
+    const { filter } = selection;
+    const fitting = filter && this.#fittings.of(filter);
+    for await (const list of this.#lists(selection, needed, signal)) {
+      const isThere = (number: number): boolean => this.#rows[number] !== DELETED;
+      const unknown = list.filter(
+        (number) =>
+          this.#rows[number] === UNKNOWN || (isThere(number) && fitting?.isKnown(number) === false),
+      );
       const read = await this.#read(unknown, new Map(), signal);
-      yield { there: list.filter((number) => this.#rows[number] !== DELETED), read };
+      if (fitting !== undefined) {
+        for (const number of unknown) {
+          fitting.learn(number, read.get(number) ?? {});
+        }
+      }
+      const there = list.filter((number) => isThere(number) && (fitting?.fits(number) ?? true));
+      yield { there, read };
     }
   }
 
@@ -217,16 +237,17 @@ export class Records {
   }
 
   /**
-   * The numbers that fit, in the order of the file and in short lists. Some can be deleted.
+   * The numbers that fit, in the order of the file and in short lists. Some can be deleted, or not
+   * meet the condition.
    *
-   * @param needed - How many will be needed, when none is deleted.
+   * @param needed - How many will be needed, when all of them are there.
    */
   async *#lists(
     { ids, bbox }: Pick<FeatureSelection, "ids" | "bbox">,
     needed: number,
     signal: AbortSignal,
   ): AsyncGenerator<readonly number[]> {
-    const size = Math.min(MOST_ROWS, Math.max(LEAST_ROWS, needed));
+    let size = Math.min(MOST_ROWS, Math.max(LEAST_ROWS, needed));
     const pace = new Pace(signal);
     const asked =
       ids &&
@@ -240,6 +261,7 @@ export class Records {
       if (list.length === size) {
         yield list;
         list = [];
+        size = Math.min(MOST_ROWS, size * 2);
       }
       if (pace.isTired()) {
         await pace.rest();
