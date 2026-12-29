@@ -1,5 +1,6 @@
 /** The plugin: keeps shapefiles in the worker, and draws them. */
 import {
+  type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
   type MapLayer,
@@ -65,11 +66,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** The layers, in the order in which they were added. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers.values(), ({ name, title }) => ({
+    return Array.from(this.#layers.values(), ({ name, title, status }) => ({
       name,
       title,
       crs: DRAWABLE_CRSS,
       queryable: true,
+      ...(status.type === "loaded" && status.bbox !== undefined && { bounds: status.bbox }),
     }));
   }
 
@@ -112,6 +114,21 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     return features.length === 0 ? undefined : { type: "FeatureCollection", features };
   }
 
+  /** The records, for WFS. They can only be read. */
+  readonly features: FeatureSource = {
+    describe: (layer) => this.#layerOf(layer).description,
+    query: async (query, signal) =>
+      this.#layerOf(query.layer).withRecords(
+        async (records) => records.query(query, signal),
+        signal,
+      ),
+    count: async (selection, signal) =>
+      this.#layerOf(selection.layer).withRecords(
+        async (records) => records.count(selection, signal),
+        signal,
+      ),
+  };
+
   /** Answers the page. */
   onRequest(
     message: RequestMessage<ShapefileContract, RequestType<ShapefileContract>>,
@@ -143,6 +160,8 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
         last = now;
         if (isNew) {
           this.#host.invalidate({ layer: name });
+          // Its bounds and fields are known now.
+          this.#host.layersChanged();
         }
         this.#host.send({ type: "status", layer: name, status: layer.status });
       }

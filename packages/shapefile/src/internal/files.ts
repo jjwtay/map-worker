@@ -30,7 +30,7 @@ export interface Files {
   readonly shapes: ShapeFiles;
   /** Whether all shapes should be read at once, and stay in memory. */
   readonly isWhole: boolean;
-  /** The table. When the shapes are read in parts, it is only loaded once this is called. */
+  /** The table. When the shapes are read in parts, only its header is loaded. */
   readonly table: () => Promise<TableFiles>;
 }
 
@@ -48,6 +48,8 @@ export interface FindOptions {
 const FIRST_BYTES = 1_000_000;
 /** The same for an index. All of it is needed sooner or later, and most are smaller. */
 const INDEX_BYTES = 8_000_000;
+/** The same for the table of a large `.shp`. This is enough for all of its fields. */
+const TABLE_BYTES = 65_536;
 /** Files of the user that are not larger than this are read whole, since that is faster later. */
 const WHOLE_BYTES = 50_000_000;
 
@@ -209,7 +211,7 @@ async function fromServer(url: string, web: Web, options: FindOptions): Promise<
         isWhole: false,
         table: async () => {
           const [dbf, cpg] = await Promise.all([
-            loader.open(beside("dbf"), FIRST_BYTES),
+            loader.open(beside("dbf"), TABLE_BYTES),
             loader.whole(beside("cpg"), false),
           ]);
           return present<TableFiles>({ dbf, cpg });

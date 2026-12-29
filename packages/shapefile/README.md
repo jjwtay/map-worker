@@ -101,6 +101,26 @@ shapefile({ url: "/shapefile.js", projector: "/projector.js" });
 
 `getFeatureInfo` gives the records at a pixel as `application/geo+json`, the topmost first. The `id` is the number of the record in the file, from 1, and the `properties` are its attributes. Dates are text such as `2026-12-28`. An integer above 9,007,199,254,740,991 is rounded, since a number cannot hold it. The `geometry` is `null`.
 
+## Queries with WFS
+
+[`@map-worker/wfs`](https://jjwtay.github.io/map-worker/packages/wfs) reads the records too, with their geometries in degrees. They cannot be edited.
+
+```ts
+import { wfs } from "@map-worker/wfs";
+
+const features = await worker.addProtocol(wfs());
+await features.addLayers(roads);
+const { features: near } = await features.getFeature({ typeName: "roads", bbox: [7, 46, 8, 47] });
+```
+
+- **The `id` is the number of the record,** as for clicks. It stays the same as long as the file does.
+- **The fields are those of the table:** `string`, `integer` for numbers without decimals, `number`, `boolean`, `date` and `dateTime`. They are known once the status is `loaded`.
+- **Records are found by `bbox` and by `ids`.** A `bbox` finds those whose own box touches it. Conditions on fields, as a `filter`, are not possible yet.
+- **Pages are in the order of the file.** Without a `bbox`, only the records of the page are read, and those before it if they were not read yet.
+- **`sortBy` and a count read the whole table,** since only that has the values, and says which records are deleted. For a large file on a server, this can take many seconds. What a count has read of a table is not needed for the next one.
+- **With `levels`,** WFS has the first file. It is loaded when it is asked for, and a question waits for it.
+- **A shape that crosses 180 degrees** in a file of another system has positions on both sides, one after the other. It is not cut there, as it is for the map.
+
 ## Files from other sites
 
 Many servers do not let a page of another site read their files. `proxy` is the address of a proxy of yours, with `{url}` where the link goes:
@@ -125,7 +145,7 @@ The `headers` have the `Range` for a part of a large file. A proxy has to pass t
 
 ## Large files
 
-A `.shp` on a server with more than 1 MB is read in parts: only the shapes that the map needs, once it needs them. The table is loaded with the first click.
+A `.shp` on a server with more than 1 MB is read in parts: only the shapes that the map needs, once it needs them. Of the table, the start is loaded for its fields, and the rest when it is needed.
 
 - **The server has to answer range requests,** as most servers for files do. Otherwise the file is loaded whole.
 - **It needs the `.shx`,** which says where each record is. Without it, the file is loaded whole.
