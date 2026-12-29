@@ -1,6 +1,6 @@
 # Plan: SLD
 
-**A proposal of December 29, 2026. Nothing of it is agreed or built yet.** The [open decisions](#open-decisions) are at the end. [PLAN.md](PLAN.md) has the design that this adds to.
+**A proposal of December 29, 2026. Nothing is built yet.** What is [decided](#decided) and what is [open](#open-decisions) is at the end. [PLAN.md](PLAN.md) has the design that this adds to.
 
 ## Goal
 
@@ -64,9 +64,12 @@ What they have that map-worker does not draw:
 
 What could come later: labels, dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.
 
+## Decided
+
+- **A function on the page translates a style.** It works for all layers with `styles`, without a change of their plugins, and only pages that use SLD load it.
+
 ## Open decisions
 
-1. **Where a style is translated:** by a function on the page, as above, or by the plugins in the worker.
-2. **What happens with what cannot be drawn:** it is left out with a report, or the style is refused.
-3. **What is drawn first:** only what there is, or labels and dashes before the first release.
-4. **How a loaded layer gets a new style:** with a new request, or by loading the layer again.
+1. **What happens with what cannot be drawn:** it is left out with a report, or the style is refused.
+2. **What is drawn first:** only what there is, or labels and dashes before the first release.
+3. **How a loaded layer gets a new style:** with a new request, or by loading the layer again.
