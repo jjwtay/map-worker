@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findFiles } from "../src/internal/files.ts";
 import { Web } from "../src/internal/web.ts";
-import type { ShapefileLayer } from "../src/types.ts";
+import type { ShapefileData } from "../src/types.ts";
+import { namesOf, serveRanges } from "./range-server.ts";
 
 const { signal } = new AbortController();
 
@@ -39,21 +40,27 @@ afterEach(() => vi.unstubAllGlobals());
 const page = () =>
   new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
 
+const sizesOf = (found: object) =>
+  Object.fromEntries(
+    Object.entries(found).map(([extension, one]: [string, unknown]) => [
+      extension,
+      one instanceof Blob ? one.size : one instanceof Uint8Array ? one.length : "in parts",
+    ]),
+  );
+
 async function find(
-  data: ShapefileLayer["data"],
+  data: ShapefileData["data"],
   { path, maxBytes = 1_000_000 }: { path?: string; maxBytes?: number } = {},
 ) {
   const progress: (readonly [number, number | undefined])[] = [];
-  const files = await findFiles(
-    { name: "test", data, ...(path !== undefined && { path }) },
-    new Web(),
-    { maxBytes, onBytes: (bytes, total) => progress.push([bytes, total]), signal },
-  );
-  const sizes = Object.entries(files).map(([extension, one]) => [
-    extension,
-    one instanceof Blob ? one.size : one.byteLength,
-  ]);
-  return { sizes: Object.fromEntries(sizes), progress };
+  const files = await findFiles({ data, ...(path !== undefined && { path }) }, new Web(), {
+    maxBytes,
+    onBytes: (bytes, total) => progress.push([bytes, total]),
+    signal,
+  });
+  const { shapes, isWhole, table } = files;
+  const load = async () => sizesOf(await table());
+  return { sizes: { ...sizesOf(shapes), ...(isWhole && (await load())) }, isWhole, load, progress };
 }
 
 describe("the files of a layer", () => {
@@ -62,9 +69,54 @@ describe("the files of a layer", () => {
     const { sizes, progress } = await find("https://a.example/x/ROADS.SHP?v=1");
     expect(sizes).toEqual({ shp: shp.length, dbf: dbf.length });
     expect(asked.toSorted()).toEqual(
-      ["CPG", "DBF", "PRJ", "SHP"].map((end) => `https://a.example/x/ROADS.${end}?v=1`),
+      ["CPG", "DBF", "PRJ", "QIX", "SHP", "SHX"].map(
+        (end) => `https://a.example/x/ROADS.${end}?v=1`,
+      ),
     );
     expect(progress.at(-1)).toEqual([shp.length + dbf.length, shp.length + dbf.length]);
+  });
+
+  it("are read in parts when they are large, and the table when it is asked for", async () => {
+    const large = { bytes: new Uint8Array(1_500_000) };
+    const small = { bytes: new Uint8Array(200) };
+    const served = {
+      "a.shp": large,
+      "a.shx": small,
+      "a.qix": small,
+      "a.dbf": large,
+      "a.cpg": small,
+    };
+    const asked = serveRanges(served);
+    const { sizes, isWhole, load } = await find("https://a.example/a.shp");
+    expect(isWhole).toBe(false);
+    expect(sizes).toEqual({ shp: "in parts", shx: 200, qix: 200 });
+    expect(namesOf(asked)).toEqual(["a.prj", "a.qix", "a.shp", "a.shx"]);
+    expect(await load()).toEqual({ dbf: "in parts", cpg: 200 });
+    // Another index is only asked for when there is no .qix.
+    const others = serveRanges({ ...served, "a.qix": undefined, "a.sbn": small });
+    expect((await find("https://a.example/a.shp")).sizes).toEqual({
+      shp: "in parts",
+      shx: 200,
+      sbn: 200,
+    });
+    expect(namesOf(others)).toContain("a.sbn");
+  });
+
+  it("are loaded whole without a .shx, or from a server without parts", async () => {
+    const large = { bytes: new Uint8Array(1_500_000) };
+    const maxBytes = 2_000_000;
+    const url = "https://a.example/a.shp";
+    serveRanges({ "a.shp": large });
+    expect(await find(url, { maxBytes })).toMatchObject({
+      isWhole: true,
+      sizes: { shp: 1_500_000 },
+    });
+    serveRanges({ "a.shp": large, "a.shx": large }, { hasRanges: false });
+    expect(await find(url, { maxBytes: 4_000_000 })).toMatchObject({ isWhole: true });
+    await expect(find(url, { maxBytes })).rejects.toThrow(/maxBytes/);
+    // The limit is not for what is read in parts.
+    serveRanges({ "a.shp": large, "a.shx": { bytes: new Uint8Array(200) } });
+    expect(await find(url, { maxBytes: 1000 })).toMatchObject({ isWhole: false });
   });
 
   it("are not the page that some servers give for what is not there", async () => {
@@ -104,6 +156,13 @@ describe("the files of a layer", () => {
 
   it("can be a .shp alone", async () => {
     expect((await find(new Blob([shp.slice()]))).sizes).toEqual({ shp: shp.length });
+  });
+
+  it("of the user stay where they are when they are large", async () => {
+    const large = file("a.shp", new Uint8Array(51_000_000));
+    const { isWhole, sizes } = await find([large, file("a.shx", dbf)], { maxBytes: 1000 });
+    expect(isWhole).toBe(false);
+    expect(sizes).toEqual({ shp: 51_000_000, shx: dbf.length });
   });
 
   it("have to be there", async () => {

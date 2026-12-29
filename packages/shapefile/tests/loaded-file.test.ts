@@ -1,0 +1,147 @@
+import type { BoundingBox } from "@map-worker/core/plugin";
+import { wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Budget } from "../src/internal/budget.ts";
+import { LoadedFile } from "../src/internal/loaded-file.ts";
+import { Web } from "../src/internal/web.ts";
+import { namesOf, type Served, serveRanges } from "./range-server.ts";
+
+const { signal } = new AbortController();
+const COUNT = 400;
+const DEGREE = 20037508.342789244 / 180;
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Squares with 1000 positions each, one for each degree from the west. All are about 6 MB. */
+function squares(name: string, scale = 1) {
+  const records = Array.from({ length: COUNT }, (_, i) => {
+    const x = -100 + i / 2;
+    const ring = Array.from({ length: 1000 }, (_unused, k) => {
+      const angle = (-2 * Math.PI * (k % 999)) / 999;
+      return [(x + 0.1 * Math.cos(angle)) * scale, 0.1 * Math.sin(angle) * scale];
+    }).flat();
+    return {
+      shape: {
+        type: "polygon" as const,
+        positions: Float64Array.from(ring),
+        parts: Uint32Array.of(0),
+      },
+      attributes: { NAME: `${name} ${i + 1}` },
+    };
+  });
+  const prj = wktOfEpsg(scale === 1 ? 4326 : 3857);
+  const { files } = writeShapefile({ records, ...(prj && { prj }) }, { qix: true });
+  return files;
+}
+const original = squares("old");
+const BOX = [-100.1, -0.1, 99.6, 0.1].map((one): unknown => expect.closeTo(one, 3));
+
+function served(files: ReturnType<typeof squares>, modified?: string): Record<string, Served> {
+  return Object.fromEntries(
+    Object.entries(files).map(([extension, bytes]) => [
+      `a.${extension}`,
+      { bytes: new Uint8Array(bytes), ...(modified !== undefined && { modified }) },
+    ]),
+  );
+}
+
+async function open(url = "https://a.example/a.shp") {
+  const onChange = vi.fn();
+  const shared = { web: new Web(), budget: new Budget(1e8), maxBytes: 1e8 };
+  const file = new LoadedFile({ data: url }, {}, shared, onChange);
+  file.start();
+  await vi.waitFor(() => expect(file.status.type).not.toMatch(/waiting|loading/));
+  const numbers = async (box: BoundingBox) =>
+    (await file.near(box, signal)).map(({ number }) => number);
+  return { file, numbers, onChange };
+}
+
+describe("a large shapefile on a server", () => {
+  it("is opened with a few requests, and says what it is", async () => {
+    const asked = serveRanges(served(original));
+    const { file } = await open();
+    expect(file.status).toMatchObject({
+      type: "loaded",
+      shapes: COUNT,
+      problems: 0,
+      warnings: [],
+      bbox: BOX,
+    });
+    expect(asked.length).toBeLessThan(7);
+    expect(namesOf(asked)).not.toContain("a.dbf");
+  });
+
+  it("reads what is in a box, and the table for the first click", async () => {
+    const asked = serveRanges(served(original));
+    const { file, numbers } = await open();
+    const before = file.status.type === "loaded" ? file.status.read : 0;
+    expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
+    expect(file.status).toMatchObject({ read: expect.any(Number) });
+    const after = file.status.type === "loaded" ? file.status.read : 0;
+    expect(after - before).toBeGreaterThan(3 * 16_000);
+    expect(after - before).toBeLessThan(6 * 17_000); // with those beside them
+    expect(namesOf(asked)).not.toContain("a.dbf");
+    expect(await file.attributes(302, signal)).toEqual({ NAME: "old 302" });
+    expect(namesOf(asked)).toContain("a.dbf");
+  });
+
+  it("knows a deleted record once it is clicked", async () => {
+    const files = served(original);
+    const dbf = files["a.dbf"]?.bytes ?? new Uint8Array(0);
+    const view = new DataView(dbf.buffer);
+    dbf[view.getUint16(8, true) + 301 * view.getUint16(10, true)] = 0x2a;
+    serveRanges(files);
+    const { file, numbers } = await open();
+    expect(await numbers([50.4, 0, 50.6, 1])).toEqual([302]);
+    expect(await file.attributes(302, signal)).toBeUndefined();
+  });
+
+  it("is found by degrees when it is in web mercator", async () => {
+    serveRanges(served(squares("meters", DEGREE)));
+    const { file, numbers } = await open();
+    expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
+    expect(file.status).toMatchObject({ bbox: BOX });
+  });
+
+  it("says that a .qix would help, and works without it", async () => {
+    serveRanges({ ...served(original), "a.qix": undefined });
+    const { file, numbers } = await open();
+    expect(file.status).toMatchObject({ warnings: [expect.stringMatching(/\.qix/)] });
+    expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
+  });
+
+  it("is opened again when it has changed, and an image has only the new shapes", async () => {
+    const files = served(original);
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(0);
+    serveRanges(files);
+    const { file, numbers, onChange } = await open();
+    await numbers([49.9, 0, 51.1, 1]);
+    onChange.mockClear();
+    now.mockReturnValue(20_000);
+    Object.assign(files, served(squares("new", 1), "Tue, 29 Dec 2026 10:00:00 GMT"));
+    const both = await Promise.all([numbers([-50, 0, -49.9, 1]), numbers([-20, 0, -19.9, 1])]);
+    expect(both).toEqual([[101], [161]]);
+    expect(onChange.mock.calls.filter(([isNew]) => isNew === true)).toHaveLength(1);
+    expect(await file.attributes(101, signal)).toEqual({ NAME: "new 101" });
+    // One that changes all the time is an error, and is not loaded without end.
+    Object.assign(files, served(original, "Wed, 30 Dec 2026 10:00:00 GMT"));
+    await expect(numbers([80, 0, 80.1, 1])).rejects.toThrow(/has changed/);
+  });
+
+  it("stays after a request that fails", async () => {
+    const files = served(original);
+    serveRanges(files);
+    const { file, numbers } = await open();
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    await expect(numbers([49.9, 0, 51.1, 1])).rejects.toThrow(/status 503/);
+    await expect(file.attributes(1, signal)).rejects.toThrow(/status 503/);
+    serveRanges(files);
+    expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
+    expect(await file.attributes(1, signal)).toEqual({ NAME: "old 1" });
+    expect(file.status.type).toBe("loaded");
+  });
+});

@@ -197,7 +197,7 @@ Each step is a change of its own, with tests first.
 
 1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Done, with 0.7.0.
 2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator. Built. [Below](#whole-files) is what came of it.
-3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s.
+3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s. Built, with version 0.8.0 of `shapefile-ts`. [Below](#parts) is what came of it.
 4. **Other coordinate systems,** with the module of the application.
 5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release.
 6. **The demo, the documentation and the first release.**
@@ -227,6 +227,25 @@ Before the release, on that network and with a `.qix`:
 - **Deleted rows are left out,** since the table is there anyway.
 - **A server with a page for each address** that it does not know, as many applications have, does not make a `.prj` of it.
 - **Longitudes from another meridian** than Greenwich are refused, as other systems are.
+
+### Parts
+
+On that network, with a map of 24 images of 256 by 256 pixels, and with a `.qix`:
+
+|                                      | Chromium | Firefox | WebKit |
+| ------------------------------------ | -------- | ------- | ------ |
+| Full shores at zoom 10, from opening | 6.0 s    | 7.0 s   | 6.4 s  |
+| Moved by one image, in memory        | 28 ms    | 34 ms   | 71 ms  |
+| The world, with `levels`             | 0.2 s    | 0.2 s   | 0.5 s  |
+
+So the goal of 6 seconds is reached in Chromium and just missed in the others. 26 MB have to be read, which alone takes 4.2 seconds.
+
+- **`records({ without })`** is new in `shapefile-ts`. Without it, each move of the map would read the polygon with Europe again.
+- **Parts are not kept in the cache of the browser.** Chromium asks for only one part of an address at a time when they are, and took 13.5 seconds.
+- **Images share what they read:** those that wait at the same time are read for together, and nothing is read twice.
+- **Browsers have 6 connections for a server with HTTP/1.1,** so 8 requests at once need HTTP/2. A larger gap than 16 kB did not help either.
+- **Small files are loaded whole:** a `.shp` up to 1 MB from a server, and files of the user up to 50 MB. So is a file without a `.shx`, since all of it would be read to find the first shape.
+- **A file is the same as long as its `Last-Modified` is,** and the `ETag` only counts without that. Servers that share their work can have different tags for one file, and other sites do not see it.
 
 ## Decisions
 
