@@ -1,5 +1,12 @@
 # @map-worker/kml
 
+## 0.14.0
+
+### Patch Changes
+
+- @map-worker/core@0.14.0
+  - @map-worker/features@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes
