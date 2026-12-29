@@ -2,21 +2,7 @@
 import { type DrawOptions, type InfoJob, MapWorkerError } from "@map-worker/core/protocol";
 
 import type { GetFeatureInfoOptions, GetMapOptions } from "../types.js";
-
-function check(valid: boolean, message: string): void {
-  if (!valid) {
-    throw new RangeError(message);
-  }
-}
-
-/** `color` as CSS has it: `#RRGGBB`. */
-function cssColor(color: string): string {
-  const digits = /^(?:#|0x)([0-9a-f]{6})$/i.exec(color)?.[1];
-  if (digits === undefined) {
-    throw new RangeError(`bgcolor has to be #RRGGBB or 0xRRGGBB, got "${color}"`);
-  }
-  return `#${digits}`;
-}
+import { check, cssColor } from "./check.js";
 
 /** The request for the server: checked, and without what cannot be sent. */
 export function mapRequest(options: GetMapOptions): DrawOptions {
@@ -42,7 +28,7 @@ export function mapRequest(options: GetMapOptions): DrawOptions {
     Number.isFinite(pixelRatio) && pixelRatio > 0,
     `pixelRatio has to be more than 0, got ${pixelRatio}`,
   );
-  return { ...rest, ...(bgcolor !== undefined && { bgcolor: cssColor(bgcolor) }) };
+  return { ...rest, ...(bgcolor !== undefined && { bgcolor: cssColor("bgcolor", bgcolor) }) };
 }
 
 /** The request for what is at a pixel, checked like that for the map. */

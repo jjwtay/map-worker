@@ -9,9 +9,9 @@ import type {
   FeatureSource,
 } from "../../feature-types.js";
 import type { RequestContext } from "../../protocol-types.js";
-import { asWorkerError, MapWorkerError } from "../error.js";
+import { MapWorkerError } from "../error.js";
 import { checkEdit, checkQuery, checkSelection } from "./check-features.js";
-import { Limit } from "./limit.js";
+import { failure, wait } from "./plugin-call.js";
 import type { Offered, Registry } from "./registry.js";
 
 /** A layer that has features. */
@@ -22,34 +22,8 @@ interface Found {
   readonly description: FeatureDescription;
 }
 
-/** An error for what a plugin threw, about its layer unless it says another. */
-function failure(error: unknown, layer: string): MapWorkerError {
-  const what = `The features of "${layer}" failed`;
-  const { code, message, layer: about = layer } = asWorkerError(error, "PluginFailed", what);
-  return new MapWorkerError(code, message, about);
-}
-
-/** Waits for a plugin until the limit of the request, and stops the plugin then. */
-async function wait<T>(
-  layer: string,
-  { signal, deadline }: RequestContext,
-  start: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-  const limit = new Limit(signal, deadline);
-  const abort = new AbortController();
-  const started = async (): Promise<T> => start(abort.signal);
-  try {
-    signal.throwIfAborted();
-    return await limit.race(started());
-  } catch (error) {
-    if (limit.isReached) {
-      abort.abort(error);
-    }
-    throw failure(error, layer);
-  } finally {
-    limit.end();
-  }
-}
+/** What an error is about. */
+const WHAT = "The features";
 
 export class Features {
   readonly #registry: Registry;
@@ -68,13 +42,13 @@ export class Features {
   async query(query: FeatureQuery, context: RequestContext): Promise<FeaturePage> {
     const { source, description } = this.#find(query.layer);
     checkQuery(description, query);
-    return wait(query.layer, context, async (signal) => source.query(query, signal));
+    return wait(query.layer, WHAT, context, async (signal) => source.query(query, signal));
   }
 
   async count(selection: FeatureSelection, context: RequestContext): Promise<number> {
     const { source, description } = this.#find(selection.layer);
     checkSelection(description, selection);
-    return wait(selection.layer, context, async (signal) => source.count(selection, signal));
+    return wait(selection.layer, WHAT, context, async (signal) => source.count(selection, signal));
   }
 
   async edit(edits: readonly FeatureEdit[], context: RequestContext): Promise<EditAnswer> {
@@ -97,7 +71,7 @@ export class Features {
       }
       checkEdit(found.description, edit);
     }
-    return wait(first.layer, context, async () => make(edits));
+    return wait(first.layer, WHAT, context, async () => make(edits));
   }
 
   /** The layer, when the protocol has it and it has features. */
@@ -108,7 +82,7 @@ export class Features {
     try {
       description = source?.describe(layer);
     } catch (error) {
-      throw failure(error, layer);
+      throw failure(error, layer, WHAT);
     }
     if (source === undefined || description === undefined) {
       const message = `The layer "${layer}" has no features to ask for`;

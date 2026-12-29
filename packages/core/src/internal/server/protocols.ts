@@ -9,6 +9,7 @@ import { asWorkerError, errorFromData, MapWorkerError, toData } from "../error.j
 import type { ProtocolCall, ServerEvent } from "../messages.js";
 import { featureInfo } from "./feature-info.js";
 import { Features } from "./features.js";
+import { legend } from "./legend.js";
 import { loadProtocol } from "./load-plugin.js";
 import type { Later } from "./later.js";
 import type { MapServer } from "./map-server.js";
@@ -124,6 +125,7 @@ export class Protocols {
       draw: async (options, context: RequestContext) => this.#maps.draw(options, offered, context),
       drawLater: (maps) => this.#later.add(this.#maps.jobs(maps, offered, protocol)),
       featureInfo: async (job, context) => featureInfo(this.#registry, job, offered, context),
+      legend: async (request, context) => legend(this.#registry, request, offered, context),
       describeFeatures: (layer) => features.describe(layer),
       queryFeatures: async (query, context) => features.query(query, context),
       countFeatures: async (selection, context) => features.count(selection, context),

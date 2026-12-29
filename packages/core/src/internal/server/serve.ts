@@ -19,6 +19,20 @@ export interface ServerScope {
   ) => void;
 }
 
+/** The images of an answer of a protocol, which are moved to the page and not copied. */
+function imagesOf(value: unknown): ImageBitmap[] {
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  const entries: readonly unknown[] =
+    "entries" in value && Array.isArray(value.entries) ? value.entries : [];
+  return [value, ...entries].flatMap((one) =>
+    one !== null && typeof one === "object" && "image" in one && one.image instanceof ImageBitmap
+      ? [one.image]
+      : [],
+  );
+}
+
 class Server {
   readonly #scope: ServerScope;
   readonly #registry = new Registry();
@@ -65,15 +79,11 @@ class Server {
     this.#later.pause();
     try {
       const value = await handled;
-      const image =
-        call.kind === "protocolRequest" &&
-        value !== null &&
-        typeof value === "object" &&
-        "image" in value
-          ? value.image
-          : undefined;
       // Throws when a plugin answers with something that cannot be copied.
-      this.#post({ kind: "answer", id, value }, image instanceof ImageBitmap ? [image] : []);
+      this.#post(
+        { kind: "answer", id, value },
+        call.kind === "protocolRequest" ? imagesOf(value) : [],
+      );
     } catch (error) {
       const known = asWorkerError(error, "PluginFailed", "The plugin failed");
       this.#post({ kind: "error", id, error: toData(known) });
