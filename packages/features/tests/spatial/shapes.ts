@@ -127,3 +127,68 @@ export const PLACES: Readonly<Record<string, FeatureGeometry>> = {
   "beyond the pole": point(-170, 89.96),
   "at the pole": point(0, 90),
 };
+
+/** The same numbers each time, from 0 up to 1. */
+export function randomNumbers(start: number): () => number {
+  let seed = start;
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+const isFlat = ([a, b, c]: readonly [Position, Position, Position]): boolean =>
+  (b[0] - a[0]) * (c[1] - a[1]) === (b[1] - a[1]) * (c[0] - a[0]);
+
+const triangle = (next: () => Position): readonly Position[] => {
+  let corners = [next(), next(), next()] as const;
+  while (isFlat(corners)) {
+    corners = [next(), next(), next()];
+  }
+  return ring(...corners);
+};
+
+/** Lines, polygons and points on a small grid, so that they often touch, or lie on each other. */
+function onGrid(): readonly FeatureGeometry[] {
+  const random = randomNumbers(29);
+  const whole = (from: number, to: number): number => from + Math.floor(random() * (to - from + 1));
+  const position = (): Position => [whole(0, 6), whole(0, 6)];
+  const different = (from: Position): Position => {
+    let to = position();
+    while (to[0] === from[0] && to[1] === from[1]) {
+      to = position();
+    }
+    return to;
+  };
+  const kinds: readonly (() => FeatureGeometry)[] = [
+    () => polygon(triangle(position)),
+    () => {
+      const [west, south] = [whole(0, 4), whole(0, 4)];
+      return polygon(box(west, south, whole(west + 1, 6), whole(south + 1, 6)));
+    },
+    () =>
+      polygon(
+        box(0, 0, 6, 6),
+        triangle(() => [whole(1, 5), whole(1, 5)]),
+      ),
+    () => {
+      const middle = whole(1, 3);
+      return multiPolygon(
+        [box(0, whole(0, 2), middle, whole(3, 6))],
+        [box(whole(middle + 1, 5), whole(0, 2), 6, whole(3, 6))],
+      );
+    },
+    () => {
+      const start = position();
+      const middle = different(start);
+      return line(start, middle, different(middle));
+    },
+    () => {
+      const start = position();
+      return line(start, different(start));
+    },
+    () => ({ type: "MultiPoint", coordinates: [position(), position()] }),
+  ];
+  return Array.from({ length: 140 }, (_, index) => kinds[index % kinds.length]?.() ?? point(0, 0));
+}
+
+export const GRID: Readonly<Record<string, FeatureGeometry>> = Object.fromEntries(
+  onGrid().map((geometry, index) => [`${index}`, geometry]),
+);

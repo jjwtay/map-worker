@@ -3,7 +3,7 @@ import type { BoundingBox } from "@map-worker/core/plugin";
 
 import { overlaps } from "./box-index.js";
 import { sideOf } from "./side.js";
-import { isArea, walkWkb } from "./wkb.js";
+import { isArea, isPoint, walkWkb } from "./wkb.js";
 
 /** A straight line between two positions. A point is one whose ends are the same. */
 export interface Edge {
@@ -24,6 +24,8 @@ export interface Edges {
   readonly starts: readonly Position[];
   /** Whether the edges have an inside, which is by the even-odd rule. */
   readonly isArea: boolean;
+  /** Whether it is one or more points. */
+  readonly isPoint: boolean;
 }
 
 export function edgesOf(wkb: Uint8Array): Edges {
@@ -53,7 +55,7 @@ export function edgesOf(wkb: Uint8Array): Edges {
       }
     },
   });
-  return { edges, starts, isArea: isArea(wkb) };
+  return { edges, starts, isArea: isArea(wkb), isPoint: isPoint(wkb) };
 }
 
 export function boxOfEdge({ ax, ay, bx, by }: Edge): BoundingBox {

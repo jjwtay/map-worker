@@ -26,6 +26,8 @@ export const FILTERS = [
   "isNull",
   "intersects",
   "disjoint",
+  "within",
+  "contains",
   "dwithin",
 ] as const satisfies readonly FeatureFilter["op"][];
 

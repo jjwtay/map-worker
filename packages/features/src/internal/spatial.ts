@@ -7,9 +7,9 @@ import {
 } from "@map-worker/core/plugin";
 
 import { overlaps } from "./box-index.js";
-import { EdgeTree } from "./edge-tree.js";
-import { boxOfEdge, type Edges, edgesOf, isCrossedFrom, meet, type Position } from "./edges.js";
+import { boxOfEdge, type Edges, edgesOf, isCrossedFrom, meet } from "./edges.js";
 import { areNear, marginsOf } from "./sphere.js";
+import { isInside, isWithin, type Prepared, prepareEdges } from "./within.js";
 import { writeWkb } from "./wkb.js";
 
 /** A geometry of a feature, and the box around it when it has any positions. */
@@ -27,10 +27,6 @@ export interface SpatialTest {
 
 type SpatialFilter = Extract<FeatureFilter, { readonly geometry: unknown }>;
 
-interface Prepared extends Edges {
-  readonly tree: EdgeTree;
-}
-
 /** Rules use the same geometries for each image. */
 const prepared = new WeakMap<FeatureGeometry, Prepared>();
 
@@ -40,8 +36,7 @@ function prepare({ op, geometry }: SpatialFilter): Prepared {
     return found;
   }
   try {
-    const edges = edgesOf(writeWkb(geometry).wkb);
-    const made = { ...edges, tree: new EdgeTree(edges.edges) };
+    const made = prepareEdges(edgesOf(writeWkb(geometry).wkb));
     prepared.set(geometry, made);
     return made;
   } catch (error) {
@@ -49,18 +44,6 @@ function prepare({ op, geometry }: SpatialFilter): Prepared {
       ? new MapWorkerError("InvalidFilter", `The geometry of "${op}" ${error.message}`)
       : error;
   }
-}
-
-function isInside(position: Position, { tree }: Prepared): boolean {
-  const { x, y } = position;
-  let inside = false;
-  tree.some([x, y, Infinity, y], (edge) => {
-    if (isCrossedFrom(position, edge)) {
-      inside = !inside;
-    }
-    return false;
-  });
-  return inside;
 }
 
 /** Whether they have any position in common. */
@@ -82,6 +65,34 @@ function intersects(geometry: Prepared): SpatialTest["test"] {
   const { box: around } = geometry.tree;
   return ({ wkb, box }) =>
     box !== undefined && overlaps(box, around) && touches(edgesOf(wkb), geometry);
+}
+
+/** Whether all of the first box is in the second one. */
+function isBoxIn(a: BoundingBox, b: BoundingBox): boolean {
+  return a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+}
+
+function within(geometry: Prepared): SpatialTest {
+  const { box: around } = geometry.tree;
+  return {
+    test: ({ wkb, box }) =>
+      box !== undefined && isBoxIn(box, around) && isWithin(prepareEdges(edgesOf(wkb)), geometry),
+    box: around,
+  };
+}
+
+function contains(geometry: Prepared): SpatialTest {
+  const { box: inner } = geometry.tree;
+  const [west, south] = inner;
+  return {
+    test: ({ wkb, box }) =>
+      box !== undefined &&
+      geometry.edges.length > 0 &&
+      isBoxIn(inner, box) &&
+      isWithin(geometry, prepareEdges(edgesOf(wkb))),
+    // The feature has all of the geometry in it, so also this corner. Few others do.
+    box: [west, south, west, south],
+  };
 }
 
 function dwithin(geometry: Prepared, meters: number): Required<SpatialTest> {
@@ -128,6 +139,10 @@ export function spatialTestOf(filter: SpatialFilter): SpatialTest | undefined {
       const test = intersects(prepare(filter));
       return { test: (feature) => !test(feature) };
     }
+    case "within":
+      return within(prepare(filter));
+    case "contains":
+      return contains(prepare(filter));
     case "dwithin": {
       const { meters } = filter;
       if (!Number.isFinite(meters) || meters < 0) {
