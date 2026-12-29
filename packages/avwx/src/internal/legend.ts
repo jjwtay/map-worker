@@ -8,7 +8,7 @@ import {
   type StationWeather,
 } from "@avwx-ts/symbols";
 import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
-import { type AreaStyle, contextOf, paintArea } from "@map-worker/features/drawing";
+import { areaSymbol, type AreaStyle, contextOf } from "@map-worker/features/drawing";
 
 import type { AvwxPirepLayer } from "../types.js";
 import { upcomingStyle } from "./sigmets.js";
@@ -19,25 +19,6 @@ export type Legend = (request: LegendRequest) => readonly LegendEntry[];
 
 /** The circle of a station plot with its edge is this large, and in the middle of the image. */
 const CIRCLE = 20;
-
-/** A box, or a line for a style without a filling, all of it in the image. */
-function areaImage(
-  style: AreaStyle,
-  { width, height, pixelRatio }: LegendRequest,
-): OffscreenCanvas {
-  const context = contextOf(width, height);
-  const inset = Math.min((style.width / 2 + 1) * pixelRatio, width / 2, height / 2);
-  const isArea = style.fillOpacity > 0;
-  const path = new Path2D();
-  if (isArea) {
-    path.rect(inset, inset, width - 2 * inset, height - 2 * inset);
-  } else {
-    path.moveTo(inset, height / 2);
-    path.lineTo(width - inset, height / 2);
-  }
-  paintArea(context, style, { inside: path, edge: path, isArea }, pixelRatio);
-  return context.canvas;
-}
 
 /** The middle of a symbol, of which `part` pixels fill the image. */
 function symbolImage(
@@ -59,7 +40,7 @@ type Titled<T> = readonly (readonly [title: string, value: T])[];
 const areas =
   (styles: Titled<AreaStyle>): Legend =>
   (request) =>
-    styles.map(([title, style]) => ({ title, image: areaImage(style, request) }));
+    styles.map(([title, style]) => ({ title, image: areaSymbol(style, request) }));
 
 /** The hazards with the same color are one entry. The codes are the texts on the map. */
 export const sigmetLegend: Legend = areas([

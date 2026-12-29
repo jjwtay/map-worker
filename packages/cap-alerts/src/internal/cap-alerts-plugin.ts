@@ -2,6 +2,8 @@ import {
   type FeatureSource,
   type InfoRequest,
   type LayerPlugin,
+  type LegendEntry,
+  type LegendRequest,
   type MapLayer,
   MapWorkerError,
   type PluginHost,
@@ -16,6 +18,7 @@ import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
 
 import type { CapAlertsContract } from "../types.js";
 import { AlertLayer } from "./alert-layer.js";
+import { alertLegend } from "./legend.js";
 import { downloader, importFetcher } from "./web.js";
 
 type Found = CapAlertsContract["info"]["application/geo+json"];
@@ -87,6 +90,13 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
   /** Draws the alerts of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     return this.#layerOf(request.layer).render(request, signal);
+  }
+
+  /** Says what the colors and dashes mean. It is the same whatever is loaded. */
+  legend(request: LegendRequest): readonly LegendEntry[] {
+    // An unknown layer is an error here too.
+    this.#layerOf(request.layer);
+    return alertLegend(request);
   }
 
   /** Gives the alerts at a pixel. */

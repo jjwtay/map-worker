@@ -53,6 +53,10 @@ features:
     details: Shapefiles of any size, of which the worker reads only the parts that the map needs, and draws them by rules.
     link: /packages/shapefile
     linkText: "@map-worker/shapefile"
+  - title: Public alerts
+    details: Weather warnings and other alerts of agencies (CAP), loaded, kept up to date and drawn in the worker.
+    link: /packages/cap-alerts
+    linkText: "@map-worker/cap-alerts"
   - title: 3D views
     details: Images of the whole screen for the camera of any globe, for what has a height.
     link: /packages/view

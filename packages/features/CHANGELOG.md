@@ -5,6 +5,7 @@
 ### Minor Changes
 
 - 946c291: Layer plugins can draw areas with dashes and texts, with `areaPainter` of `@map-worker/features/drawing`, and keep reports that come and go, with the new entry point `@map-worker/features/live`. The code comes from `@map-worker/avwx`, which draws the same as before.
+- The first version of `@map-worker/cap-alerts`: a layer plugin that loads public alerts, such as weather warnings, keeps them up to date and draws those that are in force. Areas that only have a code get their shape from a file of the application. `areaSymbol` of `@map-worker/features/drawing` draws the symbol of an area for a legend.
 - 57f79b9: Layer plugins can have rules and legends as those of `@map-worker/features`: `LayerStyle`, `checkRules` and `legendEntries` of `@map-worker/features/drawing`, and `propertyTest` of `@map-worker/features/store`.
 
 ### Patch Changes

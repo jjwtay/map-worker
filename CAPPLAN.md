@@ -157,11 +157,11 @@ They bring `@cap-alerts-ts/cap12`, `@xmlez/adapter` and `@types/geojson` (MIT), 
 
 ## The demo
 
-A map of the alerts of the United States, with the legend, the status, a list of the alerts without a shape, and the texts of an alert after a click.
+A map of alerts of the United States, with the legend, the status, a list of the alerts without a shape, and the texts of an alert after a click.
 
-- **It needs no proxy,** neither in development nor on the site, since NWS lets pages load its alerts.
-- **It needs a file of the zones.** A script makes it from the data of NWS, with fewer positions, and it is in the folder of the demo. How large it may be is to be seen when it is there: 2 to 3 MB with gzip by the estimate.
-- **It says that it is not official,** and links to the page of NWS.
+- **Its alerts are made up,** and it says so in each of them and above the map. It was to load those of NWS, but NWS blocks who asks for too much, and each visitor would ask for hundreds. So it asks no agency for anything.
+- **It has the file of the zones,** of 2.3 MB with gzip, which a script makes of the shapefiles of NWS.
+- **It links to the page of NWS** for the real ones.
 
 ## Left out of the first version
 
@@ -178,7 +178,7 @@ Each step is a pull request, with tests first. The tests use documents of their 
 1. **The shared code:** from `avwx` to `features`, without any other change. **Done.**
 2. **The alerts:** loading, what is in force, drawing, clicks and WFS, for alerts with a shape. Then the first load is measured in a browser. **Done,** and [measured](#the-first-load-in-a-browser).
 3. **The shapes for codes,** and the script that makes the file of the zones. **Done.** The borders of neighbors stay the same, so there are no gaps.
-4. **The legend, the demo and the documentation.** Then the release.
+4. **The legend, the demo and the documentation. Done.** Then the release.
 
 ## Decided
 
