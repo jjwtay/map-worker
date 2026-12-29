@@ -49,6 +49,10 @@ features:
     details: SIGMETs, G-AIRMETs, PIREPs and METARs, loaded, kept up to date and drawn in the worker.
     link: /packages/avwx
     linkText: "@map-worker/avwx"
+  - title: Public alerts
+    details: Weather warnings and other alerts of agencies (CAP), loaded, kept up to date and drawn in the worker.
+    link: /packages/cap-alerts
+    linkText: "@map-worker/cap-alerts"
   - title: 3D views
     details: Images of the whole screen for the camera of any globe, for what has a height.
     link: /packages/view

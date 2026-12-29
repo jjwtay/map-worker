@@ -258,7 +258,7 @@ painter.show([report]);
 
 - **`show` needs all reports of the layer,** and not only those in an image: the texts are placed once for each scale, so that images beside each other fit.
 - **`draw` and `idsAt`** take the reports that are in an image, or at a pixel. `ReportLayer` below gives them.
-- **`paintArea`** draws one area without its text, such as for a legend.
+- **`areaSymbol`** draws the symbol of a style for a legend, and **`paintArea`** any shape with a style, without its text.
 
 ## Reports that come and go
 

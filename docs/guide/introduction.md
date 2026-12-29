@@ -19,7 +19,8 @@ library, such as Leaflet or OpenLayers.
 - A **layer plugin** is a module of yours that draws layers. It gets a CRS, a box and a size in
   pixels, and does not know who asked. There is one already for GeoJSON, in
   [`features`](/packages/features), for KML and KMZ files in
-  [`kml`](/packages/kml), and for the weather for aviation in [`avwx`](/packages/avwx).
+  [`kml`](/packages/kml), for the weather for aviation in [`avwx`](/packages/avwx), and for public
+  alerts in [`cap-alerts`](/packages/cap-alerts).
 - A **protocol** is how images are asked for: [`xyz()`](/packages/xyz), [`wmts()`](/packages/wmts)
   or [`wms()`](/packages/wms) for maps, and [`view()`](/packages/view) for the view of a 3D globe.
 

@@ -30,6 +30,14 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     entry: "src/plugin.ts",
     description: "For the module of the plugin, which runs in the worker.",
   },
+  { name: "@map-worker/cap-alerts", slug: "cap-alerts", dir: "packages/cap-alerts" },
+  {
+    name: "@map-worker/cap-alerts/plugin",
+    slug: "cap-alerts-plugin",
+    dir: "packages/cap-alerts",
+    entry: "src/plugin.ts",
+    description: "For the module of the plugin, which runs in the worker.",
+  },
   { name: "@map-worker/features", slug: "features", dir: "packages/features" },
   {
     name: "@map-worker/features/drawing",

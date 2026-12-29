@@ -1,7 +1,6 @@
 {
   "name": "@map-worker/cap-alerts",
   "version": "0.12.0",
-  "private": true,
   "description": "Public alerts for @map-worker/core: a layer plugin that loads, draws and finds alerts of the Common Alerting Protocol (CAP) in a web worker.",
   "license": "MIT",
   "repository": {
@@ -33,7 +32,7 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p examples/map/tsconfig.json",
     "prepack": "node ../../scripts/source-condition.ts strip",
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
