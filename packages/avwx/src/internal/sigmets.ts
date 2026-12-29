@@ -1,13 +1,13 @@
 import { parseSigmets } from "@avwx-ts/awc-parser/sigmet";
 import type { SigmetProperties } from "@avwx-ts/geojson";
 import { sigmetsToGeoJson } from "@avwx-ts/geojson/awc";
-import { type AreaStyle, sigmetStyle } from "@avwx-ts/symbols";
+import { sigmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
+import { type AreaReport, type AreaStyle, labelPlace } from "@map-worker/features/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";
-import { labelPlace } from "./label-place.js";
-import type { AreaReport, ReadReports } from "./report.js";
+import type { ReadReports } from "./report.js";
 
 /** The type of each property, so that none is forgotten when there are more. */
 const TYPES: Readonly<
@@ -49,14 +49,13 @@ export const upcomingStyle = (style: AreaStyle): AreaStyle => ({ ...style, dashe
 function upcoming(active: AreaReport, startsAt: number): AreaReport {
   const { style, properties } = active;
   const time = new Date(startsAt).toISOString().slice(11, 16);
-  const label = `${style.label}, from ${time} UTC`;
+  const label = `${properties.label}, from ${time} UTC`;
   return {
     ...active,
     properties: { ...properties, label },
     style: {
       ...upcomingStyle(style),
       text: `${style.text}\nFROM ${time.replace(":", "")}Z`,
-      label,
     },
     endsAt: startsAt,
   };

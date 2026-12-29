@@ -1,11 +1,10 @@
 import type { MapSymbol } from "@avwx-ts/symbols";
-
-import { type Context, contextOf } from "./canvas.js";
+import { contextOf } from "@map-worker/features/drawing";
 
 const pathOf = (data: string): Path2D => new Path2D(data);
 
 /** Draws a symbol with its top left corner at the origin of a canvas. */
-export function drawSymbol(context: Context, { marks }: MapSymbol): void {
+export function drawSymbol(context: OffscreenCanvasRenderingContext2D, { marks }: MapSymbol): void {
   for (const mark of marks) {
     context.save();
     context.transform(...mark.transform);

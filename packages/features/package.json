@@ -26,6 +26,11 @@
       "types": "./dist/drawing.d.ts",
       "import": "./dist/drawing.js"
     },
+    "./live": {
+      "@map-worker/source": "./src/live.ts",
+      "types": "./dist/live.d.ts",
+      "import": "./dist/live.js"
+    },
     "./plugin": {
       "@map-worker/source": "./src/plugin.ts",
       "types": "./dist/plugin.d.ts",

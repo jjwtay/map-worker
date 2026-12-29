@@ -1,5 +1,6 @@
+import { areaPainter } from "@map-worker/features/drawing";
+
 import type { AvwxLayer, AvwxProduct } from "../types.js";
-import { areaPainter } from "./area-painter.js";
 import { GAIRMET_FIELDS, readGairmets } from "./gairmets.js";
 import { gairmetLegend, metarLegend, pirepLegend, sigmetLegend } from "./legend.js";
 import { METAR_FIELDS, readMetars, readTafStations, STATION_ROOM } from "./metars.js";

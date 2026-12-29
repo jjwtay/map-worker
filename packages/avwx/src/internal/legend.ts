@@ -1,6 +1,5 @@
 /** What the symbols of each product mean, drawn as on the map. */
 import {
-  type AreaStyle,
   gairmetStyle,
   type MapSymbol,
   pirepSymbol,
@@ -9,10 +8,9 @@ import {
   type StationWeather,
 } from "@avwx-ts/symbols";
 import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
+import { type AreaStyle, contextOf, paintArea } from "@map-worker/features/drawing";
 
 import type { AvwxPirepLayer } from "../types.js";
-import { paintArea } from "./area-paint.js";
-import { contextOf } from "./canvas.js";
 import { upcomingStyle } from "./sigmets.js";
 import { drawSymbol } from "./symbol-image.js";
 

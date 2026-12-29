@@ -1,6 +1,6 @@
 # Plan: public alerts
 
-Agreed on December 28, 2026, with the [decisions](#decided) at the end. Nothing of it is built yet. [PLAN.md](PLAN.md) has the design that this adds to, [AVWXPLAN.md](AVWXPLAN.md) that of the weather for aviation, which is the closest to this, and [LEGENDPLAN.md](LEGENDPLAN.md) that of legends.
+Agreed on December 28, 2026, with the [decisions](#decided) at the end. The [order](#order) says what is built. [PLAN.md](PLAN.md) has the design that this adds to, [AVWXPLAN.md](AVWXPLAN.md) that of the weather for aviation, which is the closest to this, and [LEGENDPLAN.md](LEGENDPLAN.md) that of legends.
 
 ## Goal
 
@@ -159,7 +159,7 @@ A map of the alerts of the United States, with the legend, the status, a list of
 
 Each step is a pull request, with tests first. The tests use documents of their own, and never the network.
 
-1. **The shared code:** from `avwx` to `features`, without any other change.
+1. **The shared code:** from `avwx` to `features`, without any other change. **Done.**
 2. **The alerts:** loading, what is in force, drawing, clicks and WFS, for alerts with a shape. Then the first load is measured in a browser.
 3. **The shapes for codes,** and the script that makes the file of the zones.
 4. **The legend, the demo and the documentation.** Then the release.

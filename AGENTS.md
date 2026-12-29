@@ -39,7 +39,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/wmts/            # WMTS, with the same structure
 ├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
 ├── packages/wfs/             # WFS, with the same structure as WMS
-├── packages/features/        # Vector features: `index` for the page, `plugin` and `store` for the worker
+├── packages/features/        # Vector features: `index` for the page, `plugin`, `store`, `drawing` and `live` for the worker
 │   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── packages/kml/             # KML files: `index` for the page, `plugin` for the worker
 │   └── examples/viewer/      # A map with a tree of the files. Not published

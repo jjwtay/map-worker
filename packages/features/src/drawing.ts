@@ -1,6 +1,21 @@
 /**
  * Entry point for drawing shapes, for layer plugins of your own. Re-exports only.
  */
+export type {
+  AreaPaths,
+  AreaReport,
+  AreaStyle,
+  LabelPlace,
+  Painter,
+  Pixel,
+  Position,
+  Scale,
+  Size,
+} from "./drawing-types.js";
+export { paintArea } from "./internal/area-paint.js";
+export { areaPainter } from "./internal/area-painter.js";
+export { contextOf, pixelsOf } from "./internal/canvas.js";
+export { labelPlace } from "./internal/label-place.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
 export {
   DRAWABLE_CRSS,
@@ -17,4 +32,5 @@ export {
   resolutionOf,
   shapesAt,
 } from "./internal/renderer.js";
+export { Scales } from "./internal/scales.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
