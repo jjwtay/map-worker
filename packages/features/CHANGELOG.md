@@ -1,5 +1,16 @@
 # @map-worker/features
 
+## 0.12.0
+
+### Minor Changes
+
+- b97da33: Layers have a legend, with an entry for each rule. A rule can have a `title` for it.
+
+### Patch Changes
+
+- Updated dependencies [0dcd3dc]
+  - @map-worker/core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

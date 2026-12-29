@@ -1,5 +1,16 @@
 # @map-worker/wms
 
+## 0.12.0
+
+### Minor Changes
+
+- 0dcd3dc: Layers can have a legend: `getLegendGraphic` of WMS gives it as one image, or with `output: "entries"` as a list of symbols and titles. A layer plugin gives it with the method `legend`, and a server plugin asks for it with `host.legend`.
+
+### Patch Changes
+
+- Updated dependencies [0dcd3dc]
+  - @map-worker/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
