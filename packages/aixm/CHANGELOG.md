@@ -1,5 +1,15 @@
 # @map-worker/aixm
 
+## 0.17.0
+
+### Patch Changes
+
+- 7754a59: `@map-worker/aixm` reads files of up to 1 GB instead of 500 MB, unless `maxBytes` says something else.
+- Updated dependencies [09c4c7b]
+- Updated dependencies [7e37e08]
+  - @map-worker/features@0.17.0
+  - @map-worker/core@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

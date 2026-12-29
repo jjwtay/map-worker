@@ -1,5 +1,14 @@
 # @map-worker/gpx
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies [09c4c7b]
+- Updated dependencies [7e37e08]
+  - @map-worker/features@0.17.0
+  - @map-worker/core@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
