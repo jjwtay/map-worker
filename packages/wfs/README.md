@@ -99,7 +99,7 @@ const nearby: FeatureFilter = {
 };
 ```
 
-[`@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions) has `intersects`, `disjoint`, `within`, `contains` and `dwithin`, and so do the files of `@map-worker/kml`.
+[`@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions) has `intersects`, `disjoint`, `within`, `contains` and `dwithin`, and so do the files of `@map-worker/kml`. Those of `@map-worker/shapefile` have the conditions on fields only.
 
 ## Edits
 

@@ -148,7 +148,9 @@ const { features: near } = await features.getFeature({ typeName: "roads", bbox: 
 
 - **The `id` is the number of the record,** as for clicks. It stays the same as long as the file does.
 - **The fields are those of the table:** `string`, `integer` for numbers without decimals, `number`, `boolean`, `date` and `dateTime`. They are known once the status is `loaded`.
-- **Records are found by `bbox` and by `ids`.** A `bbox` finds those whose own box touches it. Conditions on fields, as a `filter`, are not possible yet.
+- **Records are found by `bbox` and by `ids`.** A `bbox` finds those whose own box touches it.
+- **Records are found by their fields too,** with a [`filter`](https://jjwtay.github.io/map-worker/packages/wfs#filters) such as `{ op: "=", field: "type", value: "Ferry Route" }`. It can have all conditions but those with a geometry, such as `intersects`.
+- **A `filter` has to read the table,** as a shapefile has no index for it, but only until the page is full. A `bbox` beside it makes that much less. For the roads of Natural Earth, whose table has 42 MB, the first 100 with a common value took 0.1 seconds on a network with 50 Mbit/s, and the few with a rare one took 9, since that needs the whole table. The next page goes on from there, and the same `filter` does not read again what it has read, as long as it is one of the latest eight.
 - **Pages are in the order of the file.** Without a `bbox`, only the records of the page are read, and those before it if they were not read yet.
 - **`sortBy` and a count read the whole table,** since only that has the values, and says which records are deleted. For a large file on a server, this can take many seconds. What a count has read of a table is not needed for the next one.
 - **With `levels`,** WFS has the first file. It is loaded when it is asked for, and a question waits for it.
