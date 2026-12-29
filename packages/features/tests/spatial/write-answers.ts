@@ -10,7 +10,7 @@ import { writeFileSync } from "node:fs";
 
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
-import { PLACES, SHAPES } from "./shapes.ts";
+import { GRID, PLACES, SHAPES } from "./shapes.ts";
 
 const IMAGE = "postgis/postgis:17-3.5-alpine";
 
@@ -32,6 +32,15 @@ const table = (shapes: Readonly<Record<string, FeatureGeometry>>, what: string):
   )
   SELECT json_agg(list ORDER BY id) FROM lists;`;
 
+/** Shorter than a table. */
+const texts = (what: string): string =>
+  `WITH shapes (id, shape) AS (VALUES ${rowsOf(GRID)}),
+  texts AS (
+    SELECT a.id, string_agg((${what})::int::text, '' ORDER BY b.id) AS text
+    FROM shapes a CROSS JOIN shapes b GROUP BY a.id
+  )
+  SELECT json_agg(text ORDER BY id) FROM texts;`;
+
 const container = docker(["run", "--rm", "-d", "-e", "POSTGRES_PASSWORD=x", IMAGE]).trim();
 try {
   const ask = (sql: string): unknown =>
@@ -50,7 +59,7 @@ try {
     }
   }
   const invalid = ask(
-    `WITH shapes (id, shape) AS (VALUES ${rowsOf(SHAPES)})
+    `WITH shapes (id, shape) AS (VALUES ${rowsOf({ ...SHAPES, ...GRID })})
     SELECT coalesce(json_agg(id), '[]') FROM shapes WHERE NOT ST_IsValid(shape);`,
   );
   if (JSON.stringify(invalid) !== "[]") {
@@ -60,6 +69,11 @@ try {
     names: Object.keys(SHAPES),
     intersects: ask(table(SHAPES, "ST_Intersects(a.shape, b.shape)::int")),
     within: ask(table(SHAPES, "ST_Within(a.shape, b.shape)::int")),
+    /** A text for each shape, with a digit for each of the others. */
+    grid: {
+      intersects: ask(texts("ST_Intersects(a.shape, b.shape)")),
+      within: ask(texts("ST_Within(a.shape, b.shape)")),
+    },
     places: Object.keys(PLACES),
     /** In meters, on a sphere. */
     distances: ask(

@@ -144,6 +144,8 @@ A filter can have a geometry, as in GeoJSON, in degrees. It works in queries and
 | ------------ | ------------------------------------------------------------------------ |
 | `intersects` | Have any point in common with the geometry, also when they only touch it |
 | `disjoint`   | Have none                                                                |
+| `within`     | Have no point outside of the geometry, and some inside of it             |
+| `contains`   | Have no point of the geometry outside of them, and some inside           |
 | `dwithin`    | Are at most so many `meters` from it, at any place                       |
 
 ```ts
@@ -154,14 +156,13 @@ const filter = {
 } as const;
 ```
 
-- **The answers are those of PostGIS,** whose results the tests have.
+- **The answers are those of PostGIS,** whose results the tests have. So a point on the edge of a polygon intersects it, but is not within it.
+- **There is no tolerance.** Two edges are only the same when their positions are, or lie exactly on one line.
 - **Meters are on a sphere,** which is up to about 0.5% off: 2.5 meters in 500. That is enough to find what is near, and not to measure land.
 - **Lines between two positions are straight in degrees,** and not the shortest way over the earth.
 - **A feature without a geometry** is not found, nor with `not`, as with `null` in SQL.
 - **The antimeridian:** `dwithin` finds what is on the other side of it. For the others, split a geometry there, as GeoJSON says.
 - **A query that takes long can be stopped,** and lets other requests go on.
-
-There are no `within` and `contains` yet.
 
 ## The store
 

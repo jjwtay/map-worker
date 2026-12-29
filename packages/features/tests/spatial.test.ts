@@ -3,7 +3,7 @@ import { MemoryStore } from "@map-worker/features/store";
 import { describe, expect, it } from "vitest";
 
 import answers from "./spatial/answers.json" with { type: "json" };
-import { PLACES, SHAPES } from "./spatial/shapes.ts";
+import { GRID, PLACES, randomNumbers, SHAPES } from "./spatial/shapes.ts";
 
 const { signal } = new AbortController();
 const layer = "shapes";
@@ -59,6 +59,20 @@ const triangle = (x: number, y: number): FeatureGeometry => ({
 });
 const and = (...filters: readonly FeatureFilter[]): FeatureFilter => ({ op: "and", filters });
 const or = (...filters: readonly FeatureFilter[]): FeatureFilter => ({ op: "or", filters });
+/** What is below the diagonal, with one more corner near it. */
+const bent = (x: number, y: number): FeatureGeometry => ({
+  type: "Polygon",
+  coordinates: [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [x, y],
+      [0, 0],
+    ],
+  ],
+});
+
 /** The names whose place in the list has a value that fits. */
 const named = (
   names: readonly string[],
@@ -66,15 +80,10 @@ const named = (
   fits: (value: number) => boolean,
 ): readonly string[] => names.filter((_, index) => fits(values?.[index] ?? Number.NaN)).toSorted();
 
-function randomNumbers(start: number): () => number {
-  let seed = start;
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
-
 describe("spatial conditions of the memory store", () => {
   it("are among those that a layer says it has", () => {
     expect(storeOf({}).describe(layer)?.filters).toEqual(
-      expect.arrayContaining(["intersects", "disjoint", "dwithin"]),
+      expect.arrayContaining(["intersects", "disjoint", "within", "contains", "dwithin"]),
     );
   });
 
@@ -87,15 +96,41 @@ describe("spatial conditions of the memory store", () => {
     "find the same as PostGIS for: $name",
     async ({ geometry, index }) => {
       const store = storeOf(SHAPES);
-      const { names, intersects } = answers;
+      const { names, intersects, within } = answers;
       expect(await find(store, { op: "intersects", geometry })).toEqual(
         named(names, intersects[index], (value) => value === 1),
       );
       expect(await find(store, { op: "disjoint", geometry })).toEqual(
         named(names, intersects[index], (value) => value === 0),
       );
+      expect(await find(store, { op: "contains", geometry })).toEqual(
+        named(names, within[index], (value) => value === 1),
+      );
+      expect(await find(store, { op: "within", geometry })).toEqual(
+        names.filter((_, other) => within[other]?.[index] === 1).toSorted(),
+      );
     },
   );
+
+  it("find the same as PostGIS for shapes on a grid, which often touch", async () => {
+    const store = storeOf(GRID);
+    const names = Object.keys(GRID);
+    const { intersects, within } = answers.grid;
+    const wrong: string[] = [];
+    for (const [index, geometry] of Object.values(GRID).entries()) {
+      const expected = {
+        intersects: names.filter((_, other) => intersects[index]?.[other] === "1"),
+        contains: names.filter((_, other) => within[index]?.[other] === "1"),
+        within: names.filter((_, other) => within[other]?.[index] === "1"),
+      };
+      for (const op of ["intersects", "contains", "within"] as const) {
+        const found = new Set(await find(store, { op, geometry }));
+        const differs = names.filter((name) => found.has(name) !== expected[op].includes(name));
+        wrong.push(...differs.map((name) => `${name} ${op} ${index}`));
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
 
   it.each(Object.entries(PLACES).map(([name, geometry], index) => ({ name, geometry, index })))(
     "find what is so many meters away: $name",
@@ -130,6 +165,23 @@ describe("spatial conditions of the memory store", () => {
       "above",
       "on",
     ]);
+  });
+
+  it("are exact about whether a line stays inside", async () => {
+    // Each corner is as near to the diagonal as it can be, on one side of it or the other.
+    const step = 2 ** -53;
+    const diagonal: FeatureGeometry = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [1, 1],
+      ],
+    };
+    const store = storeOf({ diagonal });
+    const inside = async (geometry: FeatureGeometry) => find(store, { op: "within", geometry });
+    expect(await inside(bent(0.5, 0.5 + step))).toEqual(["diagonal"]);
+    expect(await inside(bent(0.5, 0.5))).toEqual([]);
+    expect(await inside(bent(0.5 + step, 0.5))).toEqual([]);
   });
 
   it("find the same for a shape with many positions as for its parts", async () => {
@@ -211,7 +263,11 @@ describe("spatial conditions of the memory store", () => {
     expect(await find(store, { op: "disjoint", geometry })).toEqual(["empty"]);
     expect(await find(store, near)).toEqual(["here"]);
     expect(await find(store, { op: "not", filter: near })).toEqual(["empty"]);
+    expect(await find(store, { op: "within", geometry })).toEqual(["here"]);
+    expect(await find(store, { op: "contains", geometry: point(1, 1) })).toEqual(["here"]);
     const empty = { type: "MultiPoint", coordinates: [] } as const;
+    expect(await find(store, { op: "within", geometry: empty })).toEqual([]);
+    expect(await find(store, { op: "contains", geometry: empty })).toEqual([]);
     expect(await find(store, { op: "intersects", geometry: empty })).toEqual([]);
     expect(await find(store, { op: "disjoint", geometry: empty })).toEqual(["empty", "here"]);
     expect(await find(store, { op: "dwithin", geometry: empty, meters: 1e9 })).toEqual([]);
