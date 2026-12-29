@@ -3,11 +3,11 @@ import type { GairmetProperties } from "@avwx-ts/geojson";
 import { gairmetsToGeoJson } from "@avwx-ts/geojson/awc";
 import { gairmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
+import { type AreaReport, labelPlace } from "@map-worker/features/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";
-import { labelPlace } from "./label-place.js";
-import type { AreaReport, ReadReports } from "./report.js";
+import type { ReadReports } from "./report.js";
 
 const HOUR = 3_600_000;
 /** How long after a moment the next one is. */

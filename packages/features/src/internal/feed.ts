@@ -1,17 +1,9 @@
+import type { FeedOptions } from "../live-types.js";
 import { Alarm } from "./alarm.js";
 
 const MINUTE = 60_000;
 /** The longest that loading can take. */
 const LIMIT = MINUTE;
-
-interface FeedOptions {
-  /** From the end of one loading to the start of the next. */
-  readonly everyMs: number;
-  /** Loads, and rejects when that fails. After its signal is aborted, it must change nothing. */
-  readonly load: (signal: AbortSignal) => Promise<void>;
-  /** Is told of each failure, and when it is tried again. */
-  readonly onFailed: (error: unknown, retryAt: number) => void;
-}
 
 /** Loads something again and again. After a failure it waits longer each time, but never longer than usual. */
 export class Feed {
@@ -26,6 +18,7 @@ export class Feed {
     this.#options = options;
   }
 
+  /** Loads now, and then again and again. */
   start(): void {
     void this.refresh();
   }
@@ -47,6 +40,7 @@ export class Feed {
     return this.#running;
   }
 
+  /** Stops for good, also what is being loaded. */
   stop(): void {
     this.#stopped.abort();
     this.#alarm.clear();

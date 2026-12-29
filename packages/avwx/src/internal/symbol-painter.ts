@@ -1,13 +1,17 @@
 import { yieldToMessages } from "@map-worker/core/plugin";
-import type { DrawingView } from "@map-worker/features/drawing";
+import {
+  contextOf,
+  type DrawingView,
+  pixelsOf,
+  Scales,
+  type Size,
+} from "@map-worker/features/drawing";
+import type { DrawnReport } from "@map-worker/features/live";
 
-import { type Context, contextOf, pixelsOf } from "./canvas.js";
-import type { Painter } from "./painter.js";
-import type { DrawnReport } from "./report-layer.js";
+import type { WeatherPainter } from "./painter.js";
 import type { SymbolReport } from "./report.js";
-import { Scales } from "./scales.js";
 import { drawSymbol, imageOf } from "./symbol-image.js";
-import { type Size, thinned } from "./thinning.js";
+import { thinned } from "./thinning.js";
 
 /** How many symbols to draw before looking whether anybody still waits for them. */
 const CHUNK = 100;
@@ -43,7 +47,7 @@ class SymbolImages {
   readonly #kept = new Map<string, OffscreenCanvas>();
 
   draw(
-    context: Context,
+    context: OffscreenCanvasRenderingContext2D,
     { symbol, imageKey }: SymbolReport,
     [left, top]: readonly [number, number],
     pixelRatio: number,
@@ -75,7 +79,7 @@ class SymbolImages {
  * @param room - The room that each needs, in pixels. One that has less is not drawn. Without it, all
  * are drawn, also over each other.
  */
-export function symbolPainter(room?: Size): Painter<SymbolReport> {
+export function symbolPainter(room?: Size): WeatherPainter<SymbolReport> {
   let shown: readonly SymbolReport[] = [];
   let preferred: ReadonlySet<string> = new Set();
   let reach = 0;

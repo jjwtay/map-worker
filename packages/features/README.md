@@ -236,3 +236,60 @@ async render(request: RenderRequest, signal: AbortSignal) {
 - **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
 
 [`@map-worker/kml`](https://github.com/jjwtay/map-worker/tree/main/packages/kml) is such a plugin: it draws KML and KMZ files.
+
+### Areas with a text
+
+`areaPainter` draws areas and lines with dashes and a short text, such as those of warnings. No text covers another, and one is only drawn where its area has room for it. Each area is a report, whose `label` says where its text can go:
+
+```ts
+import { type AreaReport, areaPainter, labelPlace } from "@map-worker/features/drawing";
+
+const report: AreaReport = {
+  id: "flood-1",
+  geometry,
+  properties: { event: "Flood" },
+  style: { color: "#1d4ed8", width: 2, dashes: [8, 4], fillOpacity: 0.2, text: "FLOOD" },
+  label: labelPlace(geometry),
+};
+const painter = areaPainter();
+painter.show([report]);
+```
+
+- **`show` needs all reports of the layer,** and not only those in an image: the texts are placed once for each scale, so that images beside each other fit.
+- **`draw` and `idsAt`** take the reports that are in an image, or at a pixel. `ReportLayer` below gives them.
+- **`paintArea`** draws one area without its text, such as for a legend.
+
+## Reports that come and go
+
+`@map-worker/features/live` has what a layer plugin needs for data that is loaded again and again, and that is only true for a time:
+
+```ts
+import { Alarm, Feed, ReportLayer } from "@map-worker/features/live";
+
+const layer = new ReportLayer<AreaReport>("warnings", [{ name: "event", type: "string" }]);
+const alarm = new Alarm();
+
+/** Draws again when others are shown, and waits for the next that begins or ends. */
+const changed = (isChanged: boolean) => {
+  if (isChanged) {
+    painter.show(layer.reports);
+    host.invalidate({ layer: "warnings" });
+  }
+  if (layer.nextChange !== undefined) {
+    alarm.set(layer.nextChange, async () => changed(await layer.update(Date.now())));
+  }
+};
+
+const feed = new Feed({
+  everyMs: 5 * 60_000,
+  load: async (signal) => changed(await layer.replace(await loadWarnings(signal), Date.now())),
+  onFailed: (error, retryAt) => warn(error, retryAt),
+});
+feed.start();
+```
+
+- **`ReportLayer`** shows each report from its `startsAt` to its `endsAt`. Its `store` is for protocols, and `drawnIn` gives what is in a box, for a painter.
+- **`Feed`** loads again after `everyMs`. After a failure it tries again after 1 minute, then 2 and so on, but never later than usual. It loads at most once a minute, and gives up on a download after a minute.
+- **`Alarm`** does something at a time of the clock, also when the computer slept in between.
+
+[`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) works like this.

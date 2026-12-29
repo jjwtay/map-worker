@@ -4,12 +4,12 @@ import type { MetarProperties } from "@avwx-ts/geojson";
 import { metarsToGeoJson, stationsToGeoJson } from "@avwx-ts/geojson/awc";
 import { stationSymbol, type StationSymbolOptions } from "@avwx-ts/symbols";
 import { type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
+import type { Size } from "@map-worker/features/drawing";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { AvwxMetarLayer } from "../types.js";
 import { uniqueIds } from "./ids.js";
 import type { ReadReports, SymbolReport } from "./report.js";
-import type { Size } from "./thinning.js";
 
 /** How long a report is shown. The files have them for about 90 minutes, so this is for when no file can be loaded. */
 const LONGEST = 2 * 3_600_000;

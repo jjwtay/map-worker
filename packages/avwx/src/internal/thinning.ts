@@ -1,13 +1,7 @@
 /** Chooses which symbols are drawn when there are more than there is room for. */
-import { projectionOf } from "@map-worker/features/drawing";
+import { projectionOf, type Scale, type Size } from "@map-worker/features/drawing";
 
 import type { SymbolReport } from "./report.js";
-import type { Scale } from "./scales.js";
-
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
 
 const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
   a < b ? -1 : a > b ? 1 : 0;

@@ -1,18 +1,9 @@
 /** Finds where the text of an area goes: once for all of it, so that it is the same in every image. */
 import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
-export type Position = readonly [x: number, y: number];
-type Line = readonly Position[];
+import type { LabelPlace, Position } from "../drawing-types.js";
 
-/** Where a text can go, in degrees. */
-export interface LabelPlace {
-  /** The best one first. All are in the area, or on the line. */
-  readonly places: readonly Position[];
-  /** The box around the part that it is in. A text that is larger has no room. */
-  readonly box: BoundingBox;
-  /** Whether the text is on a line, which it can reach past. */
-  readonly isLine: boolean;
-}
+type Line = readonly Position[];
 
 /** How many lines from west to east are looked at. */
 const ROWS = 15;
@@ -111,7 +102,12 @@ function partsOf(geometry: FeatureGeometry): readonly Line[] {
 export const isAreaGeometry = ({ type }: FeatureGeometry): boolean =>
   type === "Polygon" || type === "MultiPolygon";
 
-/** Finds the places for a text: in an area that is filled, and otherwise on the line. */
+/**
+ * Finds the places for the text of a report: in an area that is filled, and otherwise on the line.
+ *
+ * @param geometry - In degrees.
+ * @param isFilled - Whether an area has a filling. Without it, it has one.
+ */
 export function labelPlace(
   geometry: FeatureGeometry,
   isFilled: boolean = isAreaGeometry(geometry),

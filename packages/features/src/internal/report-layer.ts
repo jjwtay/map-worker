@@ -1,21 +1,20 @@
 import type { BoundingBox, FeatureEdit, FeatureField } from "@map-worker/core/plugin";
-import { MemoryStore } from "@map-worker/features/store";
 
-import type { Report } from "./report.js";
-
-/** A report with its geometry as the store has it. */
-export interface DrawnReport<R extends Report> {
-  readonly wkb: Uint8Array;
-  readonly report: R;
-}
+import type { DrawnReport, Report } from "../live-types.js";
+import { MemoryStore } from "./memory-store.js";
 
 const isSame = (a: Report, b: Report): boolean =>
   a === b ||
   JSON.stringify([a.properties, a.geometry]) === JSON.stringify([b.properties, b.geometry]);
 
-/** The reports of one layer, which are replaced by those of the next file. */
+/**
+ * The reports of one layer, which the next list replaces. It shows each one from its begin to its end,
+ * when `update` is called at `nextChange`.
+ */
 export class ReportLayer<R extends Report> {
+  /** The name of the layer. */
   readonly name: string;
+  /** The reports that are shown, for protocols. */
   readonly store: MemoryStore;
   /** Also those that are shown later, which can be there as they are now as well. */
   #all: ReadonlyMap<string, R> = new Map();
@@ -36,7 +35,7 @@ export class ReportLayer<R extends Report> {
     return this.#shown.values();
   }
 
-  /** When the next report begins or is over. */
+  /** When the next report begins or is over, in milliseconds. */
   get nextChange(): number | undefined {
     const times = [...this.#all.values()].flatMap(
       (report) => (this.#shown.get(report.id) === report ? report.endsAt : report.startsAt) ?? [],

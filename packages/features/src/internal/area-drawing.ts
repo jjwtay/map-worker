@@ -1,15 +1,15 @@
-/** Draws areas with the styles of `@avwx-ts/symbols`, and finds those at a pixel. */
+/** Draws areas with their texts, and finds those at a pixel. */
 import { yieldToMessages } from "@map-worker/core/plugin";
-import { CLICK_TOLERANCE, type DrawingView, walkWkb } from "@map-worker/features/drawing";
 
+import type { AreaReport, Pixel } from "../drawing-types.js";
+import type { DrawnReport } from "../live-types.js";
 import { paintArea } from "./area-paint.js";
 import { contextOf, pixelsOf } from "./canvas.js";
 import { drawLabel, labelSize } from "./label.js";
 import type { Labels } from "./label-layout.js";
 import { isAreaGeometry } from "./label-place.js";
-import type { Pixel } from "./painter.js";
-import type { DrawnReport } from "./report-layer.js";
-import type { AreaReport } from "./report.js";
+import { CLICK_TOLERANCE, type DrawingView } from "./renderer.js";
+import { walkWkb } from "./wkb.js";
 
 /** How many areas to draw before looking whether anybody still waits for them. */
 const CHUNK = 200;
