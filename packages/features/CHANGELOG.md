@@ -1,5 +1,16 @@
 # @map-worker/features
 
+## 0.17.0
+
+### Minor Changes
+
+- 09c4c7b: The layers of `@map-worker/features` and `@map-worker/shapefile` can have `styles`: other ways to draw them, each with a name, a `style` and `rules`, such as for a choice of colors. A map asks for one by its name, as with `styles` of WMS. `@map-worker/features/drawing` has `LayerStyles` for layer plugins.
+- 7e37e08: The request `styles` replaces the styles of a layer that is on the map, without loading it again: `plugin.request({ type: "styles", layer, styles })`. With a mistake it is refused, and the layer keeps the styles that it had. Filters also take the value for a field with numbers or booleans as text, such as `"7"`.
+
+### Patch Changes
+
+- @map-worker/core@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

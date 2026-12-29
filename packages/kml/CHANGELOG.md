@@ -1,5 +1,15 @@
 # @map-worker/kml
 
+## 0.17.0
+
+### Patch Changes
+
+- aa7253b: `@map-worker/kml` uses kml-ts 0.13 and xmlez 0.20. It reads files with a namespace that is almost right, such as `http://opengis.net/kml/2.2`. A KMZ keeps the styles of another KML file in it when that file has a value that is not right, which counts as one of the `problems` in the status.
+- Updated dependencies [09c4c7b]
+- Updated dependencies [7e37e08]
+  - @map-worker/features@0.17.0
+  - @map-worker/core@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
