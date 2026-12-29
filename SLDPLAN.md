@@ -53,13 +53,15 @@ What they have that map-worker does not draw:
 
 - **`sld-ts` is not changed.** `drawRules` of `@sld-ts/evaluate` says what each rule draws, and the filters are in the document that `@sld-ts/parser` gives.
 - **A rule becomes a rule:** its title, its scales, its filter, and its fill, stroke, width and radius. Opacity goes into the color.
-- **Only one rule is used for a feature here,** the first that fits. In SLD all that fit are drawn, the last on top. So the rules are put in the opposite order, which gives the same for areas without transparency. `ElseFilter` becomes the last rule.
+- **Only one rule is used for a feature here,** the first that fits. In SLD all that fit are drawn, the last on top. So rules that can fit the same feature are put in the opposite order, and only the upper one is drawn, with a report. Those that cannot keep their order, which a legend has too. `ElseFilter` becomes the last rule.
+- **A rule for all features becomes a part of the others,** such as a border for areas that others color. Without that, only the border would be left.
+- **It was compared with `sld-ts`:** with the 69 styles above, 7,980 combinations of a made-up feature and a scale had the same colors, widths and sizes as what `drawFeature` has on top.
 - **Numbers are text in SLD.** `<Literal>7</Literal>` can be a number or a text, and only the layer knows what the field is. So the filters of `features` have to accept the text `"7"` for a field with numbers. Before, that was an error.
 
 ## Order
 
 1. **`features` and `shapefile` (done):** filters accept a number or a boolean as text for a field of that type, and the request `styles` replaces the styles of a layer.
-2. **`@map-worker/sld`** with `stylesOf`, its tests and its documentation.
+2. **`@map-worker/sld` (done)** with `stylesOf`, its tests and its documentation.
 3. **The demo:** an `.sld` can be dropped on the shapefile demo, and is one more choice in the list of colors, with what was left out. Then the release.
 
 What could come later: [labels](https://github.com/jjwtay/map-worker/issues/87), dashes, and drawing a feature several times, in the drawing of `features`. All layers would get them, not only those with SLD. `SLD_BODY` of WMS needs a change of the core, since its cache knows a style by its name.

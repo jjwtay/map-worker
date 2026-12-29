@@ -23,6 +23,9 @@
       "path": "packages/gpx/tsconfig.build.json"
     },
     {
+      "path": "packages/sld/tsconfig.build.json"
+    },
+    {
       "path": "packages/wms/tsconfig.build.json"
     },
     {

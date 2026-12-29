@@ -1,0 +1,47 @@
+{
+  "name": "@map-worker/sld",
+  "version": "0.16.0",
+  "description": "Map styles in SLD for @map-worker/core: turns them into styles for the layers of @map-worker/features and @map-worker/shapefile.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/map-worker.git",
+    "directory": "packages/sld"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@map-worker/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/source-condition.ts strip",
+    "postpack": "node ../../scripts/source-condition.ts restore"
+  },
+  "dependencies": {
+    "@map-worker/features": "^0.16.0",
+    "@sld-ts/evaluate": "^0.1.0",
+    "@sld-ts/parser": "^0.1.0",
+    "@xmlez/adapter": "^0.20.0",
+    "@xmlez/adapter-sax": "^0.20.0"
+  },
+  "peerDependencies": {
+    "@map-worker/core": "^0.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

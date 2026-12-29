@@ -40,11 +40,14 @@ export default defineConfig({
       "@shapefile-ts/geojson",
       "@shapefile-ts/parser",
       "@shapefile-ts/zip-adapter-fflate",
+      "@sld-ts/evaluate",
+      "@sld-ts/parser",
       "@wms-ts/parser",
       "@wms-ts/request",
       "@wmts-ts/grid",
       "@wmts-ts/parser",
       "@wmts-ts/request",
+      "@xmlez/adapter",
       "@xmlez/adapter-domparser",
       "@xmlez/adapter-sax",
       // It has a newer one than the examples.
@@ -52,6 +55,7 @@ export default defineConfig({
       "@map-worker/avwx > @xmlez/adapter-sax",
       "@map-worker/cap-alerts > @xmlez/adapter-sax",
       "@map-worker/gpx > @xmlez/adapter-sax",
+      "@map-worker/sld > @xmlez/adapter-sax",
     ],
   },
   resolve: {

@@ -22,7 +22,8 @@ library, such as Leaflet or OpenLayers.
   [`kml`](/packages/kml), for shapefiles in [`shapefile`](/packages/shapefile), for GPX files in
   [`gpx`](/packages/gpx), for the weather for aviation in [`avwx`](/packages/avwx), for
   aeronautical data in [`aixm`](/packages/aixm), and for public alerts in
-  [`cap-alerts`](/packages/cap-alerts).
+  [`cap-alerts`](/packages/cap-alerts). [`sld`](/packages/sld) reads map styles in SLD for some of
+  them.
 - A **protocol** is how images are asked for: [`xyz()`](/packages/xyz), [`wmts()`](/packages/wmts)
   or [`wms()`](/packages/wms) for maps, and [`view()`](/packages/view) for the view of a 3D globe.
 
