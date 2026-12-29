@@ -113,6 +113,19 @@ function drawnIn(
   return count;
 }
 
+/** How many pixels in a part of an image have the color of the marks. */
+function orangeIn(image: ImageData, [left, top, right, bottom]: BoundingBox = [0, 0, 400, 400]) {
+  const pixel = pixelsOf(image);
+  let count = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const [red = 0, green = 0, blue = 0, opacity = 0] = pixel(x, y);
+      count += opacity > 100 && red > 150 && red - blue > 90 && red - green > 50 ? 1 : 0;
+    }
+  }
+  return count;
+}
+
 describe("the AIXM plugin", () => {
   it("draws a navaid with its text, and finds it", async () => {
     const { settled, imageOf, click } = await start({
@@ -272,6 +285,82 @@ describe("the AIXM plugin", () => {
     expect(drawnIn(await imageOf("always"))).toBeGreaterThan(40);
     expect(drawnIn(await imageOf("never", close))).toBe(0);
     expect([await click(200, 200, "usual"), await click(200, 200, "always")]).toEqual([[], [null]]);
+  });
+
+  it("shows the state at a date, and marks what is temporary", async () => {
+    const [begin, end] = ["2030-01-01T00:00:00Z", "2030-02-01T00:00:00Z"];
+    const { data, settled, designators, imageOf } = await start({
+      layers: [
+        { name: "all", maxScaleDenominators },
+        { name: "plain", maxScaleDenominators, marksChanges: false },
+      ],
+      files: [
+        fileOf("a", navaid(1, "OLD", [0, 0]), airspace({ id: 2, designator: "A" })),
+        fileOf("b", renamed(1, "NEW", { begin, end })),
+        fileOf("c", renamed(2, "B", { begin, end, type: "Airspace" })),
+      ],
+      date: new Date("2030-01-15T00:00:00Z"),
+    });
+    await settled();
+    expect(await designators()).toEqual(["NEW", "B"]);
+    // The ring around the symbol, and the band along the area.
+    const parts: readonly BoundingBox[] = [
+      [180, 180, 220, 220],
+      [96, 150, 104, 250],
+    ];
+    const marked = async (layer?: string) => {
+      const image = await imageOf(layer);
+      return parts.map((part) => orangeIn(image, part) > 40);
+    };
+    expect([await marked(), await marked("plain")]).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    await data.request({ type: "date", date: new Date(end) });
+    expect([await designators(), await marked()]).toEqual([
+      ["OLD", "A"],
+      [false, false],
+    ]);
+    await data.request({ type: "date", date: new Date(begin) });
+    expect(await designators()).toEqual(["NEW", "B"]);
+    await data.request({ type: "date" });
+    expect(await designators()).toEqual(["OLD", "A"]);
+    await expect(data.request({ type: "date", date: new Date("x") })).rejects.toThrow("not valid");
+  });
+
+  it("changes by itself when something begins, but not at a date that was chosen", async () => {
+    const files = [fileOf("a", navaid(1, "OLD", [0, 0]))];
+    const [live, fixed] = await Promise.all([start({ files }), start({ files, date: new Date() })]);
+    await Promise.all([live.settled(), fixed.settled()]);
+    // Only now, since a busy computer can need seconds for all of that.
+    const begin = new Date(Date.now() + 4000);
+    const change = fileOf("b", renamed(1, "NEW", { begin: begin.toISOString() }));
+    await Promise.all([live.load(change), fixed.load(change)]);
+    expect(await live.designators()).toEqual(["OLD"]);
+    await vi.waitFor(async () => expect(await live.designators()).toEqual(["NEW"]), {
+      timeout: 10_000,
+    });
+    expect(Date.now()).toBeGreaterThanOrEqual(begin.getTime());
+    expect(await fixed.designators()).toEqual(["OLD"]);
+  });
+
+  it("marks a navaid when only its equipment has changed", async () => {
+    const withVor = navaid(1, "KAV", [0, 0]).replace(
+      "<aixm:location>",
+      `<aixm:navaidEquipment><aixm:NavaidComponent gml:id="c">
+        <aixm:theNavaidEquipment xlink:href="urn:uuid:${uuidOf(2)}"/>
+      </aixm:NavaidComponent></aixm:navaidEquipment><aixm:location>`,
+    );
+    const vor = navaid(2, "VOR", [0, 0])
+      .replaceAll("aixm:Navaid", "aixm:VOR")
+      .replace("<aixm:type>VOR</aixm:type>", "");
+    const { load, imageOf } = await start({
+      layers: [{ name: "all", maxScaleDenominators: { Navaid: Infinity, VOR: Infinity } }],
+    });
+    await load(fileOf("a", withVor, vor));
+    expect(orangeIn(await imageOf())).toBe(0);
+    await load(fileOf("b", renamed(2, "OUT", { type: "VOR" })));
+    expect(orangeIn(await imageOf())).toBeGreaterThan(40);
   });
 
   it("has the colors of a layer", async () => {

@@ -16,6 +16,7 @@ import {
   yieldToMessages,
 } from "@map-worker/core/plugin";
 import { DRAWABLE_CRSS } from "@map-worker/features/drawing";
+import { Alarm } from "@map-worker/features/live";
 
 import type { AixmContract, AixmFile } from "../types.js";
 import { Archive } from "./archive.js";
@@ -38,6 +39,13 @@ const PROGRESS = 200;
 const FIRST_PAUSE = 250;
 const LONGEST_PAUSE = 4000;
 
+function checked(date: Date | undefined): Date | undefined {
+  if (date !== undefined && Number.isNaN(date.getTime())) {
+    throw new RangeError("The date is not valid");
+  }
+  return date;
+}
+
 /** The plugin: loads AIXM in the worker, draws it, and says what is at a pixel. */
 export class AixmPlugin implements LayerPlugin<AixmContract> {
   /** What this answers clicks with. */
@@ -46,9 +54,12 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   readonly #options: AixmContract["options"];
   readonly #layers = new Map<string, Layer>();
   readonly #files = new Map<string, LoadedFile>();
-  readonly #archive = new Archive((joined) => itemsOf(joined, new Date()));
+  readonly #archive = new Archive(itemsOf, new Date());
   readonly #queue = new AtOnce(FILES_AT_ONCE);
   readonly #disposed = new AbortController();
+  readonly #nextChange = new Alarm();
+  /** The moment that is shown. Without one, it is now, also later. */
+  #date: Date | undefined;
   #web = new Web();
   /** The update that has not begun, which all share that ask for one. */
   #next: Promise<void> | undefined;
@@ -60,6 +71,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   constructor(host: PluginHost<AixmContract>, options: AixmContract["options"]) {
     this.#host = host;
     this.#options = options;
+    this.#date = checked(options.date);
     for (const source of options.layers) {
       const { name } = source;
       if (this.#layers.has(name)) {
@@ -90,6 +102,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   /** Stops all that is still loading. */
   dispose(): void {
     this.#disposed.abort();
+    this.#nextChange.clear();
     for (const file of this.#files.values()) {
       file.stop();
     }
@@ -142,6 +155,8 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
         return this.#remove(message.file);
       case "show":
         return this.#show(message.file, message.shown);
+      case "date":
+        return this.#goTo(message.date);
       case "status":
         return Array.from(this.#files.values(), ({ status }) => status);
     }
@@ -211,10 +226,16 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
     await this.#update();
   }
 
+  async #goTo(date: Date | undefined): Promise<void> {
+    this.#date = checked(date);
+    await this.#update();
+  }
+
   /** Brings the layers up to date with the archive. One update is enough for all that wait for it. */
   async #update(): Promise<void> {
     this.#next ??= this.#running.then(async () => {
       this.#next = undefined;
+      this.#archive.at(this.#date ?? new Date());
       await this.#archive.settle(this.#disposed.signal);
       const items = [...this.#archive.items()];
       const roles = chartRoles(items.flatMap(({ links }) => (links === undefined ? [] : [links])));
@@ -224,10 +245,24 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
         }
       }
       this.#updatedAt = performance.now();
+      this.#wakeUp();
     });
     const update = this.#next;
     this.#running = update.catch(() => {});
     return update;
+  }
+
+  /** Changes the map by itself when something begins or ends, unless a moment was chosen. */
+  #wakeUp(): void {
+    const { nextChange } = this.#archive;
+    if (this.#date !== undefined || nextChange === undefined || this.#disposed.signal.aborted) {
+      this.#nextChange.clear();
+      return;
+    }
+    this.#nextChange.set(nextChange, () => {
+      // It only fails when the plugin is disposed.
+      this.#update().catch(() => {});
+    });
   }
 
   #contentsOf(file: LoadedFile): Contents {
