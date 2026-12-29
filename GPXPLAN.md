@@ -1,6 +1,6 @@
 # Plan: GPX
 
-A draft of December 28, 2026. The [questions](#to-decide) at the end are open. [PLAN.md](PLAN.md) has the design that this adds to, and [KMLPLAN.md](KMLPLAN.md) that of KML, which is the closest to this.
+Agreed on December 28, 2026, with the [decisions](#decided) at the end. The [order](#order) says what is built. [PLAN.md](PLAN.md) has the design that this adds to, and [KMLPLAN.md](KMLPLAN.md) that of KML, which is the closest to this.
 
 ## Goal
 
@@ -132,7 +132,7 @@ const { distance, elevation, heartRate } = await rides.request({
 
 ## Dependencies
 
-`AGENTS.md` asks to agree on runtime dependencies:
+Agreed, as `AGENTS.md` asks for with runtime dependencies:
 
 | Package              | Version                 | License | What it is for                          |
 | -------------------- | ----------------------- | ------- | --------------------------------------- |
@@ -172,9 +172,9 @@ Each step is a pull request, with tests first:
 4. **The profile.**
 5. **The legend, the demo and the documentation.** Then the release.
 
-## To decide
+## Decided
 
-1. **Is it a package of its own?** `AGENTS.md` limits them to agreed ones. **Proposed:** yes, for the reasons above.
-2. **Several files in one layer,** and not one layer for each file as in KML. **Proposed:** yes.
-3. **Reading in pieces goes into `gpx-ts`,** and the code of `shapefile` into `features`. **Proposed:** yes, both, before the package.
+1. **It is a package of its own,** for the reasons above.
+2. **A layer has several files,** and not one layer for each file as in KML.
+3. **Reading in pieces goes into `gpx-ts`,** and the code of `shapefile` into `features`, both before the package.
 4. **The dependencies** above.
