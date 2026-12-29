@@ -8,8 +8,8 @@ import type { Download } from "./web.js";
 
 type Alert = ReturnType<typeof parseAlert>;
 
-/** How many alerts are loaded at once. */
-const AT_ONCE = 6;
+/** How many alerts are loaded at once. Nearly all of the time is waiting for the server. */
+const AT_ONCE = 24;
 /** How long to wait before showing what has come in the meantime. */
 const PAUSE = 2000;
 /** The longest that one download can take. */

@@ -62,7 +62,7 @@ Nearly all of it is waiting, about half a second for each answer, so it depends 
 | 12      | 4.1 s | 29 s               |
 | 24      | 2.5 s | 18 s               |
 
-NWS refused none of them.
+NWS refused none of them. **Agreed:** 24 at once.
 
 ### Shapes of zones
 
@@ -110,7 +110,7 @@ shapes: {
 ## Loading
 
 - **Every 2 minutes by default,** and never more than once a minute. A warning of a tornado is short, so the 5 minutes of `avwx` are too long.
-- **The feed first, then the alerts that are new or have another `updated`,** 6 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
+- **The feed first, then the alerts that are new or have another `updated`,** 24 at once. A feed that has whole alerts, as that of GDACS, needs no more requests.
 - **They are shown as they come,** in groups, and not only when all are there. The status says how many are still missing.
 - **One alert that cannot be read does not stop the others.** It is counted in `problems`.
 - **The messages are those of `avwx`:** `status` as an event and a request, and `refresh`.

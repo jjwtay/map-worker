@@ -63,17 +63,17 @@ describe("Inbox", () => {
     expect(names()).toEqual(["b2", "c"]);
   });
 
-  it("asks for no more than 6 at once, and says how many are missing at first", async () => {
+  it("asks for no more than 24 at once, and says how many are missing at first", async () => {
     const many = Object.fromEntries(
-      Array.from({ length: 20 }, (_, index) => [`n${index}`, { identifier: `${index}` }]),
+      Array.from({ length: 40 }, (_, index) => [`n${index}`, { identifier: `${index}` }]),
     );
     const { load, inbox, most, names } = start(many);
     const missing: number[] = [];
     await load(() => missing.push(inbox.missing));
-    expect(most()).toBe(6);
-    expect(missing[0]).toBe(20);
+    expect(most()).toBe(24);
+    expect(missing[0]).toBe(40);
     expect(missing.at(-1)).toBe(0);
-    expect(names()).toHaveLength(20);
+    expect(names()).toHaveLength(40);
   });
 
   it("goes on without an alert that cannot be read, and does not load it again", async () => {

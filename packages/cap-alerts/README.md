@@ -36,7 +36,7 @@ await client.addLayers(alerts);
 
 ## Loading
 
-It loads the feed every 2 minutes, and then only the alerts that are new, 6 at once. `refreshMinutes` changes that, to 1 at the least. At first that can be many hundred, so alerts are shown as they come.
+It loads the feed every 2 minutes, and then only the alerts that are new, 24 at once. `refreshMinutes` changes that, to 1 at the least. At first that can be many hundred, so alerts are shown as they come.
 
 The National Weather Service of the United States allows requests of a page. Most other agencies do not (CORS). There are two ways around it:
 
