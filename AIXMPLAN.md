@@ -80,7 +80,7 @@ Danger areas have slanted lines along their edge, and others a band or ticks. `e
 1. **`parseAixmStream`,** as `parseGpxStream` of `gpx-ts`: each piece is a message with some of the members.
 2. **An option of `edgePath` with the box that can be seen.** It leaves out what is outside, but still counts from the beginning of the ring, so that images meet.
 
-Both are small, and useful without this package too.
+Both are useful without this package too. [The issue](https://github.com/jjwtay/aixm-ts/issues/40) has the details.
 
 ## Files, layers and time
 
@@ -165,5 +165,5 @@ Each step is a pull request, with tests first:
 
 1. **Files belong to the plugin,** and layers choose types. **Agreed,** with the request `show` for a single file.
 2. **All three versions of AIXM,** for 296 kB, since a page mostly does not know what it gets. **Agreed.** An entry point without AIXM 5.2 can come later, when somebody needs it.
-3. **The two additions go into `aixm-ts`** before the package. Recommended.
+3. **The two additions go into `aixm-ts`** before the package. **Agreed.**
 4. **NOTAMs are in the first version.** Recommended: they are what the demo is about, and the examples can be read already.
