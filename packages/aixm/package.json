@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/aixm",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "AIXM files for @map-worker/core: a layer plugin that reads, draws and finds airspaces, routes, navaids and airports in a web worker.",
   "license": "MIT",
   "repository": {
@@ -40,11 +40,11 @@
     "@aixm-ts/geojson": "^0.7.0",
     "@aixm-ts/parser": "^0.7.0",
     "@aixm-ts/symbols": "^0.7.0",
-    "@map-worker/features": "^0.15.0",
+    "@map-worker/features": "^0.16.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.15.0"
+    "@map-worker/core": "^0.16.0"
   },
   "engines": {
     "node": ">=20"

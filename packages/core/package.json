@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/core",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A map server in a web worker, whose layers and protocols are plugins.",
   "license": "MIT",
   "repository": {
