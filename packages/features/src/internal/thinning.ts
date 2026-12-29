@@ -1,7 +1,7 @@
 /** Chooses which symbols are drawn when there are more than there is room for. */
-import { projectionOf, type Scale, type Size } from "@map-worker/features/drawing";
-
-import type { SymbolReport } from "./report.js";
+import type { Scale, Size } from "../drawing-types.js";
+import type { SymbolReport } from "../symbol-types.js";
+import { projectionOf } from "./projection.js";
 
 const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -10,7 +10,7 @@ const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
  * Gives the ids of the reports that are drawn at a scale, so that none is in the box of `size` pixels
  * of another. It chooses from **all** reports of a layer, and not only from those in an image, so that
  * the images beside each other fit. Those in `preferred` go first, and then all go by their ids, so
- * that new weather does not change which stations are there.
+ * that new reports do not change which of the others are there.
  */
 export function thinned(
   reports: Iterable<SymbolReport>,
