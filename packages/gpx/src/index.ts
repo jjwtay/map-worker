@@ -8,5 +8,6 @@ export type {
   GpxFile,
   GpxFileStatus,
   GpxLayer,
+  GpxProfile,
   GpxStatus,
 } from "./types.js";

@@ -16,6 +16,7 @@ import {
   waypointProperties,
 } from "./fields.js";
 import { Line } from "./line.js";
+import type { Recording } from "./recording.js";
 
 /** A track, route or waypoint. */
 export interface GpxFeature {
@@ -23,6 +24,8 @@ export interface GpxFeature {
   readonly feature: MapFeature;
   /** What is drawn. Without a position there is nothing. */
   readonly shape: PreparedShape | undefined;
+  /** What was recorded along a track or a route. */
+  readonly recording?: Recording;
   /** The color that the file gives it, as `#rrggbb`. */
   readonly color?: string;
 }
@@ -92,13 +95,14 @@ class Reader {
       return [];
     }
     const { minElevationChange } = this.#options;
-    const { geometry, shape } = line.place;
+    const { geometry, shape, recording } = line.place;
     const color = colorOf(line.head);
     const properties = lineProperties(line.head, trackStats(line.track, { minElevationChange }));
     return [
       {
         feature: this.#feature(line.kind, geometry, properties),
         shape,
+        ...(recording !== undefined && { recording }),
         ...(color !== undefined && { color }),
       },
     ];

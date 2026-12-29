@@ -164,6 +164,8 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
         return this.#remove(layer, message.file);
       case "status":
         return layer.files;
+      case "profile":
+        return layer.profile(message.id, message.most);
     }
   }
 

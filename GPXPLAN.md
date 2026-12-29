@@ -71,6 +71,18 @@ An image of 256 by 256 pixels with `features`, in milliseconds. It is the median
 
 Firefox was measured before the files shared their turns, and its first, third and fourth row after that with 100 files.
 
+### The profile
+
+In milliseconds, for a track with elevation, time, heart rate and cadence:
+
+| Positions | Asked for | Chromium | Firefox | WebKit |
+| --------- | --------- | -------- | ------- | ------ |
+| 3,600     | 500       | 0.9      | 1       | 1      |
+| 200,000   | 1,000     | 18       | 14      | 10     |
+| 200,000   | all       | 99       | 74      | 47     |
+
+Reading the values made loading a tenth to a fifth slower: 100 files of one hour take 5.3 seconds in Chromium, 9.8 in Firefox and 6.2 in WebKit.
+
 ## Before it
 
 ### `gpx-ts` reads in pieces
@@ -141,7 +153,7 @@ const { distance, elevation, heartRate } = await rides.request({
 });
 ```
 
-- **`most`** is how many positions the chart has room for. The highest and the lowest stay in.
+- **`most`** is how many positions the chart has room for. The highest and the lowest of each value stay in, and the others follow the elevation.
 - **They are typed arrays,** which take little memory and are quick to send.
 - **With the longitude and latitude,** so that the page can show on the map what is under the pointer in the chart.
 
@@ -184,7 +196,7 @@ Each step is a pull request, with tests first:
 1. **`parseGpxStream` in `gpx-ts`,** and its release. Done.
 2. **The positions that can be seen,** from `shapefile` to `features`. Done.
 3. **The package:** loading, drawing, clicks and WFS, with the numbers of each track. Then 300 files are measured in a browser. Done.
-4. **The profile.**
+4. **The profile.** Done.
 5. **The legend, the demo and the documentation.** Then the release.
 
 ## Decided

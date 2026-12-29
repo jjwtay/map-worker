@@ -26,6 +26,7 @@ export default defineConfig({
       "@cap-alerts-ts/lifecycle",
       "@cap-alerts-ts/parser",
       "@cap-alerts-ts/symbols",
+      "@gpx-ts/extensions",
       "@gpx-ts/extensions/topografix-style",
       "@gpx-ts/parser",
       "@gpx-ts/stats",
