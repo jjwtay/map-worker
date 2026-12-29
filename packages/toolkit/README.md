@@ -16,6 +16,29 @@ You do not need it for a map: it is no plugin itself. The page of the core says 
 | `@map-worker/toolkit/live`    | Data that is loaded again and again, and only true for a time                  |
 | `@map-worker/toolkit`         | The types that a page needs too, such as `FeatureStyle` and `Fetcher`. No code |
 
+## Layers
+
+What each layer plugin needs, whatever it draws:
+
+```ts
+import { mapLayer, NamedLayers } from "@map-worker/toolkit/drawing";
+import { fieldsOf, readableFeatures } from "@map-worker/toolkit/store";
+
+const FIELDS = fieldsOf({ name: "string", people: "integer" });
+
+const layers = new NamedLayers(options.layers.map((source) => new TownLayer(source, FIELDS)));
+
+const plugin = {
+  layers: () => Array.from(layers, ({ name, title }) => mapLayer({ name, title })),
+  render: async (request, signal) => layers.get(request.layer).render(request, signal),
+  features: readableFeatures((name) => layers.get(name).store),
+};
+```
+
+- **`NamedLayers`** finds layers by their names. A name that it does not know is the error `LayerNotDefined`, and one that is there already is `DuplicateLayer`, as the core has them.
+- **`mapLayer`** says that the layer can be drawn in `DRAWABLE_CRSS` and clicked.
+- **`readableFeatures`** gives protocols such as WFS the features of a store, which they cannot change.
+
 ## Stores
 
 `MemoryStore` keeps features in memory. It finds them by id, by box, with comparisons, `like` and `isNull`, and combines these with `and`, `or` and `not`, with `null` as in SQL. A box finds the features whose own box touches it. It also has some [spatial conditions](https://jjwtay.github.io/map-worker/packages/features#spatial-conditions).
@@ -201,7 +224,7 @@ redraws.now();
 
 ## Reports that come and go
 
-`@map-worker/toolkit/live` has what a layer plugin needs for data that is loaded again and again, and that is only true for a time:
+`@map-worker/toolkit/live` has what a layer needs for data that is loaded again and again, and that is only true for a time:
 
 ```ts
 import { Alarm, Feed, ReportLayer } from "@map-worker/toolkit/live";
@@ -228,8 +251,31 @@ const feed = new Feed({
 feed.start();
 ```
 
+- **`drawReports` and `reportsAt`** draw a `ReportLayer` with its painter, and find what is at a pixel.
 - **`ReportLayer`** shows each report from its `startsAt` to its `endsAt`. Its `store` is for protocols, and `drawnIn` gives what is in a box, for a painter.
 - **`Feed`** loads again after `everyMs`. After a failure it tries again after 1 minute, then 2 and so on, but never later than usual. It loads at most once a minute, and gives up after a minute, or after `limitMs`.
 - **`Alarm`** does something at a time of the clock, also when the computer slept in between.
 
-[`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) works like this.
+`LiveLayers` holds all of these layers, and does what a plugin has to do with them. It is an object that the plugin uses, and not a class to extend:
+
+```ts
+import { LiveLayers, refreshTime } from "@map-worker/toolkit/live";
+
+const everyMs = refreshTime(options.refreshMinutes ?? 5);
+const layers = new LiveLayers(options.layers.map((source) => new WarningLayer(source, everyMs)));
+layers.start();
+
+const plugin = {
+  infoFormats: ["application/geo+json"],
+  layers: () => layers.list(),
+  render: async (request, signal) => layers.render(request, signal),
+  featureInfo: async (request, signal) => layers.featureInfo(request, signal),
+  features: readableFeatures((name) => layers.get(name).store),
+  dispose: () => layers.stop(),
+};
+```
+
+- **What a layer needs for it** is in the type `LiveLayer`: `start`, `stop` and `refresh`, such as those of its `Feed`, and `render`, `idsAt` and its `store`.
+- **`refreshTime`** checks an option in minutes, which has to be 1 at the least.
+
+[`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) and [`@map-worker/cap-alerts`](https://github.com/jjwtay/map-worker/tree/main/packages/cap-alerts) work like this.

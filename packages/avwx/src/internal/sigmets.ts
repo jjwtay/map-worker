@@ -4,6 +4,7 @@ import { sigmetsToGeoJson } from "@avwx-ts/geojson/awc";
 import { sigmetStyle } from "@avwx-ts/symbols";
 import type { FeatureField } from "@map-worker/core/plugin";
 import { type AreaReport, type AreaStyle, labelPlace } from "@map-worker/toolkit/drawing";
+import { fieldsOf } from "@map-worker/toolkit/store";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import { uniqueIds } from "./ids.js";
@@ -31,10 +32,7 @@ const TYPES: Readonly<
 };
 
 /** What WFS can ask for. */
-export const SIGMET_FIELDS: readonly FeatureField[] = Object.entries(TYPES).map(([name, type]) => ({
-  name,
-  type,
-}));
+export const SIGMET_FIELDS = fieldsOf(TYPES);
 
 /** The ends of lines are round, so these are dots. */
 const DOTS = [1, 6] as const;

@@ -5,7 +5,7 @@ import type { ChartFeature } from "@aixm-ts/symbols";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
 import { ownersOf } from "./owners.js";
-import { type Fields, fieldsOf } from "./fields.js";
+import { type Fields, valuesOf } from "./fields.js";
 import { type Stretch, stretchOf } from "./stretch.js";
 import { valueAt } from "./values.js";
 
@@ -118,7 +118,7 @@ export function itemsOf(joined: Joined, date: Date): Converted {
               key,
               type: properties["@type"],
               geometry,
-              fields: fieldsOf(file, properties, stretch),
+              fields: valuesOf(file, properties, stretch),
               place: properties["@geometry"],
               links: linksOf(properties),
               owners: ownersOf(properties),

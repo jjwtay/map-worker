@@ -6,7 +6,6 @@ import {
   type LegendEntry,
   type LegendRequest,
   type MapLayer,
-  MapWorkerError,
   type PluginHost,
   type PluginImage,
   type RenderRequest,
@@ -17,9 +16,10 @@ import {
 import type { NamedStyle } from "@map-worker/toolkit";
 import {
   CLICK_TOLERANCE,
-  DRAWABLE_CRSS,
   drawShapes,
   farthest,
+  mapLayer,
+  NamedLayers,
   pixelBox,
   SeenArea,
   SeenDots,
@@ -47,7 +47,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   readonly infoFormats = ["application/geo+json"] as const;
   readonly #host: PluginHost<ShapefileContract>;
   readonly #options: ShapefileContract["options"];
-  readonly #layers = new Map<string, Layer>();
+  readonly #layers = new NamedLayers<Layer>();
   #shared: Shared;
 
   constructor(host: PluginHost<ShapefileContract>, options: ShapefileContract["options"]) {
@@ -72,26 +72,26 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** The layers, in the order in which they were added. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers.values(), ({ name, title, styles, status }) => ({
-      name,
-      title,
-      crs: DRAWABLE_CRSS,
-      queryable: true,
-      styles,
-      ...(status.type === "loaded" && status.bbox !== undefined && { bounds: status.bbox }),
-    }));
+    return Array.from(this.#layers, ({ name, title, styles, status }) =>
+      mapLayer({
+        name,
+        title,
+        styles,
+        ...(status.type === "loaded" && status.bbox !== undefined && { bounds: status.bbox }),
+      }),
+    );
   }
 
   /** Stops all that is still loading. */
   dispose(): void {
-    for (const layer of this.#layers.values()) {
+    for (const layer of this.#layers) {
       layer.stop();
     }
   }
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const layer = this.#layerOf(request.layer);
+    const layer = this.#layers.get(request.layer);
     const style = layer.styleAt(request);
     const area = new SeenArea(request, request.bbox, farthest(style.looks));
     const shapes = await layer.shapes(request, style, area, signal, new SeenDots());
@@ -100,7 +100,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
   async legend(request: LegendRequest, signal: AbortSignal): Promise<readonly LegendEntry[]> {
-    return this.#layerOf(request.layer).legend(request, signal);
+    return this.#layers.get(request.layer).legend(request, signal);
   }
 
   /** Gives the records at a pixel. */
@@ -109,7 +109,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { i, j, featureCount } = request;
-    const layer = this.#layerOf(request.layer);
+    const layer = this.#layers.get(request.layer);
     const style = layer.styleAt(request);
     const area = new SeenArea(request, pixelBox(request), farthest(style.looks) + CLICK_TOLERANCE);
     const near = await layer.shapes(request, style, area, signal);
@@ -125,17 +125,15 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** The records, for WFS. They can only be read. */
   readonly features: FeatureSource = {
-    describe: (layer) => this.#layerOf(layer).description,
+    describe: (layer) => this.#layers.get(layer).description,
     query: async (query, signal) =>
-      this.#layerOf(query.layer).withRecords(
-        async (records) => records.query(query, signal),
-        signal,
-      ),
+      this.#layers
+        .get(query.layer)
+        .withRecords(async (records) => records.query(query, signal), signal),
     count: async (selection, signal) =>
-      this.#layerOf(selection.layer).withRecords(
-        async (records) => records.count(selection, signal),
-        signal,
-      ),
+      this.#layers
+        .get(selection.layer)
+        .withRecords(async (records) => records.count(selection, signal), signal),
   };
 
   /** Answers the page. */
@@ -150,15 +148,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
       case "styles":
         return this.#restyle(message.layer, message.styles);
       case "status":
-        return this.#layerOf(message.layer).status;
+        return this.#layers.get(message.layer).status;
     }
   }
 
   #add(source: ShapefileLayer): Layer {
     const { name } = source;
-    if (this.#layers.has(name)) {
-      throw new MapWorkerError("DuplicateLayer", `There is a layer "${name}" already`, name);
-    }
     for (const { data } of source.levels ?? [source]) {
       if (typeof data === "string" && !URL.canParse(data)) {
         throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
@@ -167,7 +162,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     let last = 0;
     const layer: Layer = new Layer(source, this.#shared, (isNew) => {
       const now = performance.now();
-      if (this.#layers.get(name) === layer && (isNew || now - last > PROGRESS)) {
+      if (this.#layers.includes(layer) && (isNew || now - last > PROGRESS)) {
         last = now;
         if (isNew) {
           this.#host.invalidate({ layer: name });
@@ -177,7 +172,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
         this.#host.send({ type: "status", layer: name, status: layer.status });
       }
     });
-    this.#layers.set(name, layer);
+    this.#layers.add(layer);
     return layer;
   }
 
@@ -187,33 +182,24 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
       this.#host.layersChanged();
     } catch (error) {
       // Another plugin has a layer with this name.
-      this.#layers.delete(layer.name);
+      this.#layers.remove(layer.name);
       throw error;
     }
     layer.start();
   }
 
   #remove(name: string): void {
-    this.#layerOf(name).stop();
-    this.#layers.delete(name);
+    this.#layers.remove(name).stop();
     this.#host.layersChanged();
   }
 
   async #restyle(name: string, styles: readonly NamedStyle[]): Promise<void> {
-    const layer = this.#layerOf(name);
+    const layer = this.#layers.get(name);
     await layer.restyle(styles);
     // It can be gone by now, or another one can have its name.
-    if (this.#layers.get(name) === layer) {
+    if (this.#layers.includes(layer)) {
       this.#host.invalidate({ layer: name });
       this.#host.layersChanged();
     }
-  }
-
-  #layerOf(name: string): Layer {
-    const layer = this.#layers.get(name);
-    if (layer === undefined) {
-      throw new MapWorkerError("LayerNotDefined", `There is no layer "${name}"`, name);
-    }
-    return layer;
   }
 }

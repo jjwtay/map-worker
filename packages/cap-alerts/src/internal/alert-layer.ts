@@ -1,13 +1,12 @@
-import type { BoundingBox } from "@map-worker/core/plugin";
+import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
 import {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  type Pixel,
-  projectionOf,
-  resolutionOf,
-  toDegrees,
-} from "@map-worker/toolkit/drawing";
-import { Alarm, type DrawnReport, Feed, ReportLayer } from "@map-worker/toolkit/live";
+  Alarm,
+  drawReports,
+  Feed,
+  type LiveLayer,
+  ReportLayer,
+  reportsAt,
+} from "@map-worker/toolkit/live";
 import { Web } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
@@ -31,7 +30,8 @@ export interface AlertLayerOptions extends CapAlertsLayer {
 const iso = (time: number): string => new Date(time).toISOString();
 
 /** A layer that keeps its alerts up to date. */
-export class AlertLayer {
+export class AlertLayer implements LiveLayer {
+  readonly name: string;
   readonly title: string;
   readonly #options: AlertLayerOptions;
   readonly #inbox: Inbox;
@@ -56,6 +56,7 @@ export class AlertLayer {
     if (another !== undefined) {
       throw new TypeError(`The layer "${name}" has shapes for more than one kind of code`);
     }
+    this.name = name;
     this.title = title;
     this.#options = options;
     this.#inbox = new Inbox(feed, web);
@@ -90,19 +91,12 @@ export class AlertLayer {
   }
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
-    const drawn = await this.#drawnIn(request, request.bbox, 0, signal);
-    return this.#painter.draw(drawn, request, signal);
+    return drawReports({ reports: this.#reports, painter: this.#painter }, request, signal);
   }
 
   /** The ids of the alerts at a pixel, the topmost first. */
   async idsAt(request: DrawingView, pixel: Pixel, signal: AbortSignal): Promise<readonly string[]> {
-    const { bbox, width, height } = request;
-    const { i, j } = pixel;
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const box = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = await this.#drawnIn(request, box, CLICK_TOLERANCE, signal);
-    return this.#painter.idsAt(near, request, pixel);
+    return reportsAt({ reports: this.#reports, painter: this.#painter }, request, pixel, signal);
   }
 
   start(): void {
@@ -207,16 +201,5 @@ export class AlertLayer {
     } else if (status.alerts !== alerts || status.withoutShape !== withoutShape) {
       this.#tell({ ...status, alerts, withoutShape });
     }
-  }
-
-  /** The alerts in a box of a map, or that reach into it, and up to `more` pixels of the page from it. */
-  async #drawnIn(
-    request: DrawingView,
-    bbox: BoundingBox,
-    more: number,
-    signal: AbortSignal,
-  ): Promise<readonly DrawnReport<AlertReport>[]> {
-    const margin = (this.#painter.reach() + more) * resolutionOf(request);
-    return this.#reports.drawnIn(toDegrees(projectionOf(request.crs), bbox, margin), signal);
   }
 }

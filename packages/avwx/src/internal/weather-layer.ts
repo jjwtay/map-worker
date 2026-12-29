@@ -1,14 +1,15 @@
 import { getCacheUrl, type Product } from "@avwx-ts/request";
-import { type BoundingBox, type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
+import { type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
+import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
 import {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  type Pixel,
-  projectionOf,
-  resolutionOf,
-  toDegrees,
-} from "@map-worker/toolkit/drawing";
-import { Alarm, type DrawnReport, Feed, type Report, ReportLayer } from "@map-worker/toolkit/live";
+  Alarm,
+  drawReports,
+  Feed,
+  type LiveLayer,
+  type Report,
+  ReportLayer,
+  reportsAt,
+} from "@map-worker/toolkit/live";
 import type { Web } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
@@ -55,26 +56,14 @@ const isSameFile = (a: Uint8Array, b: Uint8Array | undefined): boolean =>
 const iso = (time: number): string => new Date(time).toISOString();
 
 /** A layer that keeps itself up to date, whatever its reports are. */
-export interface WeatherSource {
-  readonly title: string;
-  /** The reports, for protocols. */
-  readonly store: MemoryStore;
+export interface WeatherSource extends LiveLayer {
   readonly status: AvwxStatus;
   readonly legend: Legend;
-  readonly start: () => void;
-  readonly refresh: () => Promise<void>;
-  readonly stop: () => void;
-  readonly render: (request: DrawingView, signal: AbortSignal) => Promise<OffscreenCanvas>;
-  /** The ids of the reports at a pixel, the topmost first. */
-  readonly idsAt: (
-    request: DrawingView,
-    pixel: Pixel,
-    signal: AbortSignal,
-  ) => Promise<readonly string[]>;
 }
 
 /** The layer of a product. */
 export class WeatherLayer<R extends Report> implements WeatherSource {
+  readonly name: string;
   readonly title: string;
   readonly legend: Legend;
   readonly #reports: ReportLayer<R>;
@@ -95,6 +84,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
     this.#reader = reader;
     this.#options = options;
     this.#painter = reader.painter;
+    this.name = name;
     this.title = title;
     this.legend = reader.legend;
     this.#reports = new ReportLayer(name, reader.fields);
@@ -136,18 +126,11 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   }
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
-    const drawn = await this.#drawnIn(request, request.bbox, 0, signal);
-    return this.#painter.draw(drawn, request, signal);
+    return drawReports({ reports: this.#reports, painter: this.#painter }, request, signal);
   }
 
   async idsAt(request: DrawingView, pixel: Pixel, signal: AbortSignal): Promise<readonly string[]> {
-    const { bbox, width, height } = request;
-    const { i, j } = pixel;
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const box = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = await this.#drawnIn(request, box, CLICK_TOLERANCE, signal);
-    return this.#painter.idsAt(near, request, pixel);
+    return reportsAt({ reports: this.#reports, painter: this.#painter }, request, pixel, signal);
   }
 
   start(): void {
@@ -230,16 +213,5 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
     if (this.#status.type !== "loading") {
       this.#tell({ ...this.#status, reports: this.#reports.size });
     }
-  }
-
-  /** The reports in a box of a map, or that reach into it, and up to `more` pixels of the page from it. */
-  async #drawnIn(
-    request: DrawingView,
-    bbox: BoundingBox,
-    more: number,
-    signal: AbortSignal,
-  ): Promise<readonly DrawnReport<R>[]> {
-    const margin = (this.#painter.reach() + more) * resolutionOf(request);
-    return this.#reports.drawnIn(toDegrees(projectionOf(request.crs), bbox, margin), signal);
   }
 }

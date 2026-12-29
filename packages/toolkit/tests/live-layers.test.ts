@@ -1,0 +1,112 @@
+import type { InfoRequest, MapFeature } from "@map-worker/core/plugin";
+import { type LiveLayer, LiveLayers, refreshTime } from "@map-worker/toolkit/live";
+import { MemoryStore } from "@map-worker/toolkit/store";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+
+const { signal } = new AbortController();
+const town = (id: string): MapFeature => ({
+  id,
+  geometry: { type: "Point", coordinates: [0, 0] },
+  properties: {},
+});
+
+/** A layer that does nothing, and says what was asked of it. */
+function layerOf(name: string) {
+  const image = {} as OffscreenCanvas;
+  const layer = {
+    name,
+    title: `The ${name}`,
+    store: new MemoryStore([{ name, fields: [], features: ["1", "2", "3"].map(town) }]),
+    status: { type: "loaded", from: name } as const,
+    start: vi.fn<() => void>(),
+    stop: vi.fn<() => void>(),
+    refresh: vi.fn<() => Promise<void>>(async () => {}),
+    render: vi.fn<LiveLayer["render"]>(async () => image),
+    idsAt: vi.fn<LiveLayer["idsAt"]>(async () => ["3", "1"]),
+  };
+  return { layer, image };
+}
+
+const click = (layer: string): InfoRequest<"application/geo+json"> => ({
+  layer,
+  crs: "EPSG:3857",
+  bbox: [0, 0, 10, 10],
+  width: 10,
+  height: 10,
+  pixelRatio: 1,
+  i: 4,
+  j: 5,
+  infoFormat: "application/geo+json",
+  featureCount: 2,
+});
+
+describe("LiveLayers", () => {
+  it("starts and stops all of its layers", () => {
+    const [a, b] = [layerOf("a").layer, layerOf("b").layer];
+    const layers = new LiveLayers([a, b]);
+    expect(a.start).not.toHaveBeenCalled();
+    layers.start();
+    expect([a.start, b.start].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+    layers.stop();
+    expect([a.stop, b.stop].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+  });
+
+  it("lists them for the core, in their order", () => {
+    const layers = new LiveLayers([layerOf("b").layer, layerOf("a").layer]);
+    expect(layers.list()).toMatchObject([
+      { name: "b", title: "The b", queryable: true },
+      { name: "a", title: "The a", queryable: true },
+    ]);
+    expect(layers.list()[0]?.crs).toContain("EPSG:3857");
+  });
+
+  it("refuses two with the same name", () => {
+    expect(() => new LiveLayers([layerOf("a").layer, layerOf("a").layer])).toThrow(
+      expect.objectContaining({ code: "DuplicateLayer", message: 'There is a layer "a" already' }),
+    );
+  });
+
+  it("finds one by its name, with its own type", () => {
+    const { layer } = layerOf("a");
+    const layers = new LiveLayers([layer]);
+    expect(layers.get("a")).toBe(layer);
+    expectTypeOf(layers.get("a").status.from).toEqualTypeOf<string>();
+    expect(() => layers.get("b")).toThrow(expect.objectContaining({ code: "LayerNotDefined" }));
+  });
+
+  it("loads one of them now, or all", async () => {
+    const [a, b] = [layerOf("a").layer, layerOf("b").layer];
+    const layers = new LiveLayers([a, b]);
+    await layers.refresh("a");
+    expect([a.refresh, b.refresh].map(({ mock }) => mock.calls.length)).toEqual([1, 0]);
+    await layers.refresh();
+    expect([a.refresh, b.refresh].map(({ mock }) => mock.calls.length)).toEqual([2, 1]);
+    await expect(layers.refresh("c")).rejects.toThrow('There is no layer "c"');
+  });
+
+  it("draws the layer of a request", async () => {
+    const { layer, image } = layerOf("a");
+    const request = click("a");
+    expect(await new LiveLayers([layer]).render(request, signal)).toBe(image);
+    expect(layer.render).toHaveBeenCalledWith(request, signal);
+  });
+
+  it("answers a click with what is there, the topmost first", async () => {
+    const { layer } = layerOf("a");
+    const layers = new LiveLayers([layer]);
+    const found = await layers.featureInfo(click("a"), signal);
+    expect(found?.features.map(({ id }) => id)).toEqual(["3", "1"]);
+    expect(layer.idsAt).toHaveBeenCalledWith(click("a"), { i: 4, j: 5, count: 2 }, signal);
+    layer.idsAt.mockResolvedValue([]);
+    expect(await layers.featureInfo(click("a"), signal)).toBeUndefined();
+  });
+});
+
+describe("refreshTime", () => {
+  it("gives minutes in milliseconds, and refuses less than one", () => {
+    expect(refreshTime(2)).toBe(120_000);
+    for (const wrong of [0, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => refreshTime(wrong)).toThrow("refreshMinutes has to be at least 1");
+    }
+  });
+});

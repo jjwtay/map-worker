@@ -1,15 +1,8 @@
 /** One layer: some types of features, and how they look. */
 import type { ChartRole } from "@aixm-ts/symbols";
-import type { BoundingBox, LegendEntry, LegendRequest } from "@map-worker/core/plugin";
-import {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  type Pixel,
-  projectionOf,
-  resolutionOf,
-  toDegrees,
-} from "@map-worker/toolkit/drawing";
-import { type DrawnReport, ReportLayer } from "@map-worker/toolkit/live";
+import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
+import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
+import { drawReports, ReportLayer, reportsAt, type ReportsToDraw } from "@map-worker/toolkit/live";
 import { Pace } from "@map-worker/toolkit/loading";
 import type { MemoryStore } from "@map-worker/toolkit/store";
 
@@ -97,35 +90,24 @@ export class Layer {
   }
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
-    const drawn = await this.#drawnIn(request, request.bbox, 0, signal);
-    return this.#painter.draw(drawn, request, signal);
+    return drawReports(this.#drawn, request, signal);
   }
 
   /** The ids of the features at a pixel, the topmost first. */
   async idsAt(request: DrawingView, pixel: Pixel, signal: AbortSignal): Promise<readonly string[]> {
-    const { bbox, width, height } = request;
-    const { i, j } = pixel;
-    const [west, south, east, north] = bbox;
-    const [x, y] = [(east - west) / width, (north - south) / height];
-    const box = [west + i * x, north - (j + 1) * y, west + (i + 1) * x, north - j * y] as const;
-    const near = await this.#drawnIn(request, box, CLICK_TOLERANCE, signal);
-    return this.#painter.idsAt(near, request, pixel);
+    return reportsAt(this.#drawn, request, pixel, signal);
   }
 
-  /** What is in a box of a map, or reaches into it, and up to `more` pixels of the page from it. */
-  async #drawnIn(
-    request: DrawingView,
-    bbox: BoundingBox,
-    more: number,
-    signal: AbortSignal,
-  ): Promise<readonly DrawnReport<AixmReport>[]> {
-    const margin = (this.#painter.reach() + more) * resolutionOf(request);
-    const box = toDegrees(projectionOf(request.crs), bbox, margin);
-    const drawn = await this.#reports.drawnIn(box, signal);
-    // A role changes how a report looks, but not what it says, and then the store keeps the first one.
-    return drawn.map(({ wkb, report }) => ({
-      wkb,
-      report: this.#made.get(report.id)?.report ?? report,
-    }));
+  /**
+   * What there is to draw. A role changes how a report looks, but not what it says, and then the store
+   * keeps the first one.
+   */
+  get #drawn(): ReportsToDraw<AixmReport> {
+    const drawnIn: ReportsToDraw<AixmReport>["reports"]["drawnIn"] = async (box, signal) =>
+      (await this.#reports.drawnIn(box, signal)).map(({ wkb, report }) => ({
+        wkb,
+        report: this.#made.get(report.id)?.report ?? report,
+      }));
+    return { reports: { drawnIn }, painter: this.#painter };
   }
 }

@@ -477,7 +477,9 @@ describe("the AIXM plugin", () => {
       data.request({ type: "load", files: [{ id: "c", data: "relative.xml" }] }),
     ).rejects.toThrow("not a complete address");
     await expect(data.request({ type: "remove", file: "b" })).rejects.toThrow('no file "b"');
-    await expect(start({ layers: [{ name: "x" }, { name: "x" }] })).rejects.toThrow("two layers");
+    await expect(start({ layers: [{ name: "x" }, { name: "x" }] })).rejects.toThrow(
+      'There is a layer "x" already',
+    );
   });
 
   it("loads from other sites with a fetcher", async () => {

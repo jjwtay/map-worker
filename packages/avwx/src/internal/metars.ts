@@ -5,6 +5,7 @@ import { metarsToGeoJson, stationsToGeoJson } from "@avwx-ts/geojson/awc";
 import { stationSymbol, type StationSymbolOptions } from "@avwx-ts/symbols";
 import { type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
 import type { Size, SymbolReport } from "@map-worker/toolkit/drawing";
+import { fieldsOf } from "@map-worker/toolkit/store";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { AvwxMetarLayer } from "../types.js";
@@ -47,10 +48,7 @@ const TYPES: Readonly<Record<keyof MetarProperties | "label", FeatureField["type
 };
 
 /** What WFS can ask for. */
-export const METAR_FIELDS: readonly FeatureField[] = Object.entries(TYPES).map(([name, type]) => ({
-  name,
-  type,
-}));
+export const METAR_FIELDS = fieldsOf(TYPES);
 
 /**
  * Reads the METARs of a file of the Aviation Weather Center, in steps, since there are thousands.
