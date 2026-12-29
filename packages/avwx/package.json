@@ -37,9 +37,9 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@avwx-ts/awc-parser": "^0.1.0",
-    "@avwx-ts/geojson": "^0.1.0",
-    "@avwx-ts/request": "^0.1.0",
+    "@avwx-ts/awc-parser": "^0.2.0",
+    "@avwx-ts/geojson": "^0.2.0",
+    "@avwx-ts/request": "^0.2.0",
     "@avwx-ts/symbols": "^0.2.0",
     "@map-worker/features": "^0.16.0",
     "@xmlez/adapter-sax": "^0.20.0"

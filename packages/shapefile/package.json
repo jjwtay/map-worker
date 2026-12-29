@@ -38,9 +38,9 @@
   },
   "dependencies": {
     "@map-worker/features": "^0.16.0",
-    "@shapefile-ts/geojson": "^0.8.0",
-    "@shapefile-ts/parser": "^0.8.0",
-    "@shapefile-ts/zip-adapter-fflate": "^0.8.0"
+    "@shapefile-ts/geojson": "^0.8.1",
+    "@shapefile-ts/parser": "^0.8.1",
+    "@shapefile-ts/zip-adapter-fflate": "^0.8.1"
   },
   "peerDependencies": {
     "@map-worker/core": "^0.16.0"
