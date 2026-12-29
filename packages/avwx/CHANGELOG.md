@@ -1,5 +1,13 @@
 # @map-worker/avwx
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [0b6aaf0]
+  - @map-worker/features@0.15.0
+  - @map-worker/core@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes
