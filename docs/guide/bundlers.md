@@ -18,8 +18,10 @@ build drops the export, since a worker has none. The plugin is then an empty fil
 A plugin can also come from elsewhere, such as another server. It runs with the rights of the page,
 so only load one that you trust.
 
-The `fetcher` of [`kml()`](/packages/kml#files-from-other-sites), of [`avwx()`](/packages/avwx#loading) and of
-[`capAlerts()`](/packages/cap-alerts#loading) is the URL of a module as well, so the same goes for it.
+The `fetcher` of [`kml()`](/packages/kml#files-from-other-sites), of [`avwx()`](/packages/avwx#loading), of
+[`shapefile()`](/packages/shapefile#files-from-other-sites) and of [`capAlerts()`](/packages/cap-alerts#loading) is
+the URL of a module as well, so the same goes for it. So it does for the
+[`projector`](/packages/shapefile#where-the-shapes-are) of `shapefile()`.
 
 ## When a file of a package is not found
 

@@ -1,7 +1,6 @@
 {
   "name": "@map-worker/shapefile",
   "version": "0.12.0",
-  "private": true,
   "description": "Shapefiles for @map-worker/core: a layer plugin that reads, draws and finds what is in them in a web worker.",
   "license": "MIT",
   "repository": {
@@ -33,7 +32,7 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p examples/map/tsconfig.json",
     "prepack": "node ../../scripts/source-condition.ts strip",
     "postpack": "node ../../scripts/source-condition.ts restore"
   },

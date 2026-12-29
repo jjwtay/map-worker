@@ -146,6 +146,11 @@ export type ShapefileFetcher = (
     readonly signal: AbortSignal;
     /** Has the `Range` for a part of a file. The server has to get it. */
     readonly headers?: Readonly<Record<string, string>>;
+    /**
+     * How the cache of the browser is to be used. Parts of large files are not kept in it, since
+     * Chromium would then load only one of them at a time.
+     */
+    readonly cache: "default" | "no-cache" | "no-store";
   },
 ) => Promise<Response>;
 

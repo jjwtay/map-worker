@@ -49,6 +49,10 @@ features:
     details: SIGMETs, G-AIRMETs, PIREPs and METARs, loaded, kept up to date and drawn in the worker.
     link: /packages/avwx
     linkText: "@map-worker/avwx"
+  - title: Shapefiles
+    details: Shapefiles of any size, of which the worker reads only the parts that the map needs, and draws them by rules.
+    link: /packages/shapefile
+    linkText: "@map-worker/shapefile"
   - title: Public alerts
     details: Weather warnings and other alerts of agencies (CAP), loaded, kept up to date and drawn in the worker.
     link: /packages/cap-alerts

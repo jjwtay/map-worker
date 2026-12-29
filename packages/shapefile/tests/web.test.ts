@@ -31,7 +31,7 @@ describe("Web", () => {
     const fetcher = vi.fn(async () => new Response("mine"));
     const web = new Web({ fetcher });
     expect(await (await web.get("https://a.example/x", signal)).text()).toBe("mine");
-    expect(fetcher).toHaveBeenCalledWith("https://a.example/x", { signal });
+    expect(fetcher).toHaveBeenCalledWith("https://a.example/x", { signal, cache: "default" });
     expect(asked).toEqual([]);
   });
 
@@ -51,8 +51,11 @@ describe("Web", () => {
       expect(fetched).toHaveBeenLastCalledWith(new URL(url), { ...init, cache });
     }
     const fetcher = vi.fn(async () => new Response("mine"));
-    await new Web({ fetcher }).get("https://a.example/x", signal, { range: [10, 5] });
-    expect(fetcher).toHaveBeenCalledWith("https://a.example/x", init);
+    await new Web({ fetcher }).get("https://a.example/x", signal, {
+      range: [10, 5],
+      isPart: true,
+    });
+    expect(fetcher).toHaveBeenCalledWith("https://a.example/x", { ...init, cache: "no-store" });
   });
 
   it("says whether the server or the proxy cannot be reached", async () => {
