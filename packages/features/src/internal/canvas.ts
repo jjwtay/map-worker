@@ -1,9 +1,10 @@
 /** What all painters need of a canvas. */
-import { type DrawingView, projectionOf } from "@map-worker/features/drawing";
+import { projectionOf } from "./projection.js";
+import type { DrawingView } from "./renderer.js";
 
 export type Context = OffscreenCanvasRenderingContext2D;
 
-/** From degrees to the pixels of an image. */
+/** Gives the functions from degrees to the pixels of an image. */
 export function pixelsOf({ crs, bbox: [west, south, east, north], width, height }: DrawingView): {
   readonly toX: (longitude: number) => number;
   readonly toY: (latitude: number) => number;
@@ -15,6 +16,7 @@ export function pixelsOf({ crs, bbox: [west, south, east, north], width, height 
   };
 }
 
+/** Makes a canvas of a size, whose lines have round ends and corners. */
 export function contextOf(width: number, height: number): Context {
   const context = new OffscreenCanvas(width, height).getContext("2d");
   if (context === null) {

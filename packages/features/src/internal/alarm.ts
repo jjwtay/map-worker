@@ -5,7 +5,7 @@ const LONGEST = 60_000;
 export class Alarm {
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Forgets what was set before. */
+  /** Calls `ring` at a time in milliseconds. Forgets what was set before. */
   set(time: number, ring: () => void): void {
     this.clear();
     const wait = Math.min(LONGEST, Math.max(0, time - Date.now()));
@@ -18,6 +18,7 @@ export class Alarm {
     }, wait);
   }
 
+  /** Forgets what was set. */
   clear(): void {
     clearTimeout(this.#timer);
   }

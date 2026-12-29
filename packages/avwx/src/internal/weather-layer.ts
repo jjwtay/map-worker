@@ -3,19 +3,18 @@ import { type BoundingBox, type FeatureField, yieldToMessages } from "@map-worke
 import {
   CLICK_TOLERANCE,
   type DrawingView,
+  type Pixel,
   projectionOf,
   resolutionOf,
   toDegrees,
 } from "@map-worker/features/drawing";
+import { Alarm, type DrawnReport, Feed, type Report, ReportLayer } from "@map-worker/features/live";
 import type { MemoryStore } from "@map-worker/features/store";
 
 import type { AvwxStatus } from "../types.js";
-import { Alarm } from "./alarm.js";
-import { Feed } from "./feed.js";
 import type { Legend } from "./legend.js";
-import type { Painter, Pixel } from "./painter.js";
-import { type DrawnReport, ReportLayer } from "./report-layer.js";
-import type { ReadReports, Report } from "./report.js";
+import type { WeatherPainter } from "./painter.js";
+import type { ReadReports } from "./report.js";
 import { textOf } from "./unpacked.js";
 import type { Download } from "./web.js";
 
@@ -25,7 +24,7 @@ export interface ProductReader<R extends Report> {
   readonly fields: readonly FeatureField[];
   /** Throws when it is not a file of this product. */
   readonly read: (xml: string, signal: AbortSignal) => ReadReports<R> | Promise<ReadReports<R>>;
-  readonly painter: Painter<R>;
+  readonly painter: WeatherPainter<R>;
   readonly legend: Legend;
   /**
    * Another file, which says which reports go first when there is no room for all. When it cannot be
@@ -79,7 +78,7 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
   readonly title: string;
   readonly legend: Legend;
   readonly #reports: ReportLayer<R>;
-  readonly #painter: Painter<R>;
+  readonly #painter: WeatherPainter<R>;
   readonly #url: string;
   readonly #reader: ProductReader<R>;
   readonly #options: WeatherLayerOptions;

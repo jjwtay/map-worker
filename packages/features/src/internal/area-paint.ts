@@ -1,16 +1,7 @@
-import type { AreaStyle } from "@avwx-ts/symbols";
-
+import type { AreaPaths, AreaStyle } from "../drawing-types.js";
 import type { Context } from "./canvas.js";
 
-/** The shape of an area or a line. */
-export interface AreaPaths {
-  readonly inside: Path2D;
-  readonly edge: Path2D;
-  /** Whether it has an inside to fill. */
-  readonly isArea: boolean;
-}
-
-/** Draws the filling of a style, and its edge over it. */
+/** Draws the filling of a style, and its edge over it, such as for a legend. It draws no text. */
 export function paintArea(
   context: Context,
   { color, width, dashes, fillOpacity }: AreaStyle,

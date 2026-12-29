@@ -1,6 +1,5 @@
+import { Feed } from "@map-worker/features/live";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { Feed } from "../src/internal/feed.ts";
 
 const MINUTE = 60_000;
 

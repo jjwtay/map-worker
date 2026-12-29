@@ -1,6 +1,5 @@
 /** The texts of areas. */
-import type { AreaStyle } from "@avwx-ts/symbols";
-
+import type { AreaStyle, Size } from "../drawing-types.js";
 import type { Context } from "./canvas.js";
 
 const FONT = "600 11px Helvetica, Arial, sans-serif";
@@ -11,7 +10,7 @@ const HALO = { color: "#ffffff", width: 3 };
 let measuring: Context | null | undefined;
 
 /** The size of a text with its edge, in pixels of the page. */
-export function labelSize(text: string): { readonly width: number; readonly height: number } {
+export function labelSize(text: string): Size {
   measuring ??= new OffscreenCanvas(1, 1).getContext("2d");
   const lines = text.split("\n");
   if (measuring === null || text === "") {

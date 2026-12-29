@@ -39,7 +39,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/wmts/            # WMTS, with the same structure
 ├── packages/view/            # 3D views, with the same structure and `plugin` for layer plugins
 ├── packages/wfs/             # WFS, with the same structure as WMS
-├── packages/features/        # Vector features: `index` for the page, `plugin` and `store` for the worker
+├── packages/features/        # Vector features: `index` for the page, `plugin`, `store`, `drawing` and `live` for the worker
 │   └── tests/                # Tests of the store in Node.js, and of the plugin in browsers
 ├── packages/kml/             # KML files: `index` for the page, `plugin` for the worker
 │   └── examples/viewer/      # A map with a tree of the files. Not published
@@ -84,6 +84,17 @@ Every feature, bug fix, or refactor **must** follow the **Red-Green-Refactor** c
 - **Doc Comments on Every Export** of an entry point: `npm run docs:api` fails without one. The API reference comes from them, and `docs/api/` is never edited.
 - **Package Pages Are READMEs.** Guides are in `docs/guide/`. Try the code of a guide in a real application, built and in development, when you change it.
 - **A New Entry Point** goes into `docs/scripts/api/packages.ts`. A test checks it.
+
+## Before Every Push
+
+Several sessions work on this repository at once, so `main` can move at any time. Before **every** push, also to a branch with an open pull request:
+
+1. `git fetch origin`, then `git log --oneline HEAD..origin/main` shows what is new on `main`.
+2. If there is anything, `git merge origin/main` into the branch, and solve the conflicts. Never force a push for this.
+3. `npm install`, since dependencies and versions can have changed. A new package has to have the version of the others, also in what it needs of them: a release may have raised it in the meantime.
+4. Run the checks below again on the result, and only then push. If `main` has moved again by then, start over.
+
+Look once more before merging a pull request: its checks ran on `main` as it was then.
 
 ## Definition of Done (Completion Gate)
 
