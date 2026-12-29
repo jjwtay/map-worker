@@ -1,6 +1,6 @@
 # Plan: shapefiles
 
-A draft from December 28, 2026. Nothing of it is built or agreed yet: see [what is to be decided](#to-be-decided). [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading.
+Agreed on December 28, 2026, with the [decisions](#decisions) at the end. Nothing of it is built yet. [PLAN.md](PLAN.md) has the design that this adds to, [WFSPLAN.md](WFSPLAN.md) that of features, and [KMLPLAN.md](KMLPLAN.md) that of KML, which has the same problems with loading.
 
 ## Goal
 
@@ -160,7 +160,7 @@ Without it such a layer fails, with a message that names the system. It is never
 
 ## Dependencies
 
-To be agreed, as `AGENTS.md` asks for with runtime dependencies:
+Agreed on December 28, 2026, as `AGENTS.md` asks for with runtime dependencies:
 
 | Package                            | Version      | License | What it is for                                  |
 | ---------------------------------- | ------------ | ------- | ----------------------------------------------- |
@@ -202,9 +202,11 @@ Before the release, on that network and with a `.qix`:
 - Moving the map to where the shapes are in memory takes less than 0.1 seconds.
 - With `levels`, the whole world is there within 1 second.
 
-## To be decided
+## Decisions
 
-1. **The package itself,** and its three dependencies. Suggested: yes.
-2. **Other coordinate systems through a module of the application,** and not with `proj4` in the package. Suggested, since it is large, and many files are in degrees. The other way, state plane and UTM files would work without any code.
-3. **`levels` in the first version.** Suggested, since shorelines need it.
-4. **Clicks with `levels`.** A record has another number in each file, so the `id` of what was clicked far away is not one that WFS knows. Suggested: leave out the `id` for all files but the first.
+Settled on December 28, 2026:
+
+1. **The package is added,** with its three dependencies from `shapefile-ts`.
+2. **Other coordinate systems come through a module of the application,** and `proj4` is not in the package. It is large, and many files are in degrees. The other side of it is that state plane and UTM files do not work without that module.
+3. **`levels` is in the first version,** since shorelines need it.
+4. **Clicks with `levels` have no `id`,** but for those on the first file. A record has another number in each file, so WFS would not know it, or would give another feature.
