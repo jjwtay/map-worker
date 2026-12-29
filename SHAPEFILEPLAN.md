@@ -76,7 +76,7 @@ So most files come through a proxy, or are on the server of the application. NOA
 
 ## Before it
 
-Three changes to `shapefile-ts`, in one release. They are built, and not released yet:
+Three changes to `shapefile-ts`, which are released with 0.7.0:
 
 - **`records({ attributes: false })`** reads nothing of the `.dbf`. Deleted rows cannot be told apart then, so the plugin draws them. The guide says so.
 - **The option `requests`** has `maxGap`, how far apart the parts of one request can be, and `atOnce`, how many requests there can be at the same time. The defaults are 16 kB and 4.
@@ -92,10 +92,11 @@ Three changes to `shapefile-ts`, in one release. They are built, and not release
 | `data`            | The URL of a `.shp` or a zip, a `Blob` of a zip, or a list of files as from an input |
 | `levels`          | In place of `data`: several files for one layer, each up to a scale                  |
 | `style`, `rules`  | As for `features`, with the same types                                               |
+| `path`            | Which shapefile it is, when a zip or a list has several                              |
 | `encoding`        | For a table whose encoding is not known                                              |
 | `requests`        | `maxGap` and `atOnce` of the parser, for a server that is far away                   |
 
-- **One layer has one shapefile.** A zip with several needs the name of one: `{ url, path }`. The error lists those that are there.
+- **One layer has one shapefile.** A zip or a list with several needs the `path` of one, which is an option of the layer. The error lists those that are there.
 - **The other files are found by their names:** `.shx`, `.dbf`, `.cpg`, `.prj` and `.qix` beside the `.shp`. Any of them can be missing, but without a `.prj` the positions have to be in degrees.
 - **More can come later,** with the requests `load` and `remove` and the event `status`, as for KML.
 
@@ -194,19 +195,38 @@ From this repository, it needs `@map-worker/core` as a peer dependency, and `@ma
 
 Each step is a change of its own, with tests first.
 
-1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Built, and not released yet.
-2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator.
+1. **The release of `shapefile-ts`,** with what is needed [before it](#before-it). Done, with 0.7.0.
+2. **Whole files:** the package with `data` as a URL, `Blob` or zip, drawing with pieces, clicks, and degrees and web mercator. Built. [Below](#whole-files) is what came of it.
 3. **Parts:** ranges, the cache by bytes, and `levels`. The trial is repeated in browsers, with a network of 20 ms and 50 Mbit/s.
 4. **Other coordinate systems,** with the module of the application.
 5. **WFS:** boxes, ids and pages. The names and types of the fields are hard to change later, so it is before the release.
 6. **The demo, the documentation and the first release.**
 7. **Conditions on attributes** for WFS.
 
+`rules` are a change of their own, before the release. Their code is in `features`, where the plan of legends changes them too, so that comes first.
+
 Before the release, on that network and with a `.qix`:
 
 - The shores in full resolution are there after 6 seconds at zoom 10. Reading them takes 4.9.
 - Moving the map to where the shapes are in memory takes less than 0.1 seconds.
 - With `levels`, the whole world is there within 1 second.
+
+### Whole files
+
+`GSHHS_f_L1.shp` from a fast server, through the whole plugin, with images of 256 by 256 pixels in web mercator:
+
+|         | Chromium | Firefox | WebKit |
+| ------- | -------- | ------- | ------ |
+| Loading | 2.2 s    | 5.6 s   | 4.1 s  |
+| Zoom 2  | 40 ms    | 41 ms   | 184 ms |
+| Zoom 6  | 22 ms    | 23 ms   | 75 ms  |
+| Zoom 10 | 12 ms    | 12 ms   | 40 ms  |
+| Zoom 14 | 11 ms    | 11 ms   | 44 ms  |
+
+- **Shapes on the same pixel** that are smaller than half of it become one dot. There are 164,219 shapes in the view at zoom 2.
+- **Deleted rows are left out,** since the table is there anyway.
+- **A server with a page for each address** that it does not know, as many applications have, does not make a `.prj` of it.
+- **Longitudes from another meridian** than Greenwich are refused, as other systems are.
 
 ## Decisions
 

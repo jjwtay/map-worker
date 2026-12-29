@@ -31,7 +31,7 @@ function importedPackages(dir: string): string[] {
 
 describe("the packages", () => {
   it("are found, with their imports", () => {
-    expect(packages).toHaveLength(9);
+    expect(packages).toHaveLength(10);
     const importsOf = (name: string) =>
       importedPackages(packages.find(({ manifest }) => manifest.name === name)?.dir ?? "");
     // The core knows no protocol.
@@ -45,6 +45,12 @@ describe("the packages", () => {
       "@map-worker/core",
       "@map-worker/features",
       "@xmlez/adapter-sax",
+    ]);
+    expect(importsOf("@map-worker/shapefile")).toEqual([
+      "@map-worker/core",
+      "@map-worker/features",
+      "@shapefile-ts/parser",
+      "@shapefile-ts/zip-adapter-fflate",
     ]);
     expect(importsOf("@map-worker/wfs")).toEqual(["@map-worker/core"]);
     // Nor does the one for 3D know a globe.
