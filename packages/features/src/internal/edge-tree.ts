@@ -1,7 +1,7 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 
 import { overlaps } from "./box-index.js";
-import { boxOfEdge, type Edge } from "./edges.js";
+import { boxOfEdge, type Edge, type Position } from "./edges.js";
 
 /** How many edges or smaller branches a branch has. */
 const SIZE = 8;
@@ -10,6 +10,20 @@ interface Branch {
   readonly box: BoundingBox;
   readonly edges: readonly Edge[];
   readonly branches: readonly Branch[];
+  /** Where it begins and ends, when each edge begins where the last one ended. */
+  readonly ends: Ends | undefined;
+}
+
+type Ends = readonly [from: Position, to: Position];
+
+/** A position, or the middle of a piece, from which a line goes to the east. */
+export interface Ray {
+  /** Where the position is, with room for rounding. */
+  readonly box: BoundingBox;
+  /** Whether a latitude is above it. */
+  readonly isUnder: (latitude: number) => boolean;
+  /** Whether the line crosses an edge. */
+  readonly crosses: (edge: Edge) => boolean;
 }
 
 /** The box around all of the boxes. Without any, nothing touches it. */
@@ -30,11 +44,44 @@ function inGroups<T, U>(items: readonly T[], group: (items: readonly T[]) => U):
   );
 }
 
+/** The ends of parts that follow each other, or `undefined` when there is a gap. */
+function joined(parts: readonly (Ends | undefined)[]): Ends | undefined {
+  return parts.reduce((all, part) =>
+    all !== undefined && part !== undefined && all[1].x === part[0].x && all[1].y === part[0].y
+      ? [all[0], part[1]]
+      : undefined,
+  );
+}
+
+const endsOf = ({ ax, ay, bx, by }: Edge): Ends => [
+  { x: ax, y: ay },
+  { x: bx, y: by },
+];
+
 function has(branch: Branch, box: BoundingBox, test: (edge: Edge) => boolean): boolean {
   return (
     overlaps(branch.box, box) &&
     (branch.edges.some(test) || branch.branches.some((one) => has(one, box, test)))
   );
+}
+
+function isOdd({ box, edges, branches, ends }: Branch, ray: Ray): boolean {
+  const [west, south, east, north] = ray.box;
+  if (box[2] < west || box[1] > north || box[3] < south) {
+    return false;
+  }
+  if (box[0] > east && ends !== undefined) {
+    // All of it is to the east, so what counts is only whether it ends on the other side.
+    return ray.isUnder(ends[0].y) !== ray.isUnder(ends[1].y);
+  }
+  let odd = false;
+  for (const edge of edges) {
+    odd = odd !== ray.crosses(edge);
+  }
+  for (const branch of branches) {
+    odd = odd !== isOdd(branch, ray);
+  }
+  return odd;
 }
 
 /** Finds the edges near a box. Those that follow each other are near each other, so they share one. */
@@ -46,15 +93,17 @@ export class EdgeTree {
       box: around(edges.map(boxOfEdge)),
       edges,
       branches: [],
+      ends: joined(edges.map(endsOf)),
     }));
     while (branches.length > 1) {
       branches = inGroups(branches, (some): Branch => ({
         box: around(some.map(({ box }) => box)),
         edges: [],
         branches: some,
+        ends: joined(some.map(({ ends }) => ends)),
       }));
     }
-    this.#root = branches[0] ?? { box: around([]), edges: [], branches: [] };
+    this.#root = branches[0] ?? { box: around([]), edges: [], branches: [], ends: undefined };
   }
 
   /** The box around all of the edges. */
@@ -68,5 +117,10 @@ export class EdgeTree {
    */
   some(box: BoundingBox, test: (edge: Edge) => boolean): boolean {
     return has(this.#root, box, test);
+  }
+
+  /** Whether a line to the east crosses an odd number of edges, so that it begins inside of them. */
+  isInside(ray: Ray): boolean {
+    return isOdd(this.#root, ray);
   }
 }

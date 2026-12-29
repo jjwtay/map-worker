@@ -162,6 +162,7 @@ const filter = {
 - **Lines between two positions are straight in degrees,** and not the shortest way over the earth.
 - **A feature without a geometry** is not found, nor with `not`, as with `null` in SQL.
 - **The antimeridian:** `dwithin` finds what is on the other side of it. For the others, split a geometry there, as GeoJSON says.
+- **It takes milliseconds** when few features are near the geometry. With 100,000 small polygons, a circle that 12,700 of them touch took 40 to 50 ms, and an area with 50,000 positions 0.2 to 0.6 seconds.
 - **A query that takes long can be stopped,** and lets other requests go on.
 
 ## The store

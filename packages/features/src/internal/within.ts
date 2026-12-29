@@ -23,43 +23,44 @@ export function prepareEdges(edges: Edges): Prepared {
   return { ...edges, tree: new EdgeTree(edges.edges) };
 }
 
-/** Whether an odd number of edges fits, of those that a line to the east can cross. */
-function isOdd(
-  { tree }: Prepared,
-  x: number,
-  [low, high]: readonly [number, number],
-  crosses: (edge: Edge) => boolean,
-): boolean {
-  let odd = false;
-  tree.some([x, low, Infinity, high], (edge) => {
-    if (crosses(edge)) {
-      odd = !odd;
-    }
-    return false;
-  });
-  return odd;
-}
-
 /** Whether a position that is not on an edge is inside of an area. */
-export function isInside(position: Position, area: Prepared): boolean {
+export function isInside(position: Position, { tree }: Prepared): boolean {
   const { x, y } = position;
-  return isOdd(area, x, [y, y], (edge) => isCrossedFrom(position, edge));
+  return tree.isInside({
+    box: [x, y, x, y],
+    isUnder: (latitude) => latitude > y,
+    crosses: (edge) => isCrossedFrom(position, edge),
+  });
 }
 
 /**
  * Whether the middle of a piece is inside of an area. When the piece is on an edge, it is about what
  * is just to the east of it, or to the north when it goes straight to the east.
  */
-function isMiddleInside({ ax: px, ay: py, bx: qx, by: qy }: Edge, area: Prepared): boolean {
+function isMiddleInside({ ax: px, ay: py, bx: qx, by: qy }: Edge, { tree }: Prepared): boolean {
   const [x, y] = [(px + qx) / 2, (py + qy) / 2];
-  return isOdd(area, x - ROUNDING, [y - ROUNDING, y + ROUNDING], ({ ax, ay, bx, by }) => {
-    const isUp = isAboveMiddle(by, py, qy);
-    if (isAboveMiddle(ay, py, qy) === isUp) {
-      return false;
-    }
-    const side = sideOfMiddle(ax, ay, bx, by, px, py, qx, qy);
-    return isUp ? side > 0 : side < 0;
+  const isUnder = (latitude: number): boolean => isAboveMiddle(latitude, py, qy);
+  return tree.isInside({
+    box: [x - ROUNDING, y - ROUNDING, x + ROUNDING, y + ROUNDING],
+    isUnder,
+    crosses: ({ ax, ay, bx, by }) => {
+      const isUp = isUnder(by);
+      if (isUnder(ay) === isUp) {
+        return false;
+      }
+      const side = sideOfMiddle(ax, ay, bx, by, px, py, qx, qy);
+      return isUp ? side > 0 : side < 0;
+    },
   });
+}
+
+/** Whether a position is inside of an area that has no tree, since it has few edges. */
+export function isInsideEdges(position: Position, { edges }: Edges): boolean {
+  let odd = false;
+  for (const edge of edges) {
+    odd = odd !== isCrossedFrom(position, edge);
+  }
+  return odd;
 }
 
 interface Cut {
@@ -187,7 +188,8 @@ function hasEdgeInside(area: Prepared, edge: Edge): boolean {
   );
 }
 
-function isAreaInArea(inner: Prepared, outer: Prepared): boolean {
+function isAreaInArea(edges: Edges, outer: Prepared): boolean {
+  const inner = prepareEdges(edges);
   for (const edge of inner.edges) {
     const found = cut(edge, outer);
     if (found === undefined) {
@@ -208,16 +210,16 @@ function isAreaInArea(inner: Prepared, outer: Prepared): boolean {
 }
 
 /** Whether an area or a line is within an area whose edges it does not touch. */
-function isApartInside(inner: Prepared, area: Prepared): boolean {
+function isApartInside(inner: Edges, area: Prepared): boolean {
   // All of a ring or line is on the same side of the other one's edges.
   return (
     inner.starts.every((start) => isInside(start, area)) &&
-    !(inner.isArea && area.starts.some((start) => isInside(start, inner)))
+    !(inner.isArea && area.starts.some((start) => isInsideEdges(start, inner)))
   );
 }
 
 /** Whether a geometry is within another one. */
-export function isWithin(inner: Prepared, outer: Prepared): boolean {
+export function isWithin(inner: Edges, outer: Prepared): boolean {
   if (inner.isPoint) {
     return pointsAreWithin(inner, outer);
   }

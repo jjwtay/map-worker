@@ -1,7 +1,7 @@
 import { yieldToMessages } from "@map-worker/core/plugin";
 
 /** For how many milliseconds messages wait at most, about. */
-const LONGEST = 8;
+const LONGEST = 4;
 
 /** Lets messages through while there is much to do, and ends the work when it is stopped. */
 export class Pace {
