@@ -55,6 +55,29 @@ export interface FeatureRule {
   readonly style?: FeatureStyle;
 }
 
+/**
+ * Another way to draw a layer, which is asked for by its name, as with `styles` of WMS. The `style` and
+ * the `rules` of the layer itself are its default style.
+ */
+export interface NamedStyle {
+  /** What it is asked for with. No two styles of a layer have the same. */
+  readonly name: string;
+  /**
+   * The title for people.
+   *
+   * @defaultValue The name.
+   */
+  readonly title?: string;
+  /** @defaultValue What it leaves out is as in the `style` of the layer. */
+  readonly style?: FeatureStyle;
+  /**
+   * What is drawn at which scale, and how, as with the `rules` of the layer.
+   *
+   * @defaultValue None: all features are drawn, with `style`. Those of the layer are not used.
+   */
+  readonly rules?: readonly FeatureRule[];
+}
+
 /** GeoJSON to begin with. Its coordinates are in degrees, longitude first. */
 export interface FeatureData {
   readonly type: "FeatureCollection";
@@ -99,6 +122,12 @@ export interface FeatureLayer {
    * @defaultValue None: all features are drawn, with `style`.
    */
   readonly rules?: readonly FeatureRule[];
+  /**
+   * Other ways to draw it, such as in other colors. Each is asked for by its name.
+   *
+   * @defaultValue None: there is only the default style.
+   */
+  readonly styles?: readonly NamedStyle[];
 }
 
 /** A feature that is at a pixel, as in GeoJSON. */

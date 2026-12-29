@@ -69,11 +69,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** The layers, in the order in which they were added. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers.values(), ({ name, title, status }) => ({
+    return Array.from(this.#layers.values(), ({ name, title, styles, status }) => ({
       name,
       title,
       crs: DRAWABLE_CRSS,
       queryable: true,
+      styles,
       ...(status.type === "loaded" && status.bbox !== undefined && { bounds: status.bbox }),
     }));
   }

@@ -259,3 +259,70 @@ describe("the rules of a layer", () => {
     expect(await colors(client)).toEqual([RED, RED, RED]);
   });
 });
+
+describe("the styles of a layer", () => {
+  const styles = [
+    { name: "plain", title: "All in blue", style: blue },
+    { name: "large", rules: [{ title: "Large", filter: many, style: blue }] },
+  ] as const;
+
+  it("are drawn when they are asked for, and leave the default one as it is", async () => {
+    const { client } = await start([{ filter: many }], { styles });
+    expect(await colors(client)).toEqual([CLEAR, RED, CLEAR]);
+    // It has no rules, so those of the layer are not used.
+    expect(await colors(client, { styles: ["plain"] })).toEqual([BLUE, BLUE, BLUE]);
+    expect(await colors(client, { styles: ["large"] })).toEqual([CLEAR, BLUE, CLEAR]);
+    await expect(colors(client, { styles: ["other"] })).rejects.toMatchObject({
+      code: "StyleNotDefined",
+    });
+  });
+
+  it("are in the capabilities, with a title", async () => {
+    const { client } = await start([], { styles });
+    const { Capability } = await client.getCapabilities();
+    const found = JSON.stringify(Capability.Layer);
+    expect(found).toContain('"Name":"plain","Title":"All in blue"');
+    expect(found).toContain('"Name":"large","Title":"large"');
+  });
+
+  it("each have a legend and what is found by a click", async () => {
+    const { client } = await start([{ title: "Default" }], { styles });
+    const titles = async (named?: string) => {
+      const { entries } = await client.getLegendGraphic({
+        layer: "towns",
+        output: "entries",
+        ...(named !== undefined && { style: named }),
+      });
+      return entries.map(({ title }) => title);
+    };
+    expect(await titles()).toEqual(["Default"]);
+    expect(await titles("large")).toEqual(["Large"]);
+    expect(await titles("plain")).toEqual(["towns"]);
+    const click = async (named: string) => {
+      const { answers } = await client.getFeatureInfo({
+        ...map,
+        styles: [named],
+        i: 10,
+        j: 20,
+        infoFormat: "application/geo+json",
+      });
+      return answers.length;
+    };
+    expect(await click("plain")).toBe(1);
+    expect(await click("large")).toBe(0);
+  });
+
+  it("have different names, and rules that are possible", async () => {
+    const twice = [{ name: "a" }, { name: "a" }];
+    await expect(start([], { styles: twice })).rejects.toThrow(
+      'The layer "towns" has two styles "a"',
+    );
+    await expect(start([], { styles: [{ name: "" }] })).rejects.toThrow(
+      'A style of the layer "towns" has no name',
+    );
+    const wrong = [{ name: "a", rules: [{ filter: { op: "=", field: "x", value: 1 } as const }] }];
+    await expect(start([], { styles: wrong })).rejects.toThrow(
+      'The rule 1 of the style "a" of the layer "towns" is wrong: there is no field "x"',
+    );
+  });
+});

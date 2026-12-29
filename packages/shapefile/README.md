@@ -128,6 +128,26 @@ shapefile({ url: "/shapefile.js", projector: "/projector.js" });
 - **With `levels`,** each file needs the fields of all rules.
 - **A mistake makes the layer fail,** with a message that says which rule it is. The fields are only known once the file is there.
 
+**`styles` are other ways to draw the layer,** such as in other colors, [as for `@map-worker/features`](https://jjwtay.github.io/map-worker/packages/features#styles). A map asks for one by its name, and the file is not read again for that. The countries of Natural Earth have a number from 1 to 7 for this, in `MAPCOLOR7`, which hardly any two neighbors share:
+
+```ts
+{
+  name: "countries",
+  data: "/ne_50m_admin_0_countries.shp",
+  styles: [
+    {
+      name: "soft",
+      rules: ["#f7c8b4", "#fbe5a6", "#cbe2b0", "#b3dcd8", "#c0cdec", "#dfc5e6", "#f3b9c9"].map(
+        (fill, index) => ({
+          filter: { op: "=", field: "MAPCOLOR7", value: index + 1 },
+          style: { fill },
+        }),
+      ),
+    },
+  ],
+}
+```
+
 `getLegendGraphic` of [WMS](https://jjwtay.github.io/map-worker/packages/wms#legends) gives an entry for each rule with its `title`, or one with the title of the layer. The symbol is a circle, a line or a box, as the file has points, lines or polygons.
 
 ## Clicks

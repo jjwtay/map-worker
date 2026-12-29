@@ -73,6 +73,9 @@ async function start(layers: readonly ShapefileLayer[] = [], more: Partial<Shape
   return { plugin, maps, settled, load, pixels, click };
 }
 
+/** A filter for the shapes with a name. */
+const is = (value: string) => ({ op: "=", field: "NAME", value }) as const;
+
 /** A square around `x` and `y`, clockwise as the outside of a polygon is. */
 function square(x: number, y: number, half: number): readonly number[] {
   const [west, south, east, north] = [x - half, y - half, x + half, y + half];
@@ -321,6 +324,57 @@ describe("the shapefile plugin", () => {
     };
     expect(await legend()).toEqual(["A", "B, near"]);
     expect(await legend(200_000_000)).toEqual(["A"]);
+  });
+
+  it("has other styles with rules of their own, for which the file is not read again", async () => {
+    const data = zipOf([area("A", square(-5, 0, 2)), area("B", square(5, 0, 2))]);
+    const styles = [
+      {
+        name: "colors",
+        title: "In colors",
+        rules: [
+          { title: "Is A", filter: is("A"), style: { fill: "#0f0" } },
+          { title: "Is B", filter: is("B"), style: { fill: "#00f" } },
+        ],
+      },
+    ];
+    const { load, maps } = await start();
+    const status = await load(data, { rules: [{ filter: is("A") }], styles });
+    const seen = async (named: string) => {
+      const { image } = await maps.getMap({
+        layers: ["test"],
+        styles: [named],
+        crs: "EPSG:4326",
+        bbox: NEAR,
+        width: 100,
+        height: 100,
+      });
+      const context = new OffscreenCanvas(100, 100).getContext("2d");
+      context?.drawImage(image, 0, 0);
+      return [25, 75].map((x) => [...(context?.getImageData(x, 50, 1, 1).data ?? [])]);
+    };
+    expect(await seen("")).toEqual([RED, NOTHING]);
+    expect(await seen("colors")).toEqual([
+      [0, 255, 0, 255],
+      [0, 0, 255, 255],
+    ]);
+    const { entries } = await maps.getLegendGraphic({
+      layer: "test",
+      style: "colors",
+      output: "entries",
+    });
+    expect(entries.map(({ title }) => title)).toEqual(["Is A", "Is B"]);
+    expect(status.type).toBe("loaded");
+  });
+
+  it("fails with a style whose rule is wrong", async () => {
+    const { load } = await start();
+    const filter = { op: "=", field: "NONE", value: 1 } as const;
+    const styles = [{ name: "a", rules: [{ filter }] }];
+    expect(await load(zipOf([area("A", square(0, 0, 5))]), { styles })).toMatchObject({
+      type: "failed",
+      message: expect.stringContaining('The rule 1 of the style "a" of the layer "test" is wrong'),
+    });
   });
 
   it("has a legend with a line for lines, also while it is loading", async () => {

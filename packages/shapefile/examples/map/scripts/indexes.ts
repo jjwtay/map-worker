@@ -1,4 +1,4 @@
-/** Writes the indexes of the files of Natural Earth into `public/`. It downloads 22 MB. */
+/** Writes the indexes of the files of Natural Earth into `public/`. It downloads 33 MB. */
 import { writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 

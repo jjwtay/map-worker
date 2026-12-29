@@ -30,15 +30,21 @@
       <output id="error" role="alert"></output>
     </aside>
     <main id="drop">
-      <leaflet-map id="map" center="44.6, 9.2" zoom="7" min-zoom="2" max-zoom="18">
+      <leaflet-map id="map" center="47, 12" zoom="5" min-zoom="2" max-zoom="18">
         <leaflet-pane name="base">
           <leaflet-tile-layer
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             max-zoom="19"
-            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, coast and roads: <a href='https://www.naturalearthdata.com/'>Natural Earth</a>"
+            attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, countries, coast and roads: <a href='https://www.naturalearthdata.com/'>Natural Earth</a>"
           ></leaflet-tile-layer>
         </leaflet-pane>
         <leaflet-pane name="shapes">
+          <leaflet-wms-worker-layer
+            id="countries"
+            no-wrap
+            max-zoom="19"
+            opacity="0.8"
+          ></leaflet-wms-worker-layer>
           <leaflet-wms-worker-layer id="tiles" no-wrap max-zoom="19"></leaflet-wms-worker-layer>
         </leaflet-pane>
       </leaflet-map>

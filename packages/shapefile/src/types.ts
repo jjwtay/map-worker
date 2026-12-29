@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/shapefile. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle } from "@map-worker/features";
+import type { FeatureRule, FeatureStyle, NamedStyle } from "@map-worker/features";
 
 /** Where a shapefile is. */
 export interface ShapefileData {
@@ -63,6 +63,13 @@ export interface ShapefileLayerDetails {
    * @defaultValue None: all shapes are drawn, with `style`.
    */
   readonly rules?: readonly FeatureRule[];
+  /**
+   * Other ways to draw it, such as in other colors, as for the layers of `@map-worker/features`. Each is
+   * asked for by its name, as with `styles` of WMS, and the file is not read again for that.
+   *
+   * @defaultValue None: there is only the default style.
+   */
+  readonly styles?: readonly NamedStyle[];
   /**
    * The encoding of the text in the table, such as `"windows-1251"`.
    *

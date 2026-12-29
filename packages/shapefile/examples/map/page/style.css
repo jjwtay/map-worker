@@ -84,6 +84,17 @@ details canvas {
   background: #ffffff;
   border-radius: 3px;
 }
+details ul.plain {
+  display: flex;
+  gap: 4px;
+}
+#layers .colors {
+  display: block;
+  padding: 4px 0 4px 22px;
+}
+select {
+  font: inherit;
+}
 .hint,
 small {
   color: var(--soft);

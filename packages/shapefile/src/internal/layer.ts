@@ -3,10 +3,11 @@ import type {
   FeatureDescription,
   LegendEntry,
   LegendRequest,
+  MapStyle,
   RenderRequest,
 } from "@map-worker/core/plugin";
 import {
-  LayerStyle,
+  LayerStyles,
   legendEntries,
   projectionOf,
   resolutionOf,
@@ -83,18 +84,23 @@ function combined(all: readonly Loaded[]): Loaded | undefined {
 export class Layer {
   readonly name: string;
   readonly title: string;
-  readonly #style: LayerStyle;
+  readonly #styles: LayerStyles;
   readonly #levels: readonly Level[];
 
   /** @param onChange - As for a {@link LoadedFile}. */
   constructor(source: ShapefileLayer, shared: Shared, onChange: (isNew: boolean) => void) {
     this.name = source.name;
     this.title = source.title ?? source.name;
-    this.#style = new LayerStyle(source);
+    this.#styles = new LayerStyles(source);
     this.#levels = levelsOf(source).map((level) => ({
       file: new LoadedFile(level, source, shared, onChange),
       max: (level.maxScaleDenominator ?? Infinity) * (1 - TOLERANCE),
     }));
+  }
+
+  /** The names of its styles, for people who choose one. */
+  get styles(): readonly MapStyle[] {
+    return this.#styles.names;
   }
 
   /** Failed when any file is, or else loading as long as any is. Those that wait do not count. */
@@ -142,7 +148,7 @@ export class Layer {
 
   /** How to draw it at the scale of an image. Without any looks, nothing is drawn. */
   styleAt(request: RenderRequest): ScaleStyle {
-    return this.#style.at(metersOf(request));
+    return this.#styles.of(request.style).at(metersOf(request));
   }
 
   /** The symbols for a scale, or for all. A file is loaded for that, to know what its shapes are. */
@@ -153,7 +159,7 @@ export class Layer {
       return [];
     }
     return legendEntries(
-      this.#style.legend(scale),
+      this.#styles.of(request.style).legend(scale),
       async () => last.file.kind(signal),
       request,
       signal,

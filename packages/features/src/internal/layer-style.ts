@@ -2,6 +2,7 @@
 import {
   type FeatureDescription,
   type FeatureFilter,
+  type MapStyle,
   MapWorkerError,
 } from "@map-worker/core/plugin";
 
@@ -39,6 +40,8 @@ export function farthest(looks: readonly Look[]): number {
 function rulesAt(rules: readonly Rule[], scale: number): readonly Rule[] {
   return rules.filter(({ from, to }) => from <= scale && scale < to);
 }
+
+type StyleParts = "name" | "title" | "style" | "rules" | "styles";
 
 /** The style and the rules of a layer. */
 export class LayerStyle {
@@ -102,6 +105,52 @@ export class LayerStyle {
   }
 }
 
+/** All styles of a layer: the default one, and those with a name. */
+export class LayerStyles {
+  readonly #default: LayerStyle;
+  readonly #named: ReadonlyMap<string, LayerStyle>;
+  /** Those with a name, for the `styles` of a `MapLayer`. */
+  readonly names: readonly MapStyle[];
+  /** How far any feature reaches past its geometry, in any style, in pixels of the page. */
+  readonly reach: number;
+
+  /**
+   * @param layer - What the options say.
+   * @throws TypeError when a style has no name, or that of another one.
+   */
+  constructor(layer: Partial<Pick<FeatureLayer, StyleParts>>) {
+    const { name = "", title, style, styles = [] } = layer;
+    this.#default = new LayerStyle(layer);
+    const named = new Map<string, LayerStyle>();
+    for (const { name: own, style: look, rules } of styles) {
+      if (own === "") {
+        throw new TypeError(`A style of the layer "${name}" has no name`);
+      }
+      if (named.has(own)) {
+        throw new TypeError(`The layer "${name}" has two styles "${own}"`);
+      }
+      const whole = { name, style: { ...style, ...look }, ...(title !== undefined && { title }) };
+      named.set(own, new LayerStyle({ ...whole, ...(rules !== undefined && { rules }) }));
+    }
+    this.#named = named;
+    this.names = styles.map(({ name: own, title: shown = own }) => ({ name: own, title: shown }));
+    this.reach = Math.max(this.#default.reach, ...[...named.values()].map(({ reach }) => reach));
+  }
+
+  /**
+   * The style with a name, or the default one.
+   *
+   * @throws MapWorkerError when there is none with this name.
+   */
+  of(name = ""): LayerStyle {
+    const style = name === "" ? this.#default : this.#named.get(name);
+    if (style === undefined) {
+      throw new MapWorkerError("StyleNotDefined", `There is no style "${name}"`);
+    }
+    return style;
+  }
+}
+
 function checkFilter({ fields, filters }: FeatureDescription, filter: FeatureFilter): void {
   if (!filters.includes(filter.op)) {
     throw new MapWorkerError("InvalidFilter", `"${filter.op}" is not possible here`);
@@ -116,21 +165,32 @@ function checkFilter({ fields, filters }: FeatureDescription, filter: FeatureFil
 }
 
 /**
- * Finds out whether the rules of a layer can be used, so that it is not the first image that fails.
+ * Finds out whether the rules of a layer and of its styles can be used, so that it is not the first image
+ * that fails.
  *
  * @param description - What the store says about the layer.
  * @param tryFilter - Rejects when the store cannot use a filter, such as for a value of a wrong type.
  */
 export async function checkRules(
-  { name, rules = [] }: Pick<FeatureLayer, "name" | "rules">,
+  { name, rules = [], styles = [] }: Pick<FeatureLayer, "name" | "rules" | "styles">,
   description: FeatureDescription,
   tryFilter: (filter: FeatureFilter) => Promise<unknown>,
 ): Promise<void> {
-  for (const [index, rule] of rules.entries()) {
+  const layer = `the layer "${name}"`;
+  const all = [
+    ...rules.map((rule, index) => ({ rule, which: `${index + 1} of ${layer}` })),
+    ...styles.flatMap(({ name: style, rules: own = [] }) =>
+      own.map((rule, index) => ({
+        rule,
+        which: `${index + 1} of the style "${style}" of ${layer}`,
+      })),
+    ),
+  ];
+  for (const { rule, which } of all) {
     const { filter, minScaleDenominator = 0, maxScaleDenominator } = rule;
-    const which = `The rule ${index + 1} of the layer "${name}" is wrong`;
+    const wrong = `The rule ${which} is wrong`;
     if (maxScaleDenominator !== undefined && !(minScaleDenominator < maxScaleDenominator)) {
-      throw new Error(`${which}: its minScaleDenominator is not less than its maxScaleDenominator`);
+      throw new Error(`${wrong}: its minScaleDenominator is not less than its maxScaleDenominator`);
     }
     if (filter !== undefined) {
       try {
@@ -138,7 +198,7 @@ export async function checkRules(
         await tryFilter(filter);
       } catch (error) {
         throw error instanceof MapWorkerError
-          ? new MapWorkerError(error.code, `${which}: ${error.message}`, name)
+          ? new MapWorkerError(error.code, `${wrong}: ${error.message}`, name)
           : error;
       }
     }
