@@ -1,0 +1,91 @@
+# @map-worker/aixm
+
+A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/packages/core) that shows aeronautical data in AIXM: airspaces, routes, navaids, airports and obstacles. It reads the files in the web worker and draws them as aeronautical charts do, so the page only gets images.
+
+**Not for navigation.** The data can be old or incomplete, and so can what this shows of it.
+
+```sh
+npm install @map-worker/core @map-worker/aixm @map-worker/wms
+```
+
+It reads AIXM 5.1, 5.1.1 and 5.2 with [`aixm-ts`](https://github.com/jjwtay/aixm-ts), and also files with gzip.
+
+## Usage
+
+The worker loads the plugin by its URL, so make it [a file of your own](https://jjwtay.github.io/map-worker/guide/bundlers#your-plugins), with one line:
+
+```ts
+// src/aixm.ts
+export { default } from "@map-worker/aixm/plugin";
+```
+
+The page gives it files and layers:
+
+```ts
+import { MapWorker } from "@map-worker/core";
+import { aixm } from "@map-worker/aixm";
+import { wms } from "@map-worker/wms";
+
+const worker = new MapWorker();
+const data = await worker.use(
+  aixm({
+    url: "/aixm.js",
+    files: [{ id: "donlon", data: "/donlon.xml" }],
+    layers: [
+      { name: "airspaces", types: ["Airspace"] },
+      { name: "points", types: ["Navaid", "DesignatedPoint", "AirportHeliport"] },
+    ],
+  }),
+);
+const maps = await worker.addProtocol(wms());
+await maps.addLayers(data);
+```
+
+## Files
+
+**Files belong to all layers,** since one file has features of many types, and says something of those in others.
+
+```ts
+await data.request({ type: "load", files: [{ id: "notam-1", data: file }] });
+await data.request({ type: "show", file: "notam-1", shown: false });
+await data.request({ type: "remove", file: "notam-1" });
+const files = await data.request({ type: "status" });
+```
+
+- **`load`** is answered at once. `message` events say how far each file is: `loading`, `loaded` or `failed`.
+- **`show`** hides a file or shows it again. It stays loaded, but its features and its changes are gone meanwhile.
+- **A digital NOTAM is a file like any other.** What it changes is put into the features of the other files, in any order. It counts when it is in force at the time when it is read.
+- **Schedules are not evaluated,** such as "Mondays, 8 to 12". The feature has them in `properties`.
+
+## Layers
+
+- **`types`** are the names of features in AIXM. Without them, a layer has all.
+- **`maxScaleDenominators`** says from which scale a type is drawn, such as `{ VerticalStructure: 1_000_000 }`. Without it, airspaces are drawn at every scale, and what is on the ground of an airport only from close.
+- **`colors`** replaces those of the charts, such as `{ lines: "#a21caf" }`.
+- **The symbols are those of Annex 4 of ICAO,** as [`@aixm-ts/symbols`](https://jjwtay.github.io/aixm-ts/guide/symbols) draws them. Types that charts have no symbol for, such as markings on the ground, are not drawn, but WFS has them.
+- **No text covers another text or a symbol** of its layer. One without room is not drawn.
+
+## Clicks and WFS
+
+A click with the format `application/geo+json` gives the features at a pixel, and [`@map-worker/wfs`](https://github.com/jjwtay/map-worker/tree/main/packages/wfs) finds all of them, also those without a place, such as a `Runway`. There is one for each geometry, with these fields:
+
+| Field                    | What it has                                                |
+| ------------------------ | ---------------------------------------------------------- |
+| `file`, `identifier`     | Where it is from, and its UUID                             |
+| `type`, `label`          | Such as `Airspace`, and `Danger area EAD4`                 |
+| `designator`, `name`     | As in the file                                             |
+| `kind`                   | The `type` in AIXM, such as `D` for a danger area          |
+| `lower`, `upper`         | The limits as text, such as `5000 FT MSL`                  |
+| `lowerFeet`, `upperFeet` | The same as numbers, whatever they are measured from       |
+| `isChanged`, `changes`   | Whether something of it is temporary, and which properties |
+| `properties`             | All that the file says of it, as JSON                      |
+
+## Files from other sites
+
+A site has to allow that a page of another one loads its files. Where it does not, give the address of a proxy of yours as `proxy`, with `{url}` where the link goes, or a module that downloads as `fetcher`. It exports an `AixmFetcher`.
+
+## What it does not do
+
+- Instrument procedures, for which there are no symbols.
+- The geometry of an airspace that is made of others.
+- Parts of a border that are only a link to a `GeoBorder`.

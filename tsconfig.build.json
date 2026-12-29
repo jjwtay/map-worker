@@ -36,6 +36,9 @@
     },
     {
       "path": "packages/wfs/tsconfig.build.json"
+    },
+    {
+      "path": "packages/aixm/tsconfig.build.json"
     }
   ]
 }

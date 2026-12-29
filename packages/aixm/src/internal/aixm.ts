@@ -1,0 +1,90 @@
+import type { ClientPlugin, PluginHandle } from "@map-worker/core";
+
+import type { AixmContract, AixmFile, AixmLayer } from "../types.js";
+
+/** The options of {@link aixm}. */
+export interface AixmOptions {
+  /** The URL of a module of yours whose default export is that of `@map-worker/aixm/plugin`. */
+  readonly url: string | URL;
+  /** The layers. Each has some of the types of features, from all files. */
+  readonly layers: readonly AixmLayer[];
+  /**
+   * The files that it begins with. Here, their URLs can be relative to the page. They belong to all
+   * layers, since one file has features of many types, and a NOTAM changes what is in another file.
+   *
+   * @defaultValue None: they can be added later, with the request `load`.
+   */
+  readonly files?: readonly AixmFile[];
+  /**
+   * The address of a proxy, for downloads from sites that do not allow requests of the page (CORS):
+   * a complete one, or one that begins with `/`. It has `{url}` where the link goes, such as
+   * `https://example.com/proxy?url={url}`. The proxy sees every file that is loaded through it.
+   *
+   * @defaultValue None: the browser loads all files itself.
+   */
+  readonly proxy?: string;
+  /**
+   * The URL of a module of yours whose default export is an `AixmFetcher`, in place of `proxy`. The
+   * worker imports it, so it has to be a file of its own. Here, it can be relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly fetcher?: string | URL;
+  /**
+   * The most bytes that a file can have, unpacked. One with more fails.
+   *
+   * @defaultValue `500_000_000`
+   */
+  readonly maxBytes?: number;
+}
+
+/** The file with a URL that the worker, whose own base is another one, can load. */
+function forWorker(file: AixmFile): AixmFile {
+  const { data } = file;
+  return typeof data === "string" ? { ...file, data: new URL(data, document.baseURI).href } : file;
+}
+
+/**
+ * Aeronautical data in AIXM, for `use` of a `MapWorker`: airspaces, routes, navaids, airports,
+ * obstacles, and digital NOTAMs that change them. **Not for navigation.**
+ *
+ * @param options - Where the plugin is, its layers and its files.
+ * @returns What adds the plugin, and gives its handle, for requests and to add its layers to
+ * protocols with. It does not wait for the files: the events say how far they are.
+ *
+ * @example
+ * ```ts
+ * const data = await worker.use(
+ *   aixm({
+ *     url: "/aixm.js",
+ *     files: [{ id: "donlon", data: "/donlon.xml" }],
+ *     layers: [
+ *       { name: "airspaces", types: ["Airspace"] },
+ *       { name: "navaids", types: ["Navaid", "DesignatedPoint"] },
+ *     ],
+ *   }),
+ * );
+ * const client = await worker.addProtocol(wms());
+ * await client.addLayers(data);
+ * ```
+ */
+export function aixm({
+  url,
+  layers,
+  files,
+  proxy,
+  fetcher,
+  maxBytes,
+}: AixmOptions): ClientPlugin<PluginHandle<AixmContract>> {
+  return async (worker) =>
+    worker.addPlugin<AixmContract>({
+      url,
+      options: {
+        layers,
+        ...(files !== undefined && { files: files.map(forWorker) }),
+        ...(proxy !== undefined && { proxy }),
+        ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
+        ...(maxBytes !== undefined && { maxBytes }),
+      },
+    });
+}

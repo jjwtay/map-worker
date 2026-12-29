@@ -13,6 +13,9 @@ export default defineConfig({
     // The plugins of the examples import these in a worker, where Vite finds them too late: it
     // would then reload the page in the middle of a test.
     include: [
+      "@aixm-ts/geojson",
+      "@aixm-ts/parser",
+      "@aixm-ts/symbols",
       "@avwx-ts/awc-parser/gairmet",
       "@avwx-ts/awc-parser/metar",
       "@avwx-ts/awc-parser/pirep",
@@ -44,6 +47,7 @@ export default defineConfig({
       "@xmlez/adapter-domparser",
       "@xmlez/adapter-sax",
       // It has a newer one than the examples.
+      "@map-worker/aixm > @xmlez/adapter-sax",
       "@map-worker/avwx > @xmlez/adapter-sax",
       "@map-worker/cap-alerts > @xmlez/adapter-sax",
       "@map-worker/gpx > @xmlez/adapter-sax",

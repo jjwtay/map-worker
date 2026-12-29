@@ -38,6 +38,14 @@ export const API_PACKAGES: readonly ApiPackageEntry[] = [
     entry: "src/plugin.ts",
     description: "For the module of the plugin, which runs in the worker.",
   },
+  { name: "@map-worker/aixm", slug: "aixm", dir: "packages/aixm" },
+  {
+    name: "@map-worker/aixm/plugin",
+    slug: "aixm-plugin",
+    dir: "packages/aixm",
+    entry: "src/plugin.ts",
+    description: "The module of the plugin, which runs in the worker.",
+  },
   { name: "@map-worker/gpx", slug: "gpx", dir: "packages/gpx" },
   {
     name: "@map-worker/gpx/plugin",
