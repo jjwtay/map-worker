@@ -4,6 +4,7 @@ import type { Size } from "../drawing-types.js";
 import type { DrawnReport } from "../live-types.js";
 import type { SymbolPainter, SymbolReport } from "../symbol-types.js";
 import { contextOf, pixelsOf } from "./canvas.js";
+import { northOf } from "./north.js";
 import type { DrawingView } from "./view.js";
 import { Scales } from "./scales.js";
 import { drawSymbol, imageOf } from "./symbol-image.js";
@@ -53,6 +54,15 @@ function cornersOf(
   };
 }
 
+/** Finds where north is for a symbol, in whole degrees, so that not each has an image of its own. */
+function northFor(view: DrawingView): (report: SymbolReport) => number {
+  const northAt = northOf(view);
+  return ({ hasDirection = false, geometry: { coordinates } }) => {
+    const [longitude = 0, latitude = 0] = coordinates;
+    return hasDirection ? Math.round(northAt(longitude, latitude)) % 360 : 0;
+  };
+}
+
 /** Draws symbols, and keeps the images of those that many reports have. */
 class SymbolImages {
   readonly #kept = new Map<string, OffscreenCanvas>();
@@ -61,23 +71,24 @@ class SymbolImages {
     context: OffscreenCanvasRenderingContext2D,
     { symbol, imageKey }: SymbolReport,
     [left, top]: readonly [number, number],
+    north: number,
     pixelRatio: number,
   ): void {
     if (imageKey === undefined) {
       context.save();
       context.translate(left, top);
       context.scale(pixelRatio, pixelRatio);
-      drawSymbol(context, symbol());
+      drawSymbol(context, symbol(north));
       context.restore();
       return;
     }
-    const key = `${pixelRatio} ${imageKey}`;
+    const key = `${pixelRatio} ${north} ${imageKey}`;
     let image = this.#kept.get(key);
     if (image === undefined) {
       if (this.#kept.size >= MOST_IMAGES) {
         this.#kept.clear();
       }
-      image = imageOf(symbol(), pixelRatio);
+      image = imageOf(symbol(north), pixelRatio);
       this.#kept.set(key, image);
     }
     context.drawImage(image, left, top);
@@ -127,12 +138,14 @@ export function symbolPainter(room?: Size): SymbolPainter {
     draw: async (reports, view, signal) => {
       const context = contextOf(view.width, view.height);
       const cornerOf = cornersOf(view);
+      const northAt = northFor(view);
       for (const [index, { report }] of drawnOf(reports, view).entries()) {
         if (index > 0 && index % CHUNK === 0) {
           await yieldToMessages();
           signal.throwIfAborted();
         }
-        images.draw(context, report, cornerOf(report, imageBox(report)), view.pixelRatio);
+        const corner = cornerOf(report, imageBox(report));
+        images.draw(context, report, corner, northAt(report), view.pixelRatio);
       }
       return context.canvas;
     },

@@ -1,7 +1,7 @@
 /** Draws what charts have along the inside of the edge of an area, such as slanted lines. */
 import { type ChartStyle, edgePath } from "@aixm-ts/symbols";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
-import { type DrawingView, pixelsOf } from "@map-worker/toolkit/drawing";
+import { type DrawingView, pixelsAlong } from "@map-worker/toolkit/drawing";
 
 import type { ShapeReport } from "./reports.js";
 
@@ -87,12 +87,10 @@ export function drawEdges(
   reports: readonly ShapeReport[],
   view: DrawingView,
 ): void {
-  const toPixel = pixelsOf(view);
+  const along = pixelsAlong(view);
   for (const { geometry, chart } of reports) {
     if (chart.edge !== "line") {
-      const polygons = polygonsOf(geometry).map((rings) =>
-        rings.map((ring) => ring.map(([x = 0, y = 0]): Pixel => toPixel(x, y))),
-      );
+      const polygons = polygonsOf(geometry).map((rings) => rings.map(along));
       drawEdge(context, polygons, chart, view);
     }
   }

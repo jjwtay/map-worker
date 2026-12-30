@@ -1,6 +1,7 @@
 import { Proj4Projection } from "@mapez/mapi-proj4";
 import {
   type DrawingView,
+  northOf,
   pixelsAlong,
   pixelsOf,
   type Position,
@@ -112,5 +113,24 @@ describe("a line between two positions", () => {
     ]);
     expect(pixels[0]).toEqual([250, 250]);
     expect(pixels.length).toBeLessThan(200);
+  });
+});
+
+describe("the direction of north", () => {
+  it("is up on most maps, and away from or to the pole on others", () => {
+    expect(northOf({ ...ARCTIC, crs: "EPSG:3857", projection: undefined })(20, 60)).toBe(0);
+    const north = northOf(ARCTIC);
+    // Greenwich is below the pole there, and 90 degrees east to the right of it.
+    expect(north(0, 60)).toBeCloseTo(0, 6);
+    expect(north(90, 60)).toBeCloseTo(270, 6);
+    expect(north(180, 60)).toBeCloseTo(180, 6);
+    expect(north(-90, 60)).toBeCloseTo(90, 6);
+    // At the pole itself, it is where the meridian of the longitude comes from.
+    expect(north(90, 90)).toBeCloseTo(270, 6);
+  });
+
+  it("is up where the map shows nothing", () => {
+    const globe = projectionFrom(new Proj4Projection("+proj=ortho +lat_0=0 +lon_0=0"));
+    expect(northOf({ ...ARCTIC, projection: globe })(170, 0)).toBe(0);
   });
 });

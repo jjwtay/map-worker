@@ -38,6 +38,7 @@ export {
   type ProjectedRequest,
 } from "./internal/map-systems.js";
 export { NamedLayers } from "./internal/named-layers.js";
+export { northOf } from "./internal/north.js";
 export { OutdatedAreas } from "./internal/outdated-areas.js";
 export { pixelsAlong } from "./internal/pen.js";
 export {

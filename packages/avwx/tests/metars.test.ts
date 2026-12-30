@@ -10,7 +10,7 @@ const read = async (metars: readonly TestMetar[], units?: "aviation") =>
 /** The texts of a station plot. */
 const texts = async (units?: "aviation") =>
   (await read([{}], units))[0]
-    ?.symbol()
+    ?.symbol(0)
     .marks.flatMap((mark) => (mark.type === "text" ? mark.text : []));
 
 describe("readMetars", () => {
@@ -49,8 +49,17 @@ describe("readMetars", () => {
   it("has the wind barb of the hemisphere", async () => {
     const [north, south] = await read([{ at: [0, 10] }, { at: [0, -10], station: "SOUTH" }]);
     const lines = (report: typeof north) =>
-      JSON.stringify(report?.symbol().marks.filter(({ type }) => type === "path"));
+      JSON.stringify(report?.symbol(0).marks.filter(({ type }) => type === "path"));
     expect(lines(north)).not.toBe(lines(south));
+  });
+
+  it("turns the wind barb with north, and not the texts", async () => {
+    const [[west], [north]] = await Promise.all([read([{ wind: 270 }]), read([{ wind: 360 }])]);
+    expect(west?.hasDirection).toBe(true);
+    // Where north is to the right, wind from the west comes from above.
+    expect(west?.symbol(90)).toMatchObject({ marks: north?.symbol(0).marks });
+    expect(west?.symbol(90).marks).not.toEqual(west?.symbol(0).marks);
+    expect(west?.properties["label"]).toContain("270°");
   });
 
   it("ends each two hours after it was seen", async () => {

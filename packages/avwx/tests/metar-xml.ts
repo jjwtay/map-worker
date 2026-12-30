@@ -6,6 +6,8 @@ export interface TestMetar {
   /** In minutes. */
   readonly age?: number;
   readonly temperature?: number;
+  /** Where the wind comes from, in degrees. */
+  readonly wind?: number;
 }
 
 const MINUTE = 60_000;
@@ -17,11 +19,12 @@ function metar({
   at: [x, y] = [0, 0],
   age = 10,
   temperature = 10,
+  wind = 270,
 }: TestMetar): string {
   return `<METAR><raw_text>METAR ${station}</raw_text><station_id>${station}</station_id>
     <observation_time>${new Date(NOW - age * MINUTE).toISOString()}</observation_time>
     <latitude>${y}</latitude><longitude>${x}</longitude><temp_c>${temperature}</temp_c>
-    <wind_dir_degrees>270</wind_dir_degrees><wind_speed_kt>15</wind_speed_kt>
+    <wind_dir_degrees>${wind}</wind_dir_degrees><wind_speed_kt>15</wind_speed_kt>
     <visibility_statute_mi>10+</visibility_statute_mi><altim_in_hg>30.02</altim_in_hg>
     <sky_condition sky_cover="OVC" cloud_base_ft_agl="800"/><flight_category>IFR</flight_category>
     <metar_type>METAR</metar_type></METAR>`;

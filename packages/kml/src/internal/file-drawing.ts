@@ -13,7 +13,7 @@ import {
 import type { Shape } from "@map-worker/toolkit/store";
 
 import type { FileOnMap } from "./file-on-map.js";
-import { drawIcons, iconsAt, type Stamp } from "./icon-drawing.js";
+import { drawIcons, iconsAt, type StampAt } from "./icon-drawing.js";
 import { Images } from "./images.js";
 import type { LoadedFile } from "./loaded-file.js";
 import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
@@ -25,7 +25,7 @@ import { Stamps } from "./stamps.js";
 function split(
   shapes: readonly Shape[],
   file: LoadedFile,
-  stamps: ReadonlyMap<number, Stamp>,
+  stamps: ReadonlyMap<number, StampAt>,
 ): { readonly icons: readonly Shape[]; readonly others: readonly Shape[] } {
   const [icons, others]: [Shape[], Shape[]] = [[], []];
   for (const shape of shapes) {
@@ -61,13 +61,13 @@ export class FileDrawing {
     signal: AbortSignal,
   ): Promise<OffscreenCanvas> {
     const { file, reach } = shown;
-    const { bbox, pixelRatio } = request;
+    const { bbox } = request;
     const view = viewOf(request);
     // The image does not wait for them. It is drawn again when they are there.
     file.loadIn(view, request.isAhead);
     const shapes = await file.shapes(degreesOf(request, bbox, reach), signal, view);
     const overlays = file.overlays(degreesOf(request, bbox, OUTLINE_REACH), view);
-    const stamps = await this.#stamps.of(file, shapes, pixelRatio, imageDone(shown));
+    const stamps = await this.#stamps.of(file, shapes, request, imageDone(shown));
     signal.throwIfAborted();
     // Icons are on top of all else, as in Google Earth.
     const { icons, others } = split(shapes, file, stamps);
@@ -89,13 +89,13 @@ export class FileDrawing {
     signal: AbortSignal,
   ): Promise<readonly string[]> {
     const { file, reach } = shown;
-    const { i, j, featureCount: count, pixelRatio } = request;
+    const { i, j, featureCount: count } = request;
     const view = viewOf(request);
     // The image can be from before what it shows was let go of.
     file.loadIn(view);
     const box = degreesOf(request, pixelBox(request), reach + CLICK_TOLERANCE);
     const near = await file.shapes(box, signal, view);
-    const stamps = await this.#stamps.of(file, near, pixelRatio, imageDone(shown));
+    const stamps = await this.#stamps.of(file, near, request, imageDone(shown));
     const { icons, others } = split(near, file, stamps);
     const ids = [...iconsAt(icons, stamps, request, { i, j, count })];
     ids.push(...shapesAt(others, file.looks, request, { i, j, count: count - ids.length }));

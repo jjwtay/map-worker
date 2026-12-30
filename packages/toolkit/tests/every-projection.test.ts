@@ -2,6 +2,7 @@ import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { BoundingBox } from "@map-worker/core/plugin";
 import {
   fromDegrees,
+  northOf,
   pixelsAlong,
   pixelsOf,
   type Position,
@@ -175,6 +176,25 @@ describe.each(Object.entries(ALL))("%s", (definition, area) => {
     // The cube has kinks, and one between two positions that are near each other is not found.
     expect(furthest).toBeLessThan(definition.includes("qsc") ? 1.5 : 0.5);
     expect(most).toBeLessThan(150);
+  });
+
+  it("knows where north is", () => {
+    let largest = 0;
+    for (const [longitude, latitude] of places.slice(0, 200)) {
+      const [x, y] = project(longitude, latitude);
+      const size = 1e5 / projection.meters;
+      const bbox: BoundingBox = [x - size, y - size, x + size, y + size];
+      const view = { crs: "", projection, bbox, width: 200, height: 200, pixelRatio: 1 };
+      const angle = (northOf(view)(longitude, latitude) * Math.PI) / 180;
+      const toPixel = pixelsOf(view);
+      const [toX, toY] = toPixel(longitude, latitude + 0.001);
+      const [fromX, fromY] = toPixel(longitude, latitude - 0.001);
+      const length = Math.hypot(toX - fromX, toY - fromY);
+      const [right, down] = [(toX - fromX) / length, (toY - fromY) / length];
+      largest = Math.max(largest, Math.hypot(right - Math.sin(angle), down + Math.cos(angle)));
+    }
+    // Half a degree.
+    expect(largest).toBeLessThan(0.01);
   });
 
   it("knows how small something is that cannot be seen", () => {

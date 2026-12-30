@@ -18,6 +18,9 @@ export interface Stamp {
   readonly y: number;
 }
 
+/** Gives the stamp for a place, in degrees. It is another one where north is not up. */
+export type StampAt = (longitude: number, latitude: number) => Stamp | undefined;
+
 const place = (value: number, units: string, length: number): number =>
   units === "fraction" ? value * length : units === "pixels" ? value : length - value;
 
@@ -75,11 +78,27 @@ export function stampOf(icon: Icon, picture: Picture, pixelRatio: number): Stamp
   return { canvas: context.canvas, x: atX, y: atY };
 }
 
-/** Goes through the points of a shape, in pixels of the image. */
-function eachPoint({ wkb }: Shape, view: DrawingView, visit: (x: number, y: number) => void): void {
+/** Goes through the points of a shape, with where the upper left corner of their stamp is in the image. */
+function eachStamp(
+  { wkb, rule = -1 }: Shape,
+  stamps: ReadonlyMap<number, StampAt>,
+  view: DrawingView,
+  visit: (canvas: OffscreenCanvas, left: number, top: number) => void,
+): void {
+  const stampAt = stamps.get(rule);
+  if (stampAt === undefined) {
+    return;
+  }
   const toPixel = pixelsOf(view);
   walkWkb(wkb, {
-    point: (longitude, latitude) => visit(...toPixel(longitude, latitude)),
+    point: (longitude, latitude) => {
+      const stamp = stampAt(longitude, latitude);
+      if (stamp !== undefined) {
+        const [x, y] = toPixel(longitude, latitude);
+        // On whole pixels it is as sharp as the stamp.
+        visit(stamp.canvas, Math.round(x) - stamp.x, Math.round(y) - stamp.y);
+      }
+    },
     begin: () => {},
     lineTo: () => {},
     close: () => {},
@@ -91,7 +110,7 @@ export async function drawIcons(
   context: Context,
   view: DrawingView,
   points: readonly Shape[],
-  stamps: ReadonlyMap<number, Stamp>,
+  stamps: ReadonlyMap<number, StampAt>,
   signal: AbortSignal,
 ): Promise<void> {
   for (const [index, point] of points.entries()) {
@@ -99,20 +118,14 @@ export async function drawIcons(
       await yieldToMessages();
       signal.throwIfAborted();
     }
-    const stamp = stamps.get(point.rule ?? -1);
-    if (stamp !== undefined) {
-      eachPoint(point, view, (x, y) =>
-        // On whole pixels it is as sharp as the stamp.
-        context.drawImage(stamp.canvas, Math.round(x) - stamp.x, Math.round(y) - stamp.y),
-      );
-    }
+    eachStamp(point, stamps, view, (canvas, left, top) => context.drawImage(canvas, left, top));
   }
 }
 
 /** The ids of the points whose icon is at a pixel, or very near to it, the topmost first. */
 export function iconsAt(
   points: readonly Shape[],
-  stamps: ReadonlyMap<number, Stamp>,
+  stamps: ReadonlyMap<number, StampAt>,
   view: DrawingView,
   { i, j, count }: { readonly i: number; readonly j: number; readonly count: number },
 ): readonly string[] {
@@ -124,25 +137,18 @@ export function iconsAt(
     if (found.length >= count) {
       break;
     }
-    const stamp = stamps.get(point.rule ?? -1);
     let isHit = false;
-    if (stamp !== undefined) {
-      const { canvas } = stamp;
-      eachPoint(point, view, (x, y) => {
-        const [left, top] = [
-          Math.round(x) - stamp.x - (i - near),
-          Math.round(y) - stamp.y - (j - near),
-        ];
-        const isNear =
-          left < size && top < size && left + canvas.width > 0 && top + canvas.height > 0;
-        if (!isHit && isNear) {
-          context.clearRect(0, 0, size, size);
-          context.drawImage(canvas, left, top);
-          const { data } = context.getImageData(0, 0, size, size);
-          isHit = data.some((value, index) => index % 4 === 3 && value > 0);
-        }
-      });
-    }
+    eachStamp(point, stamps, view, (canvas, x, y) => {
+      const [left, top] = [x - (i - near), y - (j - near)];
+      const isNear =
+        left < size && top < size && left + canvas.width > 0 && top + canvas.height > 0;
+      if (!isHit && isNear) {
+        context.clearRect(0, 0, size, size);
+        context.drawImage(canvas, left, top);
+        const { data } = context.getImageData(0, 0, size, size);
+        isHit = data.some((value, index) => index % 4 === 3 && value > 0);
+      }
+    });
     if (isHit) {
       found.push(point.id);
     }
