@@ -64,7 +64,7 @@ await client.getTile({ layer: "districts", grid: nasaArctic.id, z: 2, x: 3, y: 1
 
 - `grid` can be left out as long as all layers of the client have the same one.
 - Each layer is in the grids whose CRS it has. `addLayers` is refused when that is none for all of them.
-- A tile is `{ z, x, y }` or `{ level, column, row }`, with the name of the level. In web mercator `z` is the zoom of all maps on the web, wherever the grid starts. In other grids it is the position of the level, from 0.
+- A tile is `{ z, x, y }` or `{ level, column, row }`, with the name of the level. In web mercator `z` is the zoom of all maps on the web, wherever the grid starts. In other grids it is the position of the level, from 0. The first level of UTM is called `"1"`, so `z: 0` is that one.
 - A tile that the grid does not have is a `RangeError`, so ask for none beyond its edge.
 
 ## What is at a pixel
@@ -99,7 +99,7 @@ const capabilities = await client.getCapabilities();
 
 There are no URLs in it, since nothing is asked for over the network. `buildCapabilities` of [`@wmts-ts/parser`](https://jjwtay.github.io/wmts-ts/packages/parser) writes it as XML.
 
-For a grid whose CRS is not of EPSG, say how it is written: `getCapabilities({ crs: { "MY:1": { axisOrder: "east-north", metersPerUnit: 1 } } })`. Tiles do not need it.
+For a grid whose CRS is not of EPSG, say how it is written: `getCapabilities({ crs: { "MY:1": { axisOrder: "east-north", metersPerUnit: 1 } } })`. `EPSG:32661` and `EPSG:32761` need it as well, with `axisOrder: "north-east"`. Tiles do not need it.
 
 ## Events
 

@@ -1,6 +1,6 @@
 import { wms } from "@map-worker/wms";
 import { xyz } from "@map-worker/xyz";
-import { nasaArctic, tileBox, webMercatorQuad } from "@wmts-ts/grid";
+import { nasaArctic, tileBox, utmQuad, webMercatorQuad } from "@wmts-ts/grid";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { GetTileOptions, OneLayerTileOptions } from "../../src/index.js";
@@ -69,6 +69,25 @@ describe("getTile", () => {
       code: "InvalidCRS",
       layer: "ice",
     });
+  });
+
+  it("takes z as the position of a level, also where the first one is not called 0", async () => {
+    const started = await start();
+    const utm = utmQuad(33);
+    const { plugin } = await add(started, [{ name: "city", crs: [utm.crs] }], { grids: [utm] });
+    const { client } = started;
+    await client.getTile({ layer: "city", z: 0, x: 0, y: 1 });
+    // It is the same tile, so nothing is drawn again.
+    await client.getTile({ layer: "city", level: "1", column: 0, row: 1 });
+    expect(await seen(plugin)).toMatchObject([
+      { crs: "EPSG:32633", bbox: tileBox(utm, { level: "1", column: 0, row: 1 }) },
+    ]);
+    for (const wrong of [
+      { level: "0", column: 0, row: 0 },
+      { z: 24, x: 0, y: 0 },
+    ]) {
+      await expect(client.getTile({ layer: "city", ...wrong })).rejects.toBeInstanceOf(RangeError);
+    }
   });
 
   it("only has a layer in the grids that it was added with", async () => {
