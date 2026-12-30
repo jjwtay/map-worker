@@ -253,10 +253,18 @@ It has to answer at once, and not with a promise. Maps do not wait for it to loa
 
 ## A protocol
 
-`@map-worker/core/protocol` has the types for a protocol of your own. **They can change** until WMS, XYZ and WMTS work with them. A protocol has two halves:
+`@map-worker/core/protocol` has the types for a protocol of your own, and two checks. **They can change** until WMS, XYZ and WMTS work with them. A protocol has two halves:
 
 - A `Protocol` for the page, with the URL of the other half, and `connect`, which makes the typed client of a `ProtocolLink`.
 - A `ServerPlugin` for the worker: a class whose `onRequest` turns a request into layers, a CRS, a box and a size, and gives these to `host.draw` or `host.featureInfo`. `host.legend` gives the legend of a layer. For the features themselves, there are `host.describeFeatures`, `queryFeatures`, `countFeatures` and `editFeatures`. It only reaches the layers that were added to it, and can refuse some with `checkLayers`. Bundlers copy its module as it is, so it must not import anything but types.
+
+Check the options of a request on the page, before it is sent. `checkDrawOptions` does it for what every map has: `layers`, `styles`, `pixelRatio` and `bgcolor`. `checkInfoOptions` does it for `queryLayers` and `featureCount`. Both throw a `RangeError` that says what is wrong:
+
+```ts
+import { checkDrawOptions } from "@map-worker/core/protocol";
+
+checkDrawOptions({ layers: ["roads"], pixelRatio: 0 }); // RangeError: pixelRatio has to be more than 0, got 0
+```
 
 ### Drawing ahead
 

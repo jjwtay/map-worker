@@ -1,4 +1,4 @@
-import type { DrawOptions } from "@map-worker/core/protocol";
+import { checkDrawOptions, type DrawOptions } from "@map-worker/core/protocol";
 
 import type { GetViewOptions, ViewCamera } from "../types.js";
 import { SCREEN } from "./screen.js";
@@ -22,20 +22,10 @@ export function viewRequest<Camera extends ViewCamera>(
     timeoutMs: _timeoutMs,
     ...rest
   } = options;
-  const { layers, styles, pixelRatio = 1, bgcolor } = rest;
-  if (layers.length === 0) {
-    throw new RangeError("layers has to have at least one item");
-  }
-  if (styles !== undefined && styles.length !== layers.length) {
-    const message = `styles has to have an item for each of the ${layers.length} layers, got ${styles.length}`;
-    throw new RangeError(message);
-  }
+  checkDrawOptions(rest);
+  const { pixelRatio = 1 } = rest;
   assertPositive("camera.width", width);
   assertPositive("camera.height", height);
-  assertPositive("pixelRatio", pixelRatio);
-  if (bgcolor !== undefined && !/^#[0-9a-f]{6}$/i.test(bgcolor)) {
-    throw new RangeError(`bgcolor has to be #RRGGBB, got "${bgcolor}"`);
-  }
   const pixels = (size: number): number => Math.max(1, Math.round(size * pixelRatio));
   return {
     ...rest,
