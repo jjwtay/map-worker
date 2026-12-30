@@ -17,7 +17,9 @@ import type { NamedStyle } from "@map-worker/toolkit";
 import {
   CLICK_TOLERANCE,
   drawShapes,
+  drawWorlds,
   farthest,
+  idsInWorlds,
   mapLayer,
   MapSystems,
   NamedLayers,
@@ -96,9 +98,11 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     const layer = this.#layers.get(request.layer);
     const view = this.#systems.viewOf(request);
     const style = layer.styleAt(view);
-    const area = new SeenArea(view, view.bbox, farthest(style.looks));
-    const shapes = await layer.shapes(view, style, area, signal, new SeenDots());
-    return drawShapes(shapes, style.looks, view, signal);
+    return drawWorlds(view, async (world) => {
+      const area = new SeenArea(world, world.bbox, farthest(style.looks));
+      const shapes = await layer.shapes(world, style, area, signal, new SeenDots());
+      return drawShapes(shapes, style.looks, world, signal);
+    });
   }
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
@@ -115,11 +119,14 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     const layer = this.#layers.get(request.layer);
     const view = this.#systems.viewOf(request);
     const style = layer.styleAt(view);
-    const area = new SeenArea(view, pixelBox(view), farthest(style.looks) + CLICK_TOLERANCE);
-    const near = await layer.shapes(view, style, area, signal);
-    // A multipatch has several shapes with the same id, so all are looked at before counting them.
-    const all = shapesAt(near, style.looks, view, { i, j, count: near.length });
-    const ids = [...new Set(all)].slice(0, featureCount);
+    const ids = await idsInWorlds(view, featureCount, async (world, most) => {
+      const margin = farthest(style.looks) + CLICK_TOLERANCE;
+      const area = new SeenArea(world, pixelBox(world), margin);
+      const near = await layer.shapes(world, style, area, signal);
+      // A multipatch has several shapes with the same id, so all are looked at before counting them.
+      const all = shapesAt(near, style.looks, world, { i, j, count: near.length });
+      return [...new Set(all)].slice(0, most);
+    });
     if (ids.length === 0) {
       return undefined;
     }

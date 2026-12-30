@@ -6,7 +6,7 @@ import { pixelsOf } from "./canvas.js";
 import { type HalfPixel, halfPixel } from "./pixel-sizes.js";
 import { boxAround, PIECE, piecesOf, type PreparedShape } from "./prepare-shape.js";
 import { projectionOf, toDegrees } from "./projection.js";
-import { type DrawingView, resolutionOf } from "./view.js";
+import { type DrawingView, resolutionOf, type World } from "./view.js";
 import { Lines } from "./wkb-writer.js";
 
 /**
@@ -46,6 +46,8 @@ export class SeenArea {
   readonly #isStraight: boolean;
   /** The image with the margin, in its pixels. */
   readonly #frame: BoundingBox;
+  /** The copy of the world that it is in, when the image shows several. */
+  readonly world: World | undefined;
 
   /**
    * @param view - The image.
@@ -58,6 +60,7 @@ export class SeenArea {
     this.half = halfPixel(view, this.box);
     this.#toPixel = pixelsOf(view);
     this.#isStraight = projection.isCylindrical;
+    this.world = view.world;
     const more = margin * view.pixelRatio;
     this.#frame = [-more, -more, view.width + more, view.height + more];
   }
@@ -170,6 +173,64 @@ function addPoints(lines: Lines, { positions }: PreparedShape, { box }: SeenArea
   }
 }
 
+/** Adds what can be seen of the parts of a line or an area. */
+function addParts(
+  lines: Lines,
+  shape: PreparedShape,
+  area: SeenArea,
+  ruled: RuledDots | undefined,
+): void {
+  const { kind, box, parts, positions, pieces } = shape;
+  let firstPiece = 0;
+  for (const [index, from] of parts.entries()) {
+    const to = parts[index + 1] ?? positions.length / 2;
+    const nextPiece = firstPiece + piecesOf(to - from);
+    const partBox = parts.length === 1 ? box : boxAround(pieces, firstPiece, nextPiece);
+    if (overlaps(partBox, area.box)) {
+      if (area.isTiny(partBox)) {
+        addDot(lines, kind, partBox, area, ruled);
+      } else {
+        addLine(lines, shape, { from, to, firstPiece }, area);
+      }
+    }
+    firstPiece = nextPiece;
+  }
+}
+
+/** The parts of a shape that crosses 180 degrees, in all places that an image shows, each once. */
+function inAllWorlds(
+  { kind, positions, parts, pieces }: PreparedShape,
+  area: SeenArea,
+): Iterable<PreparedShape> {
+  const [west, , east] = area.box;
+  const found = new Map<string, PreparedShape>();
+  let firstPiece = 0;
+  for (const [index, from] of parts.entries()) {
+    const to = parts[index + 1] ?? positions.length / 2;
+    const nextPiece = firstPiece + piecesOf(to - from);
+    const box = boxAround(pieces, firstPiece, nextPiece);
+    const last = Math.floor((east - box[0]) / 360);
+    for (let turn = Math.ceil((west - box[2]) / 360); turn <= last; turn += 1) {
+      const by = 360 * turn;
+      // The copies on both sides are the same part, and can differ in the last digits.
+      const key = `${to - from} ${box[1]} ${box[3]} ${(box[0] + by).toFixed(6)}`;
+      if (!found.has(key)) {
+        const moved = (values: Float64Array): Float64Array =>
+          values.map((value, at) => (at % 2 === 0 ? value + by : value));
+        found.set(key, {
+          kind,
+          box: [box[0] + by, box[1], box[2] + by, box[3]],
+          positions: moved(positions.subarray(2 * from, 2 * to)),
+          parts: Uint32Array.of(0),
+          pieces: moved(pieces.subarray(4 * firstPiece, 4 * nextPiece)),
+        });
+      }
+    }
+    firstPiece = nextPiece;
+  }
+  return found.values();
+}
+
 /**
  * Gives what can be seen of a shape as WKB for {@link drawShapes}. It looks the same as all of it, and
  * is drawn far sooner when the shape has many positions, or is mostly outside of the image.
@@ -196,30 +257,25 @@ export function visibleWkb(
   area: SeenArea,
   ruled?: RuledDots,
 ): Uint8Array | undefined {
-  const { kind, box, parts, positions, pieces } = shape;
+  const { kind, box, positions, hasCopies = false } = shape;
   if (!overlaps(box, area.box)) {
     return undefined;
   }
   const lines = new Lines();
   if (kind === "point") {
     addPoints(lines, shape, area);
+  } else if (hasCopies && area.world !== undefined) {
+    // A hole has to be in the same image as the area around it, so one world draws all of the shape.
+    if (!area.world.isFirst(`${kind} ${positions.length} ${box.join(" ")}`)) {
+      return undefined;
+    }
+    for (const part of inAllWorlds(shape, area)) {
+      addParts(lines, part, area, ruled);
+    }
   } else if (area.isTiny(box)) {
     addDot(lines, kind, box, area, ruled);
   } else {
-    let firstPiece = 0;
-    for (const [index, from] of parts.entries()) {
-      const to = parts[index + 1] ?? positions.length / 2;
-      const nextPiece = firstPiece + piecesOf(to - from);
-      const partBox = parts.length === 1 ? box : boxAround(pieces, firstPiece, nextPiece);
-      if (overlaps(partBox, area.box)) {
-        if (area.isTiny(partBox)) {
-          addDot(lines, kind, partBox, area, ruled);
-        } else {
-          addLine(lines, shape, { from, to, firstPiece }, area);
-        }
-      }
-      firstPiece = nextPiece;
-    }
+    addParts(lines, shape, area, ruled);
   }
   return lines.toWkb(kind);
 }

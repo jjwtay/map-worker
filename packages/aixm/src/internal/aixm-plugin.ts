@@ -16,7 +16,14 @@ import {
   type RequestType,
   yieldToMessages,
 } from "@map-worker/core/plugin";
-import { mapLayer, MapSystems, NamedLayers, union } from "@map-worker/toolkit/drawing";
+import {
+  drawWorlds,
+  idsInWorlds,
+  mapLayer,
+  MapSystems,
+  NamedLayers,
+  union,
+} from "@map-worker/toolkit/drawing";
 import { Alarm } from "@map-worker/toolkit/live";
 import { AtOnce, LayerFiles, Web } from "@map-worker/toolkit/loading";
 import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
@@ -108,7 +115,8 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    return this.#layers.get(request.layer).render(this.#systems.viewOf(request), signal);
+    const layer = this.#layers.get(request.layer);
+    return drawWorlds(this.#systems.viewOf(request), async (view) => layer.render(view, signal));
   }
 
   /** Says what the symbols and lines of a layer mean. */
@@ -123,7 +131,9 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   ): Promise<Found | undefined> {
     const { i, j, featureCount: count } = request;
     const layer = this.#layers.get(request.layer);
-    const ids = await layer.idsAt(this.#systems.viewOf(request), { i, j, count }, signal);
+    const ids = await idsInWorlds(this.#systems.viewOf(request), count, async (view, most) =>
+      layer.idsAt(view, { i, j, count: most }, signal),
+    );
     return foundFeatures(layer.store, { layer: layer.name, ids, geometry: false }, signal);
   }
 

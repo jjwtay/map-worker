@@ -435,6 +435,27 @@ describe("ground overlays", () => {
     return picture();
   };
 
+  it("draws an image over 180 degrees once, and past them as well", async () => {
+    const { load, picture } = await start();
+    await load(await kmzOf(overlayOf(box(178, -1, -178, 1), "<color>80ffffff</color>")));
+    const view = (west: number) => async () =>
+      picture([west * DEGREE, -2 * DEGREE, (west + 8) * DEGREE, 2 * DEGREE], 40);
+    // From 10 to 30 of the 40 pixels, with another color in each half.
+    const across = await drawn(view(176), [15, 15]);
+    expect(across(5, 15)).toEqual(NOTHING);
+    for (const [x, color] of [
+      [15, RED],
+      [25, GREEN],
+    ] as const) {
+      const [red = 0, green = 0, , opacity = 0] = across(x, 15);
+      expect(red > green).toBe(color === RED);
+      expect(Math.abs(opacity - 128)).toBeLessThan(3);
+    }
+    const past = await view(181)();
+    expect(Math.abs((past(2, 15)[3] ?? 0) - 128)).toBeLessThan(3);
+    expect(past(10, 15)).toEqual(NOTHING);
+  });
+
   it("draws the image of a KMZ under the shapes, and hides it", async () => {
     const { kml: plugin, nodes, load, picture } = await start();
     await load(

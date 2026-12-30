@@ -26,6 +26,8 @@ export interface Projection {
    * the web. Then a box of degrees is a box on the map too.
    */
   readonly isCylindrical: boolean;
+  /** Whether the map shows the world again and again to the left and right. */
+  readonly isRepeated: boolean;
   /** How many meters a unit has, at the equator. */
   readonly meters: number;
 }

@@ -38,6 +38,7 @@ export {
   type ProjectedRequest,
 } from "./internal/map-systems.js";
 export { NamedLayers } from "./internal/named-layers.js";
+export { OutdatedAreas } from "./internal/outdated-areas.js";
 export {
   type PreparedShape,
   prepareShape,
@@ -57,8 +58,9 @@ export type { ShapePositions } from "./internal/shape-positions.js";
 export { drawSymbol } from "./internal/symbol-image.js";
 export { symbolPainter } from "./internal/symbol-painter.js";
 export { type RuledDots, SeenArea, SeenDots, visibleWkb } from "./internal/visible.js";
-export { type DrawingView, resolutionOf } from "./internal/view.js";
+export { type DrawingView, resolutionOf, type World } from "./internal/view.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
+export { drawWorlds, idsInWorlds, worldsOf } from "./internal/worlds.js";
 export type { LabeledSymbol, LabelRoom, LabelSpot, MapLabel } from "./label-types.js";
 export type { Position, Projection } from "./projection-types.js";
 export type {

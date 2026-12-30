@@ -13,6 +13,7 @@ import {
   legendEntries,
   type Look,
   lookOf,
+  overlaps,
   type PreparedShape,
   projectionOf,
   resolutionOf,
@@ -67,6 +68,8 @@ export class Layer {
   readonly #isPlain: boolean;
   readonly #files: LayerFiles<GpxFile, LoadedFile>;
   readonly #placed = new Map<string, Placed>();
+  /** The boxes of the lines that cross 180 degrees, by their ids. They are few. */
+  readonly #across = new Map<string, BoundingBox>();
   #nextFile = 0;
   #nextFeature = 0;
 
@@ -127,6 +130,9 @@ export class Layer {
           order: this.#nextFeature,
         });
         this.#nextFeature += 1;
+        if (shape.hasCopies === true) {
+          this.#across.set(feature.id, shape.box);
+        }
       }
     }
   }
@@ -137,6 +143,7 @@ export class Layer {
     file.stop();
     for (const feature of file.features) {
       this.#placed.delete(feature);
+      this.#across.delete(feature);
     }
     await this.store.edit(
       file.features.map((feature) => ({ type: "delete", layer: this.name, id: feature })),
@@ -178,6 +185,26 @@ export class Layer {
     return this.#style.at(resolutionOf(view) * projectionOf(view).meters);
   }
 
+  /** The shapes of the store in a box, which it knows by the positions as they are in the file. */
+  async #shapesIn(
+    box: BoundingBox,
+    filters: ScaleStyle["filters"],
+    signal: AbortSignal,
+  ): Promise<readonly Shape[]> {
+    const { name } = this;
+    const [, south, , north] = box;
+    // Between its positions at 170 and -170 degrees, a line over the Pacific is on the other side of the
+    // world for the store.
+    const across = new Set(
+      [...this.#across].flatMap(([id, around]) => (overlaps(around, box) ? [id] : [])),
+    );
+    const boxes = across.size === 0 ? [box] : [box, [-180, south, 180, north] as const];
+    const [near = [], all = []] = await (filters === undefined
+      ? this.store.shapes(name, boxes, signal)
+      : this.store.shapes(name, boxes, signal, filters));
+    return [...near.filter(({ id }) => !across.has(id)), ...all.filter(({ id }) => across.has(id))];
+  }
+
   /**
    * What can be seen in a part of an image.
    *
@@ -189,12 +216,10 @@ export class Layer {
     signal: AbortSignal,
     dots?: SeenDots,
   ): Promise<Drawing> {
-    const found = await (filters === undefined
-      ? this.store.shapes(this.name, [area.box], signal)
-      : this.store.shapes(this.name, [area.box], signal, filters));
+    const near = await this.#shapesIn(area.box, filters, signal);
     const all = [...looks];
     const byColor = new Map<string, number>();
-    const near = (found[0] ?? []).flatMap(({ id, rule = 0 }) => {
+    const drawn = near.flatMap(({ id, rule = 0 }) => {
       const placed = this.#placed.get(id);
       if (placed === undefined) {
         return [];
@@ -209,7 +234,7 @@ export class Layer {
     });
     const shapes: Shape[] = [];
     const pace = new Pace(signal);
-    for (const { id, rule, placed } of near.toSorted((a, b) => byHeight(a.placed, b.placed))) {
+    for (const { id, rule, placed } of drawn.toSorted((a, b) => byHeight(a.placed, b.placed))) {
       const wkb = visibleWkb(placed.shape, area, dots && { dots, rule });
       if (wkb !== undefined) {
         shapes.push({ id, wkb, rule });

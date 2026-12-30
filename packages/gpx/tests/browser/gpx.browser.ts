@@ -360,6 +360,21 @@ describe("the GPX plugin", () => {
     expect((await pixels())(50, 50)).toEqual(NOTHING);
   });
 
+  it("draws a line over 180 degrees once, and past them as well", async () => {
+    const half = { stroke: "#ff000080", strokeWidth: 6 };
+    const { load, pixels, click } = await start({ style: half });
+    await load(fileOf("a", track("F", segment([170, 0], [-170, 0]))));
+    for (const west of [170, 175, 181, -190, -181]) {
+      const bbox: BoundingBox = [west, -10, west + 20, 10];
+      const image = await pixels({ bbox });
+      // A place on the line, which goes from 170 to 190 degrees, or from -190 to -170.
+      const x = west === 181 ? 20 : west === -190 || west === 170 ? 50 : 30;
+      expect(image(x, 50)[3]).toBe(128);
+      expect(image(x, 20)).toEqual(NOTHING);
+      expect(await click(x, 50, { bbox })).toMatchObject([{ properties: { name: "F" } }]);
+    }
+  });
+
   it("loads many files, says how far they are, and draws again", async () => {
     const { plugin, maps, load, pixels } = await start();
     const [events, outdated] = [vi.fn(), vi.fn()];

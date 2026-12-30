@@ -1,5 +1,5 @@
 /** Draws a file, and finds what is at a pixel: its overlays, then its shapes, and icons on top. */
-import type { BoundingBox, InfoRequest, PluginImage } from "@map-worker/core/plugin";
+import type { BoundingBox, InfoRequest } from "@map-worker/core/plugin";
 import {
   CLICK_TOLERANCE,
   drawShapes,
@@ -59,7 +59,7 @@ export class FileDrawing {
     shown: FileOnMap,
     request: ProjectedRequest,
     signal: AbortSignal,
-  ): Promise<PluginImage> {
+  ): Promise<OffscreenCanvas> {
     const { file, reach } = shown;
     const { bbox, pixelRatio } = request;
     const view = viewOf(request);
@@ -104,7 +104,7 @@ export class FileDrawing {
 
   /** Puts the overlays of a file under its shapes. */
   async #under(
-    shapes: PluginImage,
+    shapes: OffscreenCanvas,
     shown: FileOnMap,
     overlays: readonly Overlay[],
     request: ProjectedRequest,

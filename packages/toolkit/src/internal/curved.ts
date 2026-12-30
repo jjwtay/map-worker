@@ -80,6 +80,7 @@ export function curved(
     projectBox: (box) => boxAfter(box, project) ?? EVERYWHERE,
     unprojectBox,
     isCylindrical: false,
+    isRepeated: worldsOf !== undefined,
     meters,
   };
 }

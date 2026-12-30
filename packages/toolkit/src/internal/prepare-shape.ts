@@ -15,6 +15,8 @@ export interface PreparedShape extends ShapePositions {
   readonly box: BoundingBox;
   /** The box of each piece of 128 positions of each part, one after the other. Points have none. */
   readonly pieces: Float64Array;
+  /** Whether it crosses 180 degrees, so that parts of it are there again on the other side. */
+  readonly hasCopies?: boolean;
 }
 
 /** How many pieces a part has. */
@@ -134,5 +136,5 @@ export function prepareShape(
     kind === "point"
       ? boxOf(positions, 0, positions.length / 2)
       : boxAround(pieces, 0, pieces.length / 4);
-  return { kind, box, pieces, positions, parts };
+  return { kind, box, pieces, positions, parts, ...(rings !== clean && { hasCopies: true }) };
 }

@@ -11,7 +11,13 @@ import {
   type RequestMessage,
   type RequestType,
 } from "@map-worker/core/plugin";
-import { mapLayer, MapSystems, NamedLayers } from "@map-worker/toolkit/drawing";
+import {
+  drawWorlds,
+  idsInWorlds,
+  mapLayer,
+  MapSystems,
+  NamedLayers,
+} from "@map-worker/toolkit/drawing";
 import { checkAddress, Web } from "@map-worker/toolkit/loading";
 import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
 
@@ -68,7 +74,9 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
     const shown = this.#layers.get(request.layer);
     const end = shown.drawing(request);
     try {
-      return await this.#drawing.draw(shown, this.#systems.viewOf(request), signal);
+      return await drawWorlds(this.#systems.viewOf(request), async (view) =>
+        this.#drawing.draw(shown, view, signal),
+      );
     } finally {
       end();
     }
@@ -81,7 +89,10 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   ): Promise<Found | undefined> {
     const { layer } = request;
     const shown = this.#layers.get(layer);
-    const ids = await this.#drawing.idsAt(shown, this.#systems.viewOf(request), signal);
+    const view = this.#systems.viewOf(request);
+    const ids = await idsInWorlds(view, request.featureCount, async (world) =>
+      this.#drawing.idsAt(shown, world, signal),
+    );
     return foundFeatures(shown.file.store, { layer, ids, geometry: false }, signal);
   }
 

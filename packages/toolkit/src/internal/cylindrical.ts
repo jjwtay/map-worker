@@ -10,7 +10,7 @@ export const HIGHEST = 89.99;
 /** The latitude of the end of a map in the direction of a pole. */
 const pole = (y: number, equator: number): number => (y < equator ? -90 : 90);
 
-/** Makes a projection whose boxes are boxes in degrees too, from how it goes there and back. */
+/** Makes a projection that repeats the world, and whose boxes are boxes in degrees too. */
 export function cylindrical({
   project,
   unproject,
@@ -31,6 +31,7 @@ export function cylindrical({
       latitudeAt(north),
     ],
     isCylindrical: true,
+    isRepeated: true,
     meters,
   };
 }

@@ -138,6 +138,18 @@ describe("SIGMETs", () => {
     expect(at(image, 100, 40)[3]).toBe(255);
   });
 
+  it("go on past 180 degrees, without an edge there", async () => {
+    const { settled, picture } = await start();
+    await settled();
+    const [near, across] = [await picture([160, -10, 180, 10]), await picture([170, -10, 190, 10])];
+    // The left half of the second one is the right half of the first.
+    expect(at(across, 50, 40)).toEqual(at(near, 150, 40));
+    const [, , , inside = 0] = at(across, 50, 40);
+    for (const x of [99, 100, 101, 110]) {
+      expect(Math.abs((at(across, x, 40)[3] ?? 0) - inside)).toBeLessThan(10);
+    }
+  });
+
   it("are found at a pixel, and with WFS", async () => {
     const { maps, features, settled } = await start();
     await settled();

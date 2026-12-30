@@ -1,12 +1,6 @@
 /** A layer on the map: tells the map what is to be drawn again, and the page what is new. */
 import type { BoundingBox, PluginHost, RenderRequest } from "@map-worker/core/plugin";
-import {
-  fromDegrees,
-  projectionOf,
-  reachOf,
-  resolutionOf,
-  WEB_MERCATOR,
-} from "@map-worker/toolkit/drawing";
+import { OutdatedAreas, reachOf } from "@map-worker/toolkit/drawing";
 import { Redraws } from "@map-worker/toolkit/loading";
 
 import type { KmlContract, KmlStatus } from "../types.js";
@@ -28,8 +22,7 @@ export class FileOnMap {
   /** Whether the map has shown something of it. */
   #isSeen = false;
   #isStopped = false;
-  /** The most units of web mercator that a pixel had in any image. */
-  #coarsest = 0;
+  readonly #areas = new OutdatedAreas();
 
   constructor(file: LoadedFile, host: PluginHost<KmlContract>) {
     this.file = file;
@@ -103,9 +96,7 @@ export class FileOnMap {
 
   /** An image is drawn. Gives what is to be called at its end. */
   drawing(request: RenderRequest): () => void {
-    if (request.crs === WEB_MERCATOR) {
-      this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
-    }
+    this.#areas.drawn(request);
     // The map does not wait for an image that is drawn ahead.
     return request.isAhead === true ? () => {} : this.#redraws.drawing();
   }
@@ -122,9 +113,9 @@ export class FileOnMap {
       this.#host.invalidate({ layer });
       return;
     }
-    const projection = projectionOf({ crs: WEB_MERCATOR });
-    const bbox = fromDegrees(projection, area, this.reach * this.#coarsest);
-    this.#host.invalidate({ layer, crs: WEB_MERCATOR, bbox });
+    for (const outdated of this.#areas.of(area, this.reach)) {
+      this.#host.invalidate({ layer, ...outdated });
+    }
   }
 
   /** Tells the page that the state of an image is another one. */

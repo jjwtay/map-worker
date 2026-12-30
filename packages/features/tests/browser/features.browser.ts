@@ -7,6 +7,8 @@ import {
   type FeaturesContract,
 } from "@map-worker/features";
 import { wms, type WmsClient, type WmsLayers } from "@map-worker/wms";
+import { wmts } from "@map-worker/wmts";
+import { tileGrid } from "@wmts-ts/grid";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
@@ -126,6 +128,83 @@ describe("the layers of the plugin", () => {
       client.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
     expect((await click(20, 20)).answers[0]?.content).toMatchObject({ features: [{ id: "a" }] });
     expect((await click(3, 3)).answers).toEqual([]);
+  });
+
+  it("go on past 180 degrees, on both sides, and are found there", async () => {
+    const fiji = box("fiji", -180, -1, -178, 1);
+    const russia = box("russia", 178, -1, 180, 1);
+    const { client } = await start({
+      name: "zones",
+      data: collection(fiji, russia),
+      style: { fill: "#ff000080", stroke: "none" },
+    });
+    for (const middle of [180, -180, 540]) {
+      const bbox = [(middle - 4) * DEGREE, -2 * DEGREE, (middle + 4) * DEGREE, 2 * DEGREE] as const;
+      const view = { ...map("zones"), bbox, width: 80 };
+      const at = await pixels((await client.getMap(view)).image);
+      expect([at(10, 20), at(70, 20)]).toEqual([CLEAR, CLEAR]);
+      for (const x of [25, 55]) {
+        // Drawn twice, it would be darker.
+        expect(at(x, 20)[3]).toBe(128);
+      }
+      const click = async (i: number) => {
+        const infoFormat = "application/geo+json";
+        const { answers } = await client.getFeatureInfo({ ...view, i, j: 20, infoFormat });
+        return answers.flatMap(({ content }) =>
+          (content as FeaturesContract["info"][typeof infoFormat]).features.map(({ id }) => id),
+        );
+      };
+      expect([await click(25), await click(55), await click(5)]).toEqual([
+        ["russia"],
+        ["fiji"],
+        [],
+      ]);
+    }
+  });
+
+  it("say their systems in the capabilities, and WMTS has a grid for each", async () => {
+    const worker = new MapWorker();
+    onTestFinished(() => worker.close());
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const data = collection(box("a", -10, -10, 10, 10));
+    const layers = [{ name: "zones", data, style: flat }];
+    const plugin = await worker.use(features({ url, layers, projections }));
+    const crs = ["EPSG:3857", "EPSG:4326", "CRS:84", "EPSG:900913", "EPSG:102100", "EPSG:5041"];
+
+    const maps = await worker.addProtocol(wms());
+    await maps.addLayers(plugin);
+    const { Capability } = await maps.getCapabilities();
+    expect(Capability.Layer?.Layer?.[0]?.CRS).toEqual(crs);
+    for (const name of ["CRS:84", "EPSG:4326"]) {
+      // West is on the left for both, whatever the order is in a URL.
+      const view = { ...map("zones"), crs: name, bbox: [0, -40, 80, 40] } as const;
+      const at = await pixels((await maps.getMap(view)).image);
+      expect([at(2, 20), at(20, 20)]).toEqual([RED, CLEAR]);
+    }
+
+    const grids = crs.map((name) => {
+      const half = name === "EPSG:4326" || name === "CRS:84" ? 180 : 20_037_508;
+      const origin = name === "EPSG:5041" ? 2e6 : 0;
+      const [low, high] = [origin - half, origin + half];
+      return tileGrid({
+        id: name,
+        crs: name,
+        bounds: [low, low, high, high],
+        tileSize: [256, 256],
+        levels: 2,
+      });
+    });
+    const tiles = await worker.addProtocol(wmts());
+    await tiles.addLayers(plugin, { grids });
+    const { Contents } = await tiles.getCapabilities();
+    const [layer] = Contents?.DatasetDescriptionSummary ?? [];
+    expect(layer).toMatchObject({
+      TileMatrixSetLink: crs.map((name) => ({ TileMatrixSet: name })),
+    });
+    // The equator at Greenwich is below the pole there, and in the middle of all others.
+    const tile = { layer: "zones", grid: "EPSG:5041", level: "0", column: 0, row: 0 };
+    const at = await pixels(await tiles.getTile(tile));
+    expect([at(128, 209), at(128, 128)]).toEqual([RED, CLEAR]);
   });
 
   it("have north at the top, and stretch as web mercator does", async () => {
@@ -277,6 +356,27 @@ describe("an edit", () => {
     expect(west / DEGREE).toBeGreaterThan(-1);
     expect(east / DEGREE).toBeGreaterThan(1.5);
     expect(east / DEGREE).toBeLessThan(2);
+  });
+
+  it("is seen past 180 degrees too", async () => {
+    const { worker, client, plugin } = await start({
+      name: "zones",
+      data: collection(box("a", -179, -1, -178, 1)),
+      style: flat,
+    });
+    const edit = await worker.addProtocol(editing);
+    await edit.link.addLayers(plugin);
+    const outdated = vi.fn();
+    client.on("outdated", outdated);
+    const bbox = [178 * DEGREE, -2 * DEGREE, 182 * DEGREE, 2 * DEGREE] as const;
+    const east = async () =>
+      (await pixels((await client.getMap({ ...map("zones"), bbox })).image))(35, 20);
+    // At 181.5 degrees.
+    expect(await east()).toEqual(RED);
+    await edit.send({ type: "delete", layer: "zones", id: "a" });
+    expect(await east()).toEqual(CLEAR);
+    // Where it is, and once more around the world.
+    expect(outdated).toHaveBeenCalledTimes(2);
   });
 
   it("also draws the images beside it again, into which a point reaches", async () => {
