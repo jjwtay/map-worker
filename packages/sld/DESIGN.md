@@ -2,7 +2,7 @@
 
 Why the package is as it is, and what was measured. [The README](README.md) says how to use it.
 
-- **A function on the page, and no plugin.** It gives the `styles` that layers have already, so it works with all of them, and only pages that use SLD load its 37 kB (with gzip).
+- **A function on the page, and no plugin.** It gives the `styles` that layers have already, so it works with all of them, and only pages that use SLD load its 42 kB (with gzip).
 - **What cannot be drawn is left out, with a report.** A style that only misses its labels is still useful, and the page says what to do with it.
 - **A rule whose filter cannot be translated is left out as a whole.** Without its filter it would color the wrong features.
 - **Only one rule is used for a feature here,** the first that fits. In SLD all that fit are drawn, the last on top. So rules that can fit the same feature are put in the opposite order, and the others keep theirs, which a legend has too.

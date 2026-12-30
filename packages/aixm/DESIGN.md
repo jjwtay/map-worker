@@ -6,7 +6,7 @@ Why the package is as it is, and what was measured. [The README](README.md) says
 
 - **Files belong to the plugin, and layers choose types.** One file has everything, and links go from one to another.
 - **`show` hides a single file,** such as a NOTAM, without a layer for each.
-- **All three versions of AIXM are read,** since a page mostly does not know what it gets. The parsers know the whole schema, which makes 296 kB with gzip, or 188 without AIXM 5.2.
+- **All three versions of AIXM are read,** since a page mostly does not know what it gets. The parsers know the whole schema, which makes 273 kB with gzip. Without AIXM 5.2 it was some 110 kB less.
 
 ## Reading
 

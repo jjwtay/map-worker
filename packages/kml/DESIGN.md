@@ -7,7 +7,7 @@ Why the package is as it is, and what was measured. [The README](README.md) says
 - **Each file is one layer.** The folders in it are not layers, as a file can have thousands. The page asks for the nodes that it shows, so a tree with 20,000 placemarks in a folder only needs the 20 or so that can be seen.
 - **It is read in pieces,** and on the map while it loads.
 - **`status` is an event and a request,** so a page that listens too late can still ask.
-- **It has 79 kB with gzip,** with its parsers. Only the worker loads it.
+- **It has 90 kB with gzip,** with its parsers. Only the worker loads it.
 
 ## Fields for WFS
 
