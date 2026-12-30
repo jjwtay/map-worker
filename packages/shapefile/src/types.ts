@@ -73,7 +73,8 @@ export interface ShapefileLayerDetails {
   /**
    * The encoding of the text in the table, such as `"windows-1251"`.
    *
-   * @defaultValue What the `.cpg` or the table says, or else UTF-8 or Windows-1252.
+   * @defaultValue What the `.cpg` or the table says. Otherwise that of Cyrillic or Greek when the first
+   *   64 kB of the table are clearly that, and else UTF-8 or Windows-1252.
    */
   readonly encoding?: string;
   /** How its files are asked for, when they are read in parts. */

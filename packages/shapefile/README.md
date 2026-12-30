@@ -45,6 +45,8 @@ await client.addLayers(roads);
 
 When a zip or a list has several shapefiles, `path` says which one it is, such as `"data/roads"`. Without it, the layer fails with a message that lists them.
 
+**Text can be in many encodings,** and the `.cpg` or the table says which one. When neither does, Cyrillic and Greek are recognized in the first 64 kB of the table, and all else is UTF-8 or Windows-1252. Where that is wrong, `encoding` of a layer says what it is, such as `"windows-1250"`.
+
 More layers can come and go later:
 
 ```ts
