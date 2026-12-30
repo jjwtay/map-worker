@@ -30,13 +30,13 @@ export interface ShapefileOptions {
    */
   readonly fetcher?: string | URL;
   /**
-   * The URL of a module of yours whose default export is a `ShapefileProjector`, for files that are
+   * The URL of a module of yours whose default export is of the type `Projections`, for files that are
    * neither in degrees nor in web mercator. The worker imports it, so it has to be a file of its
    * own. Here, it can be relative to the page.
    *
    * @defaultValue None: such a layer fails.
    */
-  readonly projector?: string | URL;
+  readonly projections?: string | URL;
   /**
    * The most bytes that a shapefile can have that is loaded whole, all of its files together and
    * unpacked: one in a zip, or on a server that has no parts. A layer with more fails.
@@ -88,7 +88,7 @@ export function shapefile({
   layers = [],
   proxy,
   fetcher,
-  projector,
+  projections,
   maxBytes,
   cacheBytes,
 }: ShapefileOptions): ClientPlugin<PluginHandle<ShapefileContract>> {
@@ -101,7 +101,9 @@ export function shapefile({
         ...(maxBytes !== undefined && { maxBytes }),
         ...(cacheBytes !== undefined && { cacheBytes }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
-        ...(projector !== undefined && { projector: new URL(projector, document.baseURI).href }),
+        ...(projections !== undefined && {
+          projections: new URL(projections, document.baseURI).href,
+        }),
       },
     });
 }

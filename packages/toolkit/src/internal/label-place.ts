@@ -1,7 +1,8 @@
 /** Finds where the text of an area goes: once for all of it, so that it is the same in every image. */
 import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
-import type { LabelPlace, Position } from "../drawing-types.js";
+import type { LabelPlace } from "../drawing-types.js";
+import type { Position } from "../projection-types.js";
 
 type Line = readonly Position[];
 

@@ -1,0 +1,158 @@
+import { Proj4Projection } from "@mapez/mapi-proj4";
+import type { BoundingBox } from "@map-worker/core/plugin";
+import {
+  fromDegrees,
+  type Position,
+  projectionFrom,
+  SeenArea,
+  toDegrees,
+} from "@map-worker/toolkit/drawing";
+import { describe, expect, it } from "vitest";
+
+const WORLD: BoundingBox = [-180, -85, 180, 85];
+const EUROPE: BoundingBox = [0, 40, 20, 60];
+const SIDE: BoundingBox = [-60, -60, 60, 60];
+
+/** All that proj4js knows, but the one for places in space, with where each is for. */
+const ALL: Readonly<Record<string, BoundingBox>> = {
+  "+proj=aea +lat_1=43 +lat_2=62 +lat_0=30 +lon_0=10": EUROPE,
+  "+proj=aeqd +lat_0=50 +lon_0=10": EUROPE,
+  "+proj=bonne +lat_1=50 +lon_0=10": EUROPE,
+  "+proj=cass +lat_0=50 +lon_0=10": EUROPE,
+  "+proj=cea": WORLD,
+  "+proj=col_urban +lat_0=4.68048611111111 +lon_0=-74.1465916666667 +x_0=92334.879 +y_0=109320.965 +h_0=2550 +ellps=GRS80":
+    [-74.6, 4.2, -73.7, 5.2],
+  "+proj=eck6": WORLD,
+  "+proj=eqc": WORLD,
+  "+proj=eqdc +lat_1=43 +lat_2=62 +lat_0=30 +lon_0=10": EUROPE,
+  "+proj=eqearth": WORLD,
+  "+proj=etmerc +lon_0=9": EUROPE,
+  "+proj=geos +h=35785831 +lon_0=0 +sweep=y": SIDE,
+  "+proj=gnom +lat_0=50 +lon_0=10": EUROPE,
+  "+proj=krovak +lat_0=49.5 +lon_0=24.83333333333333 +alpha=30.28813972222222 +k=0.9999 +ellps=bessel":
+    [12, 47, 23, 51],
+  "+proj=labrd +lat_0=-18.9 +lon_0=46.43722916666667 +azi=18.9 +k=0.9995 +x_0=400000 +y_0=800000 +ellps=intl":
+    [43, -26, 51, -12],
+  "+proj=laea +lat_0=52 +lon_0=10": EUROPE,
+  "+proj=lcc +lat_1=43 +lat_2=62 +lat_0=30 +lon_0=10": EUROPE,
+  "+proj=longlat": WORLD,
+  "+proj=merc": WORLD,
+  "+proj=merc +lon_0=150": WORLD,
+  "+proj=mill": WORLD,
+  "+proj=moll": WORLD,
+  "+proj=nzmg +lat_0=-41 +lon_0=173 +x_0=2510000 +y_0=6023150 +ellps=intl": [167, -47, 178, -35],
+  "+proj=ob_tran +o_proj=moll +o_lat_p=40 +o_lon_p=0 +lon_0=10 +R=6371000": EUROPE,
+  "+proj=omerc +lat_0=50 +lonc=10 +alpha=30 +gamma=30": EUROPE,
+  "+proj=ortho +lat_0=50 +lon_0=10": EUROPE,
+  "+proj=poly +lat_0=40 +lon_0=10": EUROPE,
+  "+proj=qsc +lat_0=0 +lon_0=0": [-44, -40, 44, 40],
+  "+proj=robin": WORLD,
+  "+proj=sinu": WORLD,
+  "+proj=somerc +lat_0=46.95240555555556 +lon_0=7.439583333333333 +x_0=2600000 +y_0=1200000 +ellps=bessel":
+    [5, 45, 11, 48],
+  "+proj=stere +lat_0=90 +lat_ts=71 +lon_0=0": [-180, 50, 180, 90],
+  "+proj=stere +lat_0=-90 +lon_0=0 +k=0.994 +x_0=2000000 +y_0=2000000": [-180, -90, 180, -60],
+  "+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +ellps=bessel": [
+    3, 50, 8, 54,
+  ],
+  "+proj=tmerc +lon_0=9": EUROPE,
+  "+proj=tmerc +lon_0=9 +approx": [4, 40, 14, 60],
+  "+proj=tpers +h=5500000 +lat_0=50 +lon_0=10": EUROPE,
+  "+proj=utm +zone=32": EUROPE,
+  "+proj=vandg": WORLD,
+  "EPSG:3857": WORLD,
+};
+
+/** Numbers from 0 to 1 that are the same in each run. */
+function numbers(): () => number {
+  let state = 7;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+const isInside = ([x, y]: Position, box: BoundingBox, more = 0): boolean =>
+  x >= box[0] - more && x <= box[2] + more && y >= box[1] - more && y <= box[3] + more;
+
+describe.each(Object.entries(ALL))("%s", (definition, area) => {
+  const text = definition.includes("+ellps") || definition.includes("+R") ? "" : " +datum=WGS84";
+  const projection = projectionFrom(
+    new Proj4Projection(definition.startsWith("+") ? definition + text : definition),
+  );
+  const { project, unproject } = projection;
+  const next = numbers();
+  const between = (from: number, to: number): number => from + (to - from) * next();
+  const placeIn = ([west, south, east, north]: BoundingBox): Position => [
+    between(west, east),
+    between(south, north),
+  ];
+  const places = Array.from({ length: 1500 }, () => placeIn(area));
+  const points = places.map((place) => project(...place));
+
+  it("goes there and back", () => {
+    let furthest = 0;
+    for (const [index, [longitude, latitude]] of places.entries()) {
+      const [x, y] = points[index] ?? [NaN, NaN];
+      const [backX = NaN, backY = NaN] = unproject(x, y) ?? [];
+      const far = Math.hypot(
+        (backX - longitude) * Math.cos((latitude * Math.PI) / 180),
+        backY - latitude,
+      );
+      furthest = Number.isNaN(far) ? Infinity : Math.max(furthest, far);
+    }
+    // A meter.
+    expect(furthest).toBeLessThan(1e-5);
+  });
+
+  it("finds all that is in a box of the map, and in one of degrees", () => {
+    const missing: unknown[] = [];
+    for (let round = 0; round < 40; round += 1) {
+      const [x, y] = project(...placeIn(area));
+      const size = 10 ** between(4, 6.5) / projection.meters;
+      const box: BoundingBox = [x - size, y - size, x + size * next(), y + size * next()];
+      const degrees = toDegrees(projection, box, 0);
+      const [a, b] = [placeIn(area), placeIn(area)];
+      const asked: BoundingBox = [
+        Math.min(a[0], b[0]),
+        Math.min(a[1], b[1]),
+        Math.max(a[0], b[0]),
+        Math.max(a[1], b[1]),
+      ];
+      const onMap = fromDegrees(projection, asked, 0);
+      for (const [index, place] of places.entries()) {
+        const point = points[index] ?? [NaN, NaN];
+        if (isInside(point, box) && !isInside(place, degrees, 1e-6)) {
+          missing.push({ box, degrees, place });
+        }
+        if (isInside(place, asked) && !isInside(point, onMap, 1 / projection.meters)) {
+          missing.push({ asked, onMap, point });
+        }
+      }
+    }
+    expect(missing.slice(0, 3)).toEqual([]);
+  });
+
+  it("knows how small something is that cannot be seen", () => {
+    let largest = 0;
+    for (let round = 0; round < 40; round += 1) {
+      const place = placeIn(area);
+      const [x, y] = project(...place);
+      const size = 10 ** between(4, 6) / projection.meters;
+      const bbox: BoundingBox = [x - size, y - size, x + size, y + size];
+      const view = { crs: "", projection, bbox, width: 256, height: 256, pixelRatio: 1 };
+      const [across, along] = new SeenArea(view, bbox, 0).half([...place, ...place]);
+      const pixel = (2 * size) / 256;
+      for (const [right, up] of [
+        [across, 0],
+        [0, along],
+      ] as const) {
+        const [toX, toY] = project(place[0] + right, place[1] + up);
+        const far = Math.max(Math.abs(toX - x), Math.abs(toY - y)) / pixel;
+        largest = Number.isNaN(far) ? Infinity : Math.max(largest, far);
+      }
+    }
+    expect(largest).toBeLessThan(0.75);
+    expect(largest).toBeGreaterThan(0.1);
+  });
+});

@@ -76,30 +76,32 @@ roads.on("message", ({ layer, status }) => {
 
 - **Degrees are drawn as they are.** A file without a `.prj` has to be in degrees.
 - **Web mercator** is converted.
-- **Other systems,** such as UTM and state plane, need a `projector`. Without one, the layer fails with the name of the system, and is never drawn in the wrong place.
-- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a warning. A `projector` is asked for these as well.
+- **Other systems,** such as UTM and state plane, need `projections`. Without them, the layer fails with the name of the system, and is never drawn in the wrong place.
+- **An old datum,** such as NAD27, is drawn as if it were WGS 84. That can be 100 meters or more beside the right place, so the status has a warning. The `projections` are asked for these as well.
 
-The `projector` is the URL of a module of yours, which the worker imports. It gets the text of the `.prj`, and gives the functions that convert. [proj4](https://github.com/proj4js/proj4js) does that:
+`projections` is the URL of a module of yours, which the worker imports. It gets the text of the `.prj`, and gives the projection. `@mapez/mapi-proj4` has all that [proj4](https://github.com/proj4js/proj4js) knows:
 
 ```ts
-// src/projector.ts
-import type { ShapefileProjector } from "@map-worker/shapefile";
-import proj4 from "proj4";
+// src/projections.ts
+import { Proj4Projection } from "@mapez/mapi-proj4";
+import type { Projections } from "@map-worker/shapefile";
 
-const projector: ShapefileProjector = (prj) => proj4(prj, "EPSG:4326");
+const projections: Projections = (definition) => new Proj4Projection(definition);
 
-export default projector;
+export default projections;
 ```
 
 ```ts
-shapefile({ url: "/shapefile.js", projector: "/projector.js" });
+shapefile({ url: "/shapefile.js", projections: "/projections.js" });
 ```
 
-- **It has to be a file of its own,** built as the plugin is, with `proj4` in it.
+- **It has to be a file of its own,** built as the plugin is, with `@mapez/mapi-proj4` in it.
 - **When it gives `undefined`,** it is as if there were none for that file.
+- **For formulas of your own,** give a `MapProjection`: the functions `project` and `unproject`.
+- **A position that the projection does not have** is left out, and the status has a warning.
 - **Shapes can cross 180 degrees or have a pole inside,** as in files for Alaska and Antarctica. They are drawn on both sides of the map.
 - **Lines are straight on the map,** between the positions of the file. In the system of the file they would be curves, which can be seen for very long ones.
-- **How exact an old datum is** depends on your function. `proj4` needs a grid for some of them, such as NAD27.
+- **How exact an old datum is** depends on your projections. `proj4` needs a grid for some of them, such as NAD27.
 
 ## Rules and legend
 

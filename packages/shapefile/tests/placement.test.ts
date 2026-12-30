@@ -1,4 +1,6 @@
 import { wktOfEpsg } from "@shapefile-ts/parser";
+import { Proj4Projection } from "@mapez/mapi-proj4";
+import type { Projections } from "@map-worker/toolkit";
 import { describe, expect, it } from "vitest";
 
 import { placementOf } from "../src/internal/placement.ts";
@@ -10,6 +12,8 @@ const geographic = (name: string, meridian = 0): string =>
 const fails = (): never => {
   throw new Error("no such projection");
 };
+
+const mapez: Projections = (definition) => new Proj4Projection(definition);
 
 describe("where the positions of a file are", () => {
   it("is as they are for degrees, and for a file that does not say it", () => {
@@ -36,38 +40,48 @@ describe("where the positions of a file are", () => {
 
   it("comes from the application for all others", () => {
     const asked: string[] = [];
-    const projector = (prj: string) => {
+    const projections: Projections = (prj) => {
       asked.push(prj);
       return prj.includes("Unknown") ? undefined : sinusoidal;
     };
     const prj = projected("Sinusoidal");
-    const { project, isConverted } = placementOf(prj, projector);
+    const { project, isConverted } = placementOf(prj, projections);
     expect(project?.(50, 60)[0]).toBeCloseTo(100, 9);
     expect(isConverted).toBe(true);
-    expect(placementOf(geographic("GCS_Batavia_Jakarta", 106.8), projector)).toHaveProperty(
+    expect(placementOf(geographic("GCS_Batavia_Jakarta", 106.8), projections)).toHaveProperty(
       "project",
     );
     // Also those that would only have a warning.
-    const old = placementOf(geographic("GCS_North_American_1927"), projector);
+    const old = placementOf(geographic("GCS_North_American_1927"), projections);
     expect(old).toHaveProperty("project");
     expect(old).not.toHaveProperty("warning");
     expect(asked[0]).toBe(prj);
     expect(asked).toHaveLength(3);
     // What the plugin knows is not asked for.
-    expect(placementOf(wktOfEpsg(4326), projector)).toEqual({});
-    expect(placementOf(wktOfEpsg(3857), projector)).not.toHaveProperty("isConverted");
-    expect(placementOf(undefined, projector)).toEqual({});
+    expect(placementOf(wktOfEpsg(4326), projections)).toEqual({});
+    expect(placementOf(wktOfEpsg(3857), projections)).not.toHaveProperty("isConverted");
+    expect(placementOf(undefined, projections)).toEqual({});
     expect(asked).toHaveLength(3);
     // Without an answer, it is as without the function.
-    expect(() => placementOf(projected("Unknown"), projector)).toThrow(/Unknown.*projector/);
-    expect(placementOf(geographic("Unknown"), projector)).toHaveProperty("warning");
+    expect(() => placementOf(projected("Unknown"), projections)).toThrow(/Unknown.*projections/);
+    expect(placementOf(geographic("Unknown"), projections)).toHaveProperty("warning");
+  });
+
+  it("comes from MapEZ for all that proj4js knows", () => {
+    const utm = placementOf(wktOfEpsg(32632), mapez);
+    const [x = 0, y = 0] = utm.project?.(500_000, 5_000_000) ?? [];
+    // On the meridian in the middle of the zone, 5,000 kilometers from the equator.
+    expect(x).toBeCloseTo(9, 9);
+    expect(y).toBeCloseTo(45.153, 3);
+    expect(utm.isConverted).toBe(true);
+    expect(() => placementOf(projected("Nonsense"), mapez)).toThrow(/Nonsense/);
   });
 
   it("is not known when the function of the application fails", () => {
     expect(() => placementOf(projected("Bonne"), fails)).toThrow(/Bonne.*no such projection/);
     // As a function in plain JavaScript can be.
-    const wrong = (() => ({ forward: 1 })) as unknown as () => typeof sinusoidal;
-    expect(() => placementOf(projected("Bonne"), wrong)).toThrow(/Bonne.*forward/);
+    const wrong = (() => ({ project: 1 })) as unknown as Projections;
+    expect(() => placementOf(projected("Bonne"), wrong)).toThrow(/Bonne.*project and unproject/);
   });
 
   it("is never guessed", () => {

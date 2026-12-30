@@ -1,6 +1,6 @@
 /** One shapefile: opens it, and gives its shapes and the attributes of its records. */
 import type { BoundingBox, FeatureDescription, FeatureField } from "@map-worker/core/plugin";
-import type { NamedStyle } from "@map-worker/toolkit";
+import type { NamedStyle, Projections } from "@map-worker/toolkit";
 import { checkRules, type SymbolKind, union } from "@map-worker/toolkit/drawing";
 import { Pace, type Web } from "@map-worker/toolkit/loading";
 import { PROPERTY_FILTERS, propertyTest } from "@map-worker/toolkit/store";
@@ -12,12 +12,7 @@ import {
   type ShapefileReport,
 } from "@shapefile-ts/parser";
 
-import type {
-  ShapefileData,
-  ShapefileLayerDetails,
-  ShapefileProjector,
-  ShapefileStatus,
-} from "../types.js";
+import type { ShapefileData, ShapefileLayerDetails, ShapefileStatus } from "../types.js";
 import type { Budget } from "./budget.js";
 import { type Files, findFiles, type TableFiles } from "./files.js";
 import { PartShapes } from "./part-shapes.js";
@@ -40,7 +35,7 @@ export interface Shared {
   readonly budget: Budget;
   readonly maxBytes: number;
   /** The function of the application for other coordinate systems. */
-  readonly projector?: ShapefileProjector | undefined;
+  readonly projections?: Projections | undefined;
 }
 
 export type FileStatus = ShapefileStatus | { readonly type: "waiting" };
@@ -389,7 +384,7 @@ export class LoadedFile {
         // The table is only read to find out which records are deleted.
         fields: [],
         projectFrom: (text) => {
-          placement = placementOf(text, this.#shared.projector);
+          placement = placementOf(text, this.#shared.projections);
           return placement.project;
         },
       },

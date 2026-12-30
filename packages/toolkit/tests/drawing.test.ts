@@ -29,7 +29,7 @@ describe("looks", () => {
 
 describe("projections", () => {
   it.each(DRAWABLE_CRSS)("go to %s and back, with a margin", (crs) => {
-    const projection = projectionOf(crs);
+    const projection = projectionOf({ crs });
     const there = fromDegrees(projection, [4, 50, 6, 52], 0.5);
     const back = toDegrees(projection, there, -0.5);
     for (const [index, degrees] of [4, 50, 6, 52].entries()) {
@@ -38,7 +38,7 @@ describe("projections", () => {
   });
 
   it("are only there for the CRSs in the list", () => {
-    expect(() => projectionOf("EPSG:28992")).toThrow('"EPSG:28992" is not possible');
+    expect(() => projectionOf({ crs: "EPSG:28992" })).toThrow('"EPSG:28992" is not possible');
   });
 
   it("have the size of a pixel of the page", () => {

@@ -1,10 +1,12 @@
 /** Chooses the positions of a shape that can be seen in an image. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { overlaps } from "./boxes.js";
+import { overlaps, union } from "./boxes.js";
+import { pixelsOf } from "./canvas.js";
+import { type HalfPixel, halfPixel } from "./pixel-sizes.js";
 import { boxAround, PIECE, piecesOf, type PreparedShape } from "./prepare-shape.js";
-import { type Projection, projectionOf, toDegrees } from "./projection.js";
-import { type DrawingView, resolutionOf } from "./renderer.js";
+import { projectionOf, toDegrees } from "./projection.js";
+import { type DrawingView, resolutionOf } from "./view.js";
 import { Lines } from "./wkb-writer.js";
 
 /**
@@ -37,12 +39,13 @@ export interface RuledDots {
 export class SeenArea {
   /** In degrees, with the margin. */
   readonly box: BoundingBox;
-  /** Half a pixel, in degrees of longitude. */
-  readonly #across: number;
-  /** Half a pixel in degrees of latitude, by the whole degrees away from the equator. */
-  readonly #along: readonly number[];
-  readonly #projection: Projection;
-  readonly #view: DrawingView;
+  /** Half a pixel in degrees of longitude and latitude, where a box is. */
+  readonly half: HalfPixel;
+  readonly #toPixel: ReturnType<typeof pixelsOf>;
+  /** Whether a straight line in degrees is one on the map. */
+  readonly #isStraight: boolean;
+  /** The image with the margin, in its pixels. */
+  readonly #frame: BoundingBox;
 
   /**
    * @param view - The image.
@@ -50,24 +53,13 @@ export class SeenArea {
    * @param margin - How far something can be outside and still be seen, in pixels of the page.
    */
   constructor(view: DrawingView, bbox: BoundingBox, margin: number) {
-    const [west, south, east, north] = view.bbox;
-    const projection = projectionOf(view.crs);
-    this.#view = view;
-    this.#projection = projection;
+    const projection = projectionOf(view);
     this.box = toDegrees(projection, bbox, margin * resolutionOf(view));
-    const { x, y } = projection;
-    this.#across = (east - west) / view.width / 2 / (x(1) - x(0));
-    const half = (north - south) / view.height / 2;
-    this.#along = Array.from({ length: 91 }, (_, degrees) =>
-      // The pole itself is infinitely far away in web mercator.
-      degrees > 89 ? 0 : half / ((y(degrees + 0.01) - y(degrees - 0.01)) / 0.02),
-    );
-  }
-
-  /** Half a pixel in degrees of longitude and latitude, where a box is. */
-  half([, south, , north]: BoundingBox): readonly [number, number] {
-    const furthest = Math.min(90, Math.ceil(Math.max(Math.abs(south), Math.abs(north))));
-    return [this.#across, this.#along[furthest] ?? 0];
+    this.half = halfPixel(view, this.box);
+    this.#toPixel = pixelsOf(view);
+    this.#isStraight = projection.isCylindrical;
+    const more = margin * view.pixelRatio;
+    this.#frame = [-more, -more, view.width + more, view.height + more];
   }
 
   /** Whether something with this box is not larger than half a pixel. */
@@ -76,14 +68,33 @@ export class SeenArea {
     return box[2] - box[0] <= across && box[3] - box[1] <= along;
   }
 
+  /**
+   * Whether a piece of a line, or a straight one between its ends, cannot be seen, and nothing between
+   * the two either.
+   *
+   * @param box - The box around the piece.
+   * @param positions - Those of the shape, of which the piece has the ones from `from` to before `to`.
+   */
+  isBeside(box: BoundingBox, positions: Float64Array, from: number, to: number): boolean {
+    if (overlaps(box, this.box)) {
+      return false;
+    }
+    if (this.#isStraight) {
+      return true;
+    }
+    // A line around a pole is in a flat box of degrees, and its ends can be on both sides of the image.
+    let around: BoundingBox | undefined;
+    for (let at = 2 * from; at < 2 * to; at += 2) {
+      const [x, y] = this.#toPixel(positions[at] ?? 0, positions[at + 1] ?? 0);
+      around = union([x, y, x, y], around);
+    }
+    return around === undefined || !overlaps(around, this.#frame);
+  }
+
   /** The pixel of the image that a position is in. */
   pixel(longitude: number, latitude: number): readonly [number, number] {
-    const { bbox, width, height } = this.#view;
-    const [west, south, east, north] = bbox;
-    return [
-      Math.floor(((this.#projection.x(longitude) - west) / (east - west)) * width),
-      Math.floor(((north - this.#projection.y(latitude)) / (north - south)) * height),
-    ];
+    const [x, y] = this.#toPixel(longitude, latitude);
+    return [Math.floor(x), Math.floor(y)];
   }
 }
 
@@ -130,8 +141,11 @@ function addLine(
     const box = boxAround(pieces, firstPiece + piece, firstPiece + piece + 1);
     const [across, along] = area.half(box);
     const start = from + piece * PIECE;
-    const isSeen = overlaps(box, area.box) && !area.isTiny(box);
-    const end = isSeen ? Math.min(start + PIECE, to) : start + 1;
+    const next = Math.min(start + PIECE, to);
+    // The line goes on to the first position of the next piece.
+    const isStraight =
+      area.isTiny(box) || area.isBeside(box, positions, start, Math.min(next + 1, to));
+    const end = isStraight ? start + 1 : next;
     for (let at = 2 * start; at < 2 * end; at += 2) {
       const [x, y] = [positions[at] ?? 0, positions[at + 1] ?? 0];
       if (Math.abs(x - lastX) > across || Math.abs(y - lastY) > along) {

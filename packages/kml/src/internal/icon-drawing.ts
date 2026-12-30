@@ -1,11 +1,6 @@
 /** Draws the icons of points, and finds those at a pixel. */
 import { yieldToMessages } from "@map-worker/core/plugin";
-import {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  projectionOf,
-  walkWkb,
-} from "@map-worker/toolkit/drawing";
+import { CLICK_TOLERANCE, type DrawingView, pixelsOf, walkWkb } from "@map-worker/toolkit/drawing";
 import type { Shape } from "@map-worker/toolkit/store";
 
 import type { Icon } from "./icon.js";
@@ -82,15 +77,9 @@ export function stampOf(icon: Icon, picture: Picture, pixelRatio: number): Stamp
 
 /** Goes through the points of a shape, in pixels of the image. */
 function eachPoint({ wkb }: Shape, view: DrawingView, visit: (x: number, y: number) => void): void {
-  const { crs, bbox, width, height } = view;
-  const [west, south, east, north] = bbox;
-  const projection = projectionOf(crs);
+  const toPixel = pixelsOf(view);
   walkWkb(wkb, {
-    point: (longitude, latitude) =>
-      visit(
-        ((projection.x(longitude) - west) / (east - west)) * width,
-        ((north - projection.y(latitude)) / (north - south)) * height,
-      ),
+    point: (longitude, latitude) => visit(...toPixel(longitude, latitude)),
     begin: () => {},
     lineTo: () => {},
     close: () => {},

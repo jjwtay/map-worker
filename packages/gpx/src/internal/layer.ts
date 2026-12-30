@@ -194,7 +194,7 @@ export class Layer {
 
   /** How to draw it at the scale of an image. */
   styleAt(request: RenderRequest): ScaleStyle {
-    return this.#style.at(resolutionOf(request) * projectionOf(request.crs).meters);
+    return this.#style.at(resolutionOf(request) * projectionOf(request).meters);
   }
 
   /**

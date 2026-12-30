@@ -1,5 +1,5 @@
 import type { Fetcher } from "@map-worker/toolkit";
-import { Web } from "@map-worker/toolkit/loading";
+import { importProjections, Web } from "@map-worker/toolkit/loading";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 const { signal } = new AbortController();
@@ -185,6 +185,18 @@ describe("Web.open", () => {
     const wrong = moduleOf("export default 5");
     await expect(Web.open({ fetcher: wrong })).rejects.toThrow(/fetcher ".+" is not a function/);
     await expect(Web.open({ proxy: PROXY, fetcher: wrong })).rejects.toThrow(/not both/);
+  });
+});
+
+describe("importProjections", () => {
+  it("imports the projections of the application", async () => {
+    const url = moduleOf("export default (definition) => ({ definition })");
+    expect((await importProjections(url))("EPSG:5041")).toEqual({ definition: "EPSG:5041" });
+  });
+
+  it("refuses a module without a function", async () => {
+    const wrong = moduleOf("export const projections = () => undefined");
+    await expect(importProjections(wrong)).rejects.toThrow(/projections ".+" is not a function/);
   });
 });
 

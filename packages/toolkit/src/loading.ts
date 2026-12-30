@@ -2,6 +2,7 @@
  * Entry point for loading files, for layer plugins of your own. Re-exports only.
  */
 export { AtOnce } from "./internal/at-once.js";
+export { importProjections } from "./internal/import-function.js";
 export { Pace } from "./internal/pace.js";
 export { Redraws } from "./internal/redraws.js";
 export { bytesOf, openSource } from "./internal/source.js";

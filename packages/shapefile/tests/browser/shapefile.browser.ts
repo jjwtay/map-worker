@@ -452,9 +452,9 @@ describe("the shapefile plugin", () => {
   });
 
   it("draws files in other systems with the function of the application", async () => {
-    const projector = new URL("./plugins/projector.ts", here).href;
-    const { load, pixels, click } = await start([], { projector });
-    const [x = 0, y = 0] = sinusoidal.inverse([100, 60]);
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { load, pixels, click } = await start([], { projections });
+    const { x, y } = sinusoidal.project({ lng: 100, lat: 60 });
     const file = zipOf([area("north", square(x, y, 1))], projected("Sinusoidal"));
     expect(await load(file)).toMatchObject({ type: "loaded", warnings: [] });
     const bbox: BoundingBox = [90, 50, 110, 70];
@@ -463,7 +463,10 @@ describe("the shapefile plugin", () => {
     expect((await pixels({ bbox }))(56, 50)).toEqual(RED);
     expect((await pixels({ bbox }))(50, 58)).toEqual(NOTHING);
     // Around the pole, and with an island at 180 degrees.
-    const land = Array.from({ length: 73 }, (_, i) => polar.inverse([-5 * i, -70])).flat();
+    const land = Array.from({ length: 73 }, (_, i) => {
+      const at = polar.project({ lng: -5 * i, lat: -70 });
+      return [at.x, at.y];
+    }).flat();
     const island = square(0, -30, 2);
     const south = zipOf([area("land", land), area("island", island)], projected("Polar"));
     expect(await load(south, { name: "south" })).toMatchObject({ type: "loaded" });
@@ -484,7 +487,7 @@ describe("the shapefile plugin", () => {
   });
 
   it("says when the module for other systems is not there", async () => {
-    await expect(start([], { projector: "/nowhere.js" })).rejects.toThrow();
+    await expect(start([], { projections: "/nowhere.js" })).rejects.toThrow();
   });
 
   it("has a file for each scale, and nothing beyond the last one", async () => {

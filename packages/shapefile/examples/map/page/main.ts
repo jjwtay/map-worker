@@ -44,7 +44,7 @@ const shapes = await worker.use(
   shapefile({
     url: moduleUrl(import.meta.env["VITE_SHAPEFILE_PLUGIN"]),
     fetcher: moduleUrl(import.meta.env["VITE_SHAPEFILE_FETCHER"]),
-    projector: moduleUrl(import.meta.env["VITE_SHAPEFILE_PROJECTOR"]),
+    projections: moduleUrl(import.meta.env["VITE_SHAPEFILE_PROJECTIONS"]),
     layers: [COUNTRY_LAYER, ...FIRST_LAYERS].map(({ layer }) => layer),
   }),
 );

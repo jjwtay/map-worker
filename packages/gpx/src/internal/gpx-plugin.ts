@@ -103,7 +103,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const resolution = resolutionOf(request) * projectionOf(request.crs).meters;
+    const resolution = resolutionOf(request) * projectionOf(request).meters;
     this.#coarsest = Math.max(this.#coarsest, resolution);
     const layer = this.#layers.get(request.layer);
     const style = layer.styleAt(request);
@@ -198,7 +198,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
       return;
     }
     // A line or a point reaches into the images beside it, the furthest in the coarsest one.
-    const bbox = fromDegrees(projectionOf(WEB_MERCATOR), box, reach * this.#coarsest);
+    const bbox = fromDegrees(projectionOf({ crs: WEB_MERCATOR }), box, reach * this.#coarsest);
     this.#host.invalidate({ layer: name, crs: WEB_MERCATOR, bbox });
   }
 

@@ -87,11 +87,11 @@ export function drawEdges(
   reports: readonly ShapeReport[],
   view: DrawingView,
 ): void {
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   for (const { geometry, chart } of reports) {
     if (chart.edge !== "line") {
       const polygons = polygonsOf(geometry).map((rings) =>
-        rings.map((ring) => ring.map(([x = 0, y = 0]): Pixel => [toX(x), toY(y)])),
+        rings.map((ring) => ring.map(([x = 0, y = 0]): Pixel => toPixel(x, y))),
       );
       drawEdge(context, polygons, chart, view);
     }

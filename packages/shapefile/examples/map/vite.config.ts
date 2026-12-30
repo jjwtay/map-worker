@@ -4,7 +4,7 @@ import { defaultClientConditions, defineConfig } from "vite";
 
 const file = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
 /** The worker loads these by their URLs, so each is a file of its own, which no page imports. */
-const MODULES = ["plugin", "fetcher", "projector"] as const;
+const MODULES = ["plugin", "fetcher", "projections"] as const;
 const builtName = (name: string): string => `shapefile-${name}`;
 
 /**
@@ -40,7 +40,7 @@ export default defineConfig(({ command }) => ({
       "@sld-ts/parser",
       "@xmlez/adapter",
       "@map-worker/sld > @xmlez/adapter-sax",
-      "proj4",
+      "@mapez/mapi-proj4",
     ],
   },
   worker: { format: "es" },
