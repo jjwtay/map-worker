@@ -13,4 +13,4 @@ For real ones, leave out the `fetcher` in `page/main.ts`, and take the `feed` of
 
 `public/us-zones.json` has the shapes of the zones of the National Weather Service. `zones/make-zones.ts` makes it, and says of what.
 
-The map comes from `@mapez/leaflet-wc`, which is not published. It is in the `vendor/` folder of the demo with KML.
+The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).

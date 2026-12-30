@@ -12,4 +12,4 @@ npm run build && npm run demo:gpx:build   # writes dist/, which can be in any fo
 
 Files that are dropped are only read by the worker, and stay on the computer.
 
-The map comes from `@mapez/leaflet-wc`, which is not published. It is in the `vendor/` folder of the demo with KML.
+The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).
