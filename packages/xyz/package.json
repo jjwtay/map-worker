@@ -37,7 +37,7 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@wmts-ts/grid": "^0.3.0"
+    "@wmts-ts/grid": "^0.4.0"
   },
   "peerDependencies": {
     "@map-worker/core": "^0.17.0"

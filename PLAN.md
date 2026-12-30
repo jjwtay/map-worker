@@ -143,7 +143,7 @@ Agreed on December 29, 2026, after version 0.17.0. Seven layer plugins were made
    - `name` is for layers, and `id` for the files in one. Errors about them have the same codes and words, such as `DuplicateLayer`.
    - The status of a layer or file has one type, and counts its `features`: `FileStatus` of the toolkit. `avwx` keeps `reports`, and `cap-alerts` keeps `alerts`.
    - `kml` gets the option `maxBytes` too.
-8. **Two checks in `@map-worker/core/protocol`,** for the options of an image and of a click, which four protocols have. The box of a tile and the size of its pixels go to `@wmts-ts/grid`. The code that draws ahead stays in `xyz` and `wmts`, since a server plugin is one file.
+8. **Two checks in `@map-worker/core/protocol`,** for the options of an image and of a click, which four protocols have. The box of a tile and the size of its image come from `tileImage` of `@wmts-ts/grid` 0.4.0. The code that draws ahead stays in `xyz` and `wmts`, since a server plugin is one file. **Done.**
 9. **The demos share a folder,** which is no package: legends, dropping files, building, and the styles of the page. Each keeps its own `main.ts`.
 10. **A `DESIGN.md` for each package** that has a plan: what was decided, why, and what was measured. This plan then has only what is ahead, and the others go.
 

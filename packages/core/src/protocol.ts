@@ -2,6 +2,7 @@
  * Entry point for the protocols of @map-worker/core. It can change until WMS, XYZ and WMTS work
  * with it. Re-exports only.
  */
+export { checkDrawOptions, checkInfoOptions } from "./internal/check-options.js";
 export { errorFromData, MapWorkerError } from "./internal/error.js";
 export type {
   EditAnswer,

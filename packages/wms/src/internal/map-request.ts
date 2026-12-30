@@ -1,5 +1,11 @@
 /** Checks a map before it is sent, as `@wms-ts/request` does for a URL. */
-import { type DrawOptions, type InfoJob, MapWorkerError } from "@map-worker/core/protocol";
+import {
+  checkDrawOptions,
+  checkInfoOptions,
+  type DrawOptions,
+  type InfoJob,
+  MapWorkerError,
+} from "@map-worker/core/protocol";
 
 import type { GetFeatureInfoOptions, GetMapOptions } from "../types.js";
 import { check, cssColor } from "./check.js";
@@ -7,13 +13,9 @@ import { check, cssColor } from "./check.js";
 /** The request for the server: checked, and without what cannot be sent. */
 export function mapRequest(options: GetMapOptions): DrawOptions {
   const { signal: _signal, timeoutMs: _timeoutMs, bgcolor, ...rest } = options;
-  const { layers, styles, bbox, width, height, pixelRatio = 1 } = rest;
+  checkDrawOptions(rest);
+  const { bbox, width, height } = rest;
   const [west, south, east, north] = bbox;
-  check(layers.length > 0, "layers has to have at least one item");
-  check(
-    styles === undefined || styles.length === layers.length,
-    `styles has to have an item for each of the ${layers.length} layers, got ${styles?.length}`,
-  );
   check(
     bbox.every(Number.isFinite) && west < east && south < north,
     `bbox has to be [west, south, east, north] with west < east and south < north, got [${bbox.join(", ")}]`,
@@ -24,10 +26,6 @@ export function mapRequest(options: GetMapOptions): DrawOptions {
       `${name} has to be a whole number from 1, got ${value}`,
     );
   }
-  check(
-    Number.isFinite(pixelRatio) && pixelRatio > 0,
-    `pixelRatio has to be more than 0, got ${pixelRatio}`,
-  );
   return { ...rest, ...(bgcolor !== undefined && { bgcolor: cssColor("bgcolor", bgcolor) }) };
 }
 
@@ -37,11 +35,7 @@ export function infoJob(options: GetFeatureInfoOptions): InfoJob {
   const request = mapRequest(map);
   const i = Math.floor(options.i);
   const j = Math.floor(options.j);
-  check(queryLayers?.length !== 0, "queryLayers has to have at least one item");
-  check(
-    Number.isInteger(featureCount) && featureCount > 0,
-    `featureCount has to be a whole number from 1, got ${featureCount}`,
-  );
+  checkInfoOptions({ queryLayers, featureCount });
   if (!(i >= 0 && i < request.width && j >= 0 && j < request.height)) {
     const message = `The pixel ${i}, ${j} is not in a map of ${request.width}×${request.height}`;
     throw new MapWorkerError("InvalidPoint", message);
