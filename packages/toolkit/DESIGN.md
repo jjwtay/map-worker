@@ -56,6 +56,7 @@ The [measurements of GPX](../gpx/DESIGN.md#drawing) and [of shapefiles](../shape
 - **Each copy of the world that an image shows is drawn as an image of its own,** with a projection whose longitudes are moved by 360 degrees. So the plugins and the stores know nothing of it, and an image away from 180 degrees takes as long as before.
 - **A shape that crosses 180 degrees is drawn whole, by the first copy that finds it.** Drawn in parts, a hole can end up in another copy than its area, which is then filled. Drawn twice, it is darker where it is half transparent.
 - **What is 256 pixels beside 180 degrees counts as seen,** since symbols and texts reach over it.
+- **Texts are placed without knowing the other side of 180 degrees,** so one can cover another there. They are placed once for each scale, and not for each image.
 - **More than 50 copies are not drawn,** which would only be a mistake in the box.
 - **A change makes the same area outdated in all copies that were drawn.** All images in other systems than `EPSG:3857` are outdated then, wherever they are.
 
