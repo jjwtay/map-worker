@@ -1,6 +1,8 @@
 /** The layers, whether each is shown, and how far its files are read. */
 import type { ShapefileStatus } from "@map-worker/shapefile";
 
+import { element } from "../../../../../examples/shared/page/index.js";
+
 export interface ListedLayer {
   readonly name: string;
   readonly title: string;
@@ -33,7 +35,7 @@ function textOf(status: ShapefileStatus, all: number | undefined): string {
 }
 
 interface Row {
-  readonly element: HTMLLIElement;
+  readonly row: HTMLLIElement;
   readonly box: HTMLInputElement;
   readonly status: HTMLElement;
   readonly layer: ListedLayer;
@@ -63,56 +65,44 @@ export class LayerList {
   }
 
   add(layer: ListedLayer): void {
-    const [element, label, box, status] = [
-      document.createElement("li"),
-      document.createElement("label"),
-      document.createElement("input"),
-      document.createElement("small"),
-    ];
-    box.type = "checkbox";
-    box.checked = true;
+    const { name, title, hint, onRemove } = layer;
+    const box = element("input", { type: "checkbox", checked: true });
     box.addEventListener("change", this.#onChange);
-    label.append(box, ` ${layer.title}`);
-    const { onRemove } = layer;
+    const status = element("small");
+    const row = element("li", {}, element("label", {}, box, ` ${title}`), status);
     if (onRemove !== undefined) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "Remove";
-      button.setAttribute("aria-label", `Remove ${layer.title}`);
-      button.addEventListener("click", onRemove);
-      element.append(button);
+      const button = element("button", { type: "button", onclick: onRemove }, "Remove");
+      button.setAttribute("aria-label", `Remove ${title}`);
+      row.prepend(button);
     }
-    element.append(label, status);
-    if (layer.hint !== undefined) {
-      const hint = document.createElement("small");
-      hint.textContent = layer.hint;
-      element.append(hint);
+    if (hint !== undefined) {
+      row.append(element("small", {}, hint));
     }
     // The topmost on the map is the topmost here.
-    this.#list.prepend(element);
-    this.#rows.set(layer.name, { element, box, status, layer });
-    this.show(layer.name, { type: "loading", bytes: 0 });
+    this.#list.prepend(row);
+    this.#rows.set(name, { row, box, status, layer });
+    this.show(name, { type: "loading", bytes: 0 });
     this.#onChange();
   }
 
   remove(name: string): void {
-    this.#rows.get(name)?.element.remove();
+    this.#rows.get(name)?.row.remove();
     this.#rows.delete(name);
     this.#onChange();
   }
 
   /** Puts something below a layer, such as its legend. */
-  append(name: string, element: HTMLElement): void {
-    this.#rows.get(name)?.element.append(element);
+  append(name: string, below: HTMLElement): void {
+    this.#rows.get(name)?.row.append(below);
   }
 
   show(name: string, status: ShapefileStatus): void {
-    const row = this.#rows.get(name);
-    if (row !== undefined) {
-      row.element.dataset["status"] = status.type;
-      const text = textOf(status, row.layer.bytes);
-      if (row.status.textContent !== text) {
-        row.status.textContent = text;
+    const listed = this.#rows.get(name);
+    if (listed !== undefined) {
+      listed.row.dataset["status"] = status.type;
+      const text = textOf(status, listed.layer.bytes);
+      if (listed.status.textContent !== text) {
+        listed.status.textContent = text;
       }
     }
   }

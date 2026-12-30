@@ -13,4 +13,6 @@ For real ones, leave out the `fetcher` in `page/main.ts`, and take the `feed` of
 
 `public/us-zones.json` has the shapes of the zones of the National Weather Service. `zones/make-zones.ts` makes it, and says of what.
 
+The page also uses what all demos share, from [`examples/shared`](../../../../examples/shared).
+
 The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).

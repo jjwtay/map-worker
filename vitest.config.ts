@@ -4,6 +4,7 @@ const TESTS = [
   "packages/*/tests/**/*.test.ts",
   "scripts/tests/**/*.test.ts",
   "docs/tests/**/*.test.ts",
+  "examples/tests/**/*.test.ts",
 ];
 
 export default defineConfig({

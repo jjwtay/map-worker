@@ -12,4 +12,6 @@ npm run build && npm run demo:gpx:build   # writes dist/, which can be in any fo
 
 Files that are dropped are only read by the worker, and stay on the computer.
 
+The page also uses what all demos share, from [`examples/shared`](../../../../examples/shared).
+
 The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).

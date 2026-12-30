@@ -2,7 +2,7 @@
 import type { GpxProfile } from "@map-worker/gpx";
 
 import { type Chart, chartOf, MARGIN, type Series } from "./chart.js";
-import { element } from "./element.js";
+import { element } from "../../../../../examples/shared/page/index.js";
 import { beats, kilometers, meters, timeOf } from "./format.js";
 
 /** How many rows the table has at the most. */

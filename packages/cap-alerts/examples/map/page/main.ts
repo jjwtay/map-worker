@@ -6,9 +6,8 @@ import { wfs } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
 
+import { errorsIn, find, legendOf } from "../../../../../examples/shared/page/index.js";
 import { showAlerts } from "./alerts.js";
-import { find } from "./find.js";
-import { legendOf } from "./legend.js";
 import { statusText } from "./status.js";
 
 const LAYER = "alerts";
@@ -21,12 +20,7 @@ const statusOutput = find("#status", HTMLOutputElement);
 const found = find("#found", HTMLElement);
 const unplaced = find("#unplaced", HTMLElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 const worker = new MapWorker();
 worker.on("error", showError);
@@ -62,8 +56,11 @@ alerts.request({ type: "status", layer: LAYER }).then(showStatus).catch(showErro
 
 tiles.layers = LAYER;
 tiles.client = maps;
-legendOf(maps, LAYER)
-  .then((legend) => find("#legend", HTMLElement).append(legend))
+legendOf(maps, { layer: LAYER })
+  .then((legend) => {
+    legend.open = true;
+    find("#legend", HTMLElement).append(legend);
+  })
   .catch(showError);
 
 // The element itself gets the clicks of the browser, which do not say where on the map they are.

@@ -1,41 +1,19 @@
+@import "../../../../../examples/shared/page.css";
+
 :root {
-  color-scheme: light dark;
-  --line: light-dark(#d8dee4, #3a424b);
-  --soft: light-dark(#5b6672, #a2adb8);
-  --panel: light-dark(#ffffff, #1c2127);
   --hover: light-dark(#eef3f7, #2a313a);
   --accent: light-dark(#0b6e69, #55c4bc);
-  --warning: light-dark(#8a4b00, #f2b36b);
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-}
-* {
-  box-sizing: border-box;
-}
-[hidden] {
-  display: none !important;
 }
 body {
-  display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
-  height: 100dvh;
-  margin: 0;
 }
 aside {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
 }
 aside > * {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
-}
-h1 {
-  margin: 0;
-  font-size: 18px;
 }
 h2 {
   margin: 8px 0 4px;
@@ -43,9 +21,6 @@ h2 {
 }
 p {
   margin: 4px 0 8px;
-}
-button {
-  font: inherit;
 }
 #load {
   padding: 6px 12px;
@@ -59,12 +34,7 @@ button {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.hint {
-  color: var(--soft);
-  font-size: 12px;
-}
 .warning {
-  color: var(--warning);
   font-size: 12px;
 }
 #suggestions {
@@ -74,7 +44,6 @@ button {
 }
 summary {
   font-weight: 600;
-  cursor: pointer;
 }
 .suggestions {
   margin: 6px 0;
@@ -245,15 +214,6 @@ footer p {
 }
 #error:not(:empty) {
   display: block;
-  color: var(--warning);
-}
-main {
-  position: relative;
-  min-width: 0;
-}
-leaflet-map {
-  display: block;
-  height: 100%;
 }
 .dropping::after {
   position: absolute;
@@ -276,7 +236,6 @@ leaflet-map {
     grid-template-columns: 1fr;
   }
   aside {
-    order: 1;
     overflow: auto;
   }
 }

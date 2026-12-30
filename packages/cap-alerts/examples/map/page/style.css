@@ -1,85 +1,7 @@
-:root {
-  color-scheme: light dark;
-  --line: light-dark(#d8dee4, #3a424b);
-  --soft: light-dark(#5b6672, #a2adb8);
-  --panel: light-dark(#ffffff, #1c2127);
-  --warning: light-dark(#8a4b00, #f2b36b);
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  height: 100dvh;
-  margin: 0;
-}
-aside {
-  min-height: 0;
-  overflow: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
-}
-aside > * {
-  display: block;
-  padding: 10px 14px;
-}
-aside > section {
-  border-top: 1px solid var(--line);
-}
-h1 {
-  margin: 0;
-  font-size: 18px;
-}
-h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
-}
-p {
-  margin: 4px 0;
-}
-button {
-  font: inherit;
-}
-details {
-  font-size: 12px;
-}
-summary {
-  cursor: pointer;
-}
-details ul {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-details li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding-bottom: 2px;
-}
-details canvas {
-  flex: none;
-  /* As light as the map, which the colors are for. */
-  background: #ffffff;
-  border-radius: 3px;
-}
-.hint {
-  color: var(--soft);
-  font-size: 12px;
-}
-.warning,
-[data-status="failed"],
-#error {
+@import "../../../../../examples/shared/panel.css";
+
+[data-status="failed"] {
   color: var(--warning);
-}
-article + article {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
 }
 article p {
   overflow-wrap: anywhere;
@@ -89,10 +11,6 @@ article .label {
 }
 article .text {
   white-space: pre-wrap;
-}
-main {
-  position: relative;
-  min-width: 0;
 }
 .banner {
   position: absolute;
@@ -108,17 +26,4 @@ main {
   border-radius: 4px;
   transform: translateX(-50%);
   pointer-events: none;
-}
-leaflet-map {
-  display: block;
-  height: 100%;
-}
-@media (max-width: 720px) {
-  body {
-    grid-template-rows: 60dvh 40dvh;
-    grid-template-columns: 1fr;
-  }
-  aside {
-    order: 1;
-  }
 }

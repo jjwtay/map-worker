@@ -1,6 +1,7 @@
 /** Sets of colors from files with SLD, which people drop on the map. */
 import { stylesOf } from "@map-worker/sld";
 
+import { element } from "../../../../../examples/shared/page/index.js";
 import type { ColorSet } from "./countries.js";
 
 export const isStyleFile = ({ name }: File): boolean => /\.sld$/i.test(name);
@@ -30,20 +31,10 @@ export async function colorsOf(file: File): Promise<readonly FileColors[]> {
 
 /** Says what is not drawn as the file says. */
 export function reportList(reports: readonly string[]): HTMLDetailsElement {
-  const [details, summary, list] = [
-    document.createElement("details"),
-    document.createElement("summary"),
-    document.createElement("ul"),
-  ];
-  summary.textContent = `Not as in the file: ${reports.length}`;
-  list.append(
-    ...reports.map((report) => {
-      const item = document.createElement("li");
-      item.textContent = report;
-      return item;
-    }),
+  return element(
+    "details",
+    { className: "reports" },
+    element("summary", {}, `Not as in the file: ${reports.length}`),
+    element("ul", {}, ...reports.map((report) => element("li", {}, report))),
   );
-  details.className = "reports";
-  details.append(summary, list);
-  return details;
 }

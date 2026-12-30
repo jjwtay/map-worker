@@ -1,25 +1,27 @@
 /** Shapefiles on a map of `@mapez/leaflet-wc`. A web worker reads and draws them. */
 import "leaflet/dist/leaflet.css";
-import { type BoundingBox, MapWorker } from "@map-worker/core";
+import { MapWorker } from "@map-worker/core";
 import { shapefile, type ShapefileContract, type ShapefileLayer } from "@map-worker/shapefile";
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
 
+import {
+  errorsIn,
+  find,
+  legendOf,
+  takeFiles,
+  zoomTo,
+} from "../../../../../examples/shared/page/index.js";
 import { colorPicker } from "./color-picker.js";
 import { COLOR_SETS, COUNTRY_LAYER, shortened } from "./countries.js";
-import { onDrop } from "./drop.js";
-import { find } from "./find.js";
 import { showFound } from "./found.js";
 import { LayerList } from "./layer-list.js";
-import { legendOf } from "./legend.js";
 import { FIRST_LAYERS } from "./natural-earth.js";
 import { layersOf } from "./own-files.js";
 import { colorsOf, type FileColors, isStyleFile, reportList } from "./style-files.js";
 
 /** How often to ask how much was read, in milliseconds. */
 const EVERY = 500;
-/** Web mercator ends here. */
-const HIGHEST = 85;
 
 defineLeafletElements();
 
@@ -28,14 +30,8 @@ const countries = find("#countries", WMSWorkerLayerElement);
 const map = find("#map", MapElement);
 const errorOutput = find("#error", HTMLOutputElement);
 const found = find("#found", HTMLElement);
-const input = find("#files", HTMLInputElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 const moduleUrl = (path: string): URL => new URL(path, document.baseURI);
 const worker = new MapWorker();
@@ -62,7 +58,7 @@ const list: LayerList = new LayerList(find("#layers", HTMLElement), () => {
 });
 
 function addLegend(name: string): void {
-  legendOf(maps, name)
+  legendOf(maps, { layer: name })
     .then((legend) => list.append(name, legend))
     .catch(showError);
 }
@@ -76,7 +72,7 @@ let fileColors: readonly FileColors[] = [];
 async function choose(name: string): Promise<void> {
   colors = name;
   countries.styles = name;
-  const legend = await legendOf(maps, COUNTRY_NAME, name);
+  const legend = await legendOf(maps, { layer: COUNTRY_NAME, style: name });
   // Another one can have been chosen in the meantime.
   if (colors === name) {
     legend.open = countryLegend?.open ?? true;
@@ -111,16 +107,6 @@ for (const { layer, bytes, hint } of FIRST_LAYERS) {
 tiles.client = maps;
 countries.client = maps;
 
-function zoomTo([west, south, east, north]: BoundingBox): void {
-  map.leaflet?.fitBounds(
-    [
-      [Math.max(-HIGHEST, south), west],
-      [Math.min(HIGHEST, north), east],
-    ],
-    { maxZoom: 14 },
-  );
-}
-
 /** The files of the user that are still loading. The map goes to each once it is there. */
 const waiting = new Set<string>();
 
@@ -128,7 +114,7 @@ shapes.on("message", ({ layer, status }) => {
   list.show(layer, status);
   if (status.type !== "loading" && waiting.delete(layer) && status.type === "loaded") {
     if (status.bbox !== undefined) {
-      zoomTo(status.bbox);
+      zoomTo(map, status.bbox, { maxZoom: 14 });
     }
   }
 });
@@ -189,20 +175,25 @@ function addAllColors(files: readonly File[]): void {
   }
 }
 
-function open(files: Iterable<File>): void {
+function open(files: readonly File[]): void {
   errorOutput.value = "";
-  const all = [...files];
-  const colorFiles = all.filter(isStyleFile);
+  const colorFiles = files.filter(isStyleFile);
   addAllColors(colorFiles);
-  const layers = layersOf(all);
+  const layers = layersOf(files);
   if (layers.length === 0 && colorFiles.length === 0) {
     showError(new Error("There is no .shp, no zip and no .sld among these files"));
   }
   add(layers).catch(showError);
 }
 
-onDrop(find("#drop", HTMLElement), open);
-find("#open", HTMLButtonElement).addEventListener("click", () => input.click());
+takeFiles(
+  {
+    target: find("#drop", HTMLElement),
+    button: find("#open", HTMLButtonElement),
+    input: find("#files", HTMLInputElement),
+  },
+  open,
+);
 find("#example", HTMLButtonElement).addEventListener("click", () => {
   errorOutput.value = "";
   fetch(moduleUrl("./economy.sld"))
@@ -213,11 +204,6 @@ find("#example", HTMLButtonElement).addEventListener("click", () => {
       addAllColors([new File([await response.blob()], "economy.sld")]);
     })
     .catch(showError);
-});
-input.addEventListener("change", () => {
-  open(input.files ?? []);
-  // So that the same files can be chosen again.
-  input.value = "";
 });
 
 // The element itself gets the clicks of the browser, which do not say where on the map they are.

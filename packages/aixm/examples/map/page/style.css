@@ -1,84 +1,24 @@
+@import "../../../../../examples/shared/panel.css";
+
 :root {
-  color-scheme: light dark;
-  --line: light-dark(#d8dee4, #3a424b);
   --ink: light-dark(#191919, #efefef);
-  --soft: light-dark(#5b6672, #a2adb8);
-  --panel: light-dark(#ffffff, #1c2127);
-  --warning: light-dark(#8a4b00, #f2b36b);
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-}
-* {
-  box-sizing: border-box;
-}
-[hidden] {
-  display: none !important;
 }
 body {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  height: 100dvh;
-  margin: 0;
   color: var(--ink);
-}
-aside {
-  min-height: 0;
-  overflow: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
-}
-aside > * {
-  display: block;
-  padding: 10px 14px;
-}
-aside > section {
-  border-top: 1px solid var(--line);
-}
-h1 {
-  margin: 0;
-  font-size: 18px;
-}
-p {
-  margin: 4px 0;
-}
-button {
-  font: inherit;
 }
 output {
   display: block;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.hint,
-small,
 #status {
   color: var(--soft);
   font-size: 12px;
-}
-#error {
-  color: var(--warning);
-}
-summary {
-  cursor: pointer;
 }
 aside ul {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.legend li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding-top: 2px;
-  font-size: 12px;
-}
-.legend canvas {
-  flex: none;
-  /* As light as the map, which the colors are for. */
-  background: #ffffff;
-  border-radius: 3px;
 }
 label {
   display: flex;
@@ -133,18 +73,9 @@ details {
 main {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   min-height: 0;
 }
-main.dropping {
-  outline: 4px dashed #1757ac;
-  outline-offset: -8px;
-}
-main.dropping > * {
-  opacity: 0.6;
-}
 leaflet-map {
-  display: block;
   flex: 1;
   min-height: 0;
 }
@@ -158,14 +89,9 @@ leaflet-map {
 }
 h2 {
   margin: 0;
-  font-size: 14px;
 }
 @media (max-width: 720px) {
   body {
     grid-template-rows: 65dvh 35dvh;
-    grid-template-columns: 1fr;
-  }
-  aside {
-    order: 1;
   }
 }

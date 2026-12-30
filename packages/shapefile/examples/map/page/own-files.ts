@@ -21,12 +21,11 @@ function layerOf(title: string, data: File | readonly File[], path?: string) {
 
 /** One for each zip, and one for each `.shp` with the files beside it. */
 export function layersOf(
-  files: Iterable<File>,
+  files: readonly File[],
 ): readonly (ShapefileLayer & { readonly title: string })[] {
-  const all = [...files];
-  const loose = all.filter(({ name }) => !/\.zip$/i.test(name));
+  const loose = files.filter(({ name }) => !/\.zip$/i.test(name));
   return [
-    ...all.filter((file) => !loose.includes(file)).map((file) => layerOf(file.name, file)),
+    ...files.filter((file) => !loose.includes(file)).map((file) => layerOf(file.name, file)),
     ...loose
       .filter(({ name }) => /\.shp$/i.test(name))
       .map(({ name }) => layerOf(name, loose, nameOf(name))),

@@ -1,57 +1,17 @@
-:root {
-  color-scheme: light dark;
-  --line: light-dark(#d8dee4, #3a424b);
-  --soft: light-dark(#5b6672, #a2adb8);
-  --panel: light-dark(#ffffff, #1c2127);
-  --warning: light-dark(#8a4b00, #f2b36b);
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  height: 100dvh;
-  margin: 0;
-}
-aside {
-  min-height: 0;
-  overflow: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
-}
-aside > * {
-  display: block;
-  padding: 10px 14px;
-}
-aside > section {
-  border-top: 1px solid var(--line);
-}
-h1 {
-  margin: 0;
-  font-size: 18px;
-}
-p {
-  margin: 4px 0;
-}
-button {
-  font: inherit;
-}
+@import "../../../../../examples/shared/panel.css";
+
 #layers {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-#layers li {
+#layers > li {
   padding-bottom: 8px;
 }
 #layers label {
   overflow-wrap: anywhere;
 }
-#layers li > button {
+#layers > li > button {
   float: right;
   margin-left: 8px;
   font-size: 12px;
@@ -64,29 +24,10 @@ details {
   padding-left: 22px;
   font-size: 12px;
 }
-summary {
-  cursor: pointer;
-}
-details ul {
+.reports ul {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-}
-#layers details li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding-bottom: 2px;
-}
-details canvas {
-  flex: none;
-  /* As light as the map, which the colors are for. */
-  background: #ffffff;
-  border-radius: 3px;
-}
-details ul.plain {
-  display: flex;
-  gap: 4px;
 }
 #layers .colors {
   display: block;
@@ -96,29 +37,15 @@ select {
   max-width: 100%;
   font: inherit;
 }
-#layers .reports li {
+.reports li {
+  padding-bottom: 2px;
   overflow-wrap: anywhere;
 }
 .hint button {
   font-size: 12px;
 }
-.hint,
-small {
-  color: var(--soft);
-  font-size: 12px;
-}
-[data-status="failed"] small,
-#error {
+[data-status="failed"] small {
   color: var(--warning);
-}
-article + article {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
 }
 dl {
   display: grid;
@@ -133,28 +60,4 @@ dt {
 dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-main {
-  position: relative;
-  min-width: 0;
-}
-main.dropping {
-  outline: 4px dashed #0369a1;
-  outline-offset: -8px;
-}
-main.dropping > * {
-  opacity: 0.6;
-}
-leaflet-map {
-  display: block;
-  height: 100%;
-}
-@media (max-width: 720px) {
-  body {
-    grid-template-rows: 60dvh 40dvh;
-    grid-template-columns: 1fr;
-  }
-  aside {
-    order: 1;
-  }
 }
