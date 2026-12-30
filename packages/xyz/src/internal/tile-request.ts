@@ -1,5 +1,5 @@
 import { checkDrawOptions, type DrawOptions } from "@map-worker/core/protocol";
-import { findTile, type Tile, tileBox, type TileGrid, tilesAround } from "@wmts-ts/grid";
+import { findTile, type Tile, tileBox, type TileGrid, tileImage, tilesAround } from "@wmts-ts/grid";
 
 import type { GetTileOptions } from "../types.js";
 import type { Around } from "./messages.js";
@@ -22,20 +22,12 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
     ...rest
   } = options;
   checkDrawOptions({ ...rest, layers, styles });
-  const { pixelRatio = 1 } = rest;
-  const bbox = tileBox(grid, options);
-  // `tileBox` throws when there is no such tile.
-  const [width, height] = findTile(grid, options)?.level.tileSize ?? [0, 0];
-  const pixels = (size: number): number => Math.max(1, Math.round(size * pixelRatio));
   return {
     ...rest,
     layers,
     ...(style !== undefined && { styles: [style] }),
     ...(styles !== undefined && { styles }),
-    crs: grid.crs,
-    bbox,
-    width: pixels(width),
-    height: pixels(height),
+    ...tileImage(grid, options, rest.pixelRatio),
   };
 }
 

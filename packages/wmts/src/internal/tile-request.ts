@@ -5,7 +5,7 @@ import {
   type InfoJob,
   MapWorkerError,
 } from "@map-worker/core/protocol";
-import { findTile, type Tile, tileBox, type TileGrid, tilesAround } from "@wmts-ts/grid";
+import { findTile, type Tile, tileBox, type TileGrid, tileImage, tilesAround } from "@wmts-ts/grid";
 
 import type { GetFeatureInfoOptions, GetTileOptions } from "../types.js";
 import type { Around } from "./messages.js";
@@ -29,20 +29,12 @@ export function tileRequest(grid: TileGrid, options: GetTileOptions): DrawOption
     ...rest
   } = options;
   checkDrawOptions({ ...rest, layers, styles });
-  const { pixelRatio = 1 } = rest;
-  const bbox = tileBox(grid, options);
-  // `tileBox` throws when there is no such tile.
-  const [width, height] = findTile(grid, options)?.level.tileSize ?? [0, 0];
-  const pixels = (size: number): number => Math.max(1, Math.round(size * pixelRatio));
   return {
     ...rest,
     layers,
     ...(style !== undefined && { styles: [style] }),
     ...(styles !== undefined && { styles }),
-    crs: grid.crs,
-    bbox,
-    width: pixels(width),
-    height: pixels(height),
+    ...tileImage(grid, options, rest.pixelRatio),
   };
 }
 
@@ -66,7 +58,7 @@ export function infoJob(grid: TileGrid, options: GetFeatureInfoOptions): InfoJob
   const { queryLayers, infoFormat, featureCount = 1, i, j, ...tile } = options;
   const map = tileRequest(grid, tile);
   checkInfoOptions({ queryLayers, featureCount });
-  const [width, height] = findTile(grid, tile)?.level.tileSize ?? [0, 0];
+  const { width, height } = tileImage(grid, tile);
   const pixel = { i: pixelOf(i, width, map.width), j: pixelOf(j, height, map.height) };
   if (Number.isNaN(pixel.i) || Number.isNaN(pixel.j)) {
     const message = `The pixel ${i}, ${j} is not in a tile of ${width}×${height}`;
