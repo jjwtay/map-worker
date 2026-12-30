@@ -13,15 +13,22 @@ const MOST_WORLDS = 50;
 /** The same map, on which the longitudes are those of another copy of the world. */
 function turned(projection: Projection, turns: number): Projection {
   const by = WORLD * turns;
+  // Moving longitudes would put -180 degrees on the wrong side of the gap that some maps have there.
+  const width = projection.project(by, 0)[0] - projection.project(0, 0)[0];
   return {
     ...projection,
-    project: (longitude, latitude) => projection.project(longitude + by, latitude),
+    project: (longitude, latitude) => {
+      const [x, y] = projection.project(longitude, latitude);
+      return [x + width, y];
+    },
     unproject: (x, y) => {
       const place = projection.unproject(x, y);
       return place && [place[0] - by, place[1]];
     },
-    projectBox: ([west, south, east, north]) =>
-      projection.projectBox([west + by, south, east + by, north]),
+    projectBox: (box) => {
+      const [west, south, east, north] = projection.projectBox(box);
+      return [west + width, south, east + width, north];
+    },
     unprojectBox: (box) => {
       const [west, south, east, north] = projection.unprojectBox(box);
       return [west - by, south, east - by, north];
