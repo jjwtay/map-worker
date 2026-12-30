@@ -7,23 +7,30 @@ Proposed on December 30, 2026. The [decisions](#decisions) are open and are disc
 Every layer plugin draws its layers in every projection that proj4js has, and what is at a click is right too. The projections come through `@mapez/mapi-proj4`, and never from proj4js itself.
 
 ```ts
-const maps = { crs: ["EPSG:3395", "EPSG:5041"], projections: "/projections.js" };
-const storms = await worker.use(kml({ ...maps, url: "/kml.js", layers }));
-const countries = await worker.use(shapefile({ ...maps, url: "/shapefile.js", layers: others }));
+const projections = "/projections.js";
+const storms = await worker.use(kml({ projections, url: "/kml.js", layers }));
+const countries = await worker.use(
+  shapefile({ projections, url: "/shapefile.js", layers: others }),
+);
 ```
 
 ```ts
-// projections.ts, a module of the application
+// projections.ts, a module of the application, and the only place that lists them
 import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { Projections } from "@map-worker/toolkit";
 
 const DEFINITIONS: Readonly<Record<string, string>> = {
   "EPSG:3395": "+proj=merc +datum=WGS84 +units=m",
+  "EPSG:5041": "EPSG:5041",
+  "EPSG:5042": "EPSG:5042",
 };
+export const crs = Object.keys(DEFINITIONS);
 const projections: Projections = (definition) =>
   new Proj4Projection(DEFINITIONS[definition] ?? definition);
 export default projections;
 ```
+
+An application that changes its projection while it runs reads the capabilities, as those of any other server, and keeps the layers that have the new one. The plugins load nothing again for that, since each request names its system.
 
 `EPSG:3857` and `EPSG:4326` stay built in. Maps in them look as before, except where [the decisions](#decisions) say so.
 
@@ -55,7 +62,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 
 **In the toolkit,** for all plugins:
 
-- **The options `crs` and `projections`,** checked when the plugin starts. A system that the module does not know is an error at once, with its name.
+- **The option `projections`,** whose module lists the systems. Each layer has all of them, and so do the capabilities of WMS and WMTS. A system that the module does not know is an error when the plugin starts, with its name.
 - **Lines that bend.** A long line gets positions in between, only as many as can be seen, and none on maps where it stays straight.
 - **Which way north is** at a place on the map. The wind barbs of `avwx`, the holdings and localizers of `aixm` and the icons with a heading in `kml` turn by it. Texts stay upright.
 - **What is past 180°.** The stores are asked for the other side as well, and it is drawn a world further.
@@ -69,23 +76,25 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 - **The edge of each projection** in `mapi-proj4`: the meridian where the map is cut, or a circle around its middle, from the table above.
 - **How many meters a unit has.** Many systems of the USA are in feet, and the scale of a map is wrong by a factor of 3.3 without it.
 
+**In `wmts-ts`:** the tile grids of OGC for these systems, since WMTS needs one for each. `@wmts-ts/grid` only has web mercator and those of NASA for `EPSG:3413` and `EPSG:3031`. WMS needs none.
+
 ## Decisions
 
-Each has what I recommend.
+Those that are open have what I recommend.
 
-1. **How an application names the systems: open.** Two options in each plugin, `crs` and `projections`, as [above](#goal). The core stays without projections, and `projections` is the option that `shapefile` has already for its files.
+1. **How an application names the systems: decided.** In one module, for all plugins, as [above](#goal). A new one is one more line there. The core stays without projections. The module is the one that `shapefile` has already for its files. The systems are known when the application starts.
 2. **What a line between two positions is: open.** Straight in degrees, as GeoJSON defines it, so that a parallel is a curve at the pole. The other ways are straight on the map, as today, or the shortest way over the earth. `EPSG:3857` stays as it is.
 3. **Shapes at the edge of a projection: open.** They are cut there, with `@mapez/geometry`. It would be the first dependency of the toolkit.
 4. **Past 180° in `EPSG:3857` and `EPSG:4326`: open.** They get it too. An image over the Pacific then has both sides, where one is empty today.
 5. **The outline at 180°: open.** It is left out where files only cut a shape there, on all maps where 180° is not the edge. The areas of `avwx` do that already.
-6. **The first release: open.** 0.19.0 after the third step, with Mercator, the poles and conic maps, and the rest in 0.20.0.
+6. **The first release: decided.** 0.19.0 has `EPSG:3395`, `EPSG:5041` and `EPSG:5042`, besides `EPSG:3857` and `EPSG:4326`, after the third step. The rest can come in 0.20.0.
 
 ## Order
 
-1. **The two options, other Mercator maps, and what is past 180°.**
+1. **The option, other Mercator maps, and what is past 180°.**
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions.
 3. **Images on the ground in `kml`,** and outdated images by system.
-4. **`@mapez/geometry`, the edges and the units** in MapEZ. It can be done at the same time as the steps before, in a session there.
+4. **`@mapez/geometry`, the edges and the units** in MapEZ, and the tile grids in `wmts-ts`. They can be done at the same time as the steps before, in sessions there.
 5. **Cutting at the edge,** which finishes all the others.
 6. **A demo with several maps,** such as the poles, with `@mapez/leaflet-proj4`. The guide, and a `DESIGN.md` in place of this plan.
 
@@ -101,5 +110,4 @@ Each has what I recommend.
 
 - **Data that is not in WGS 84.** Files are converted when they are read, as now, and only `shapefile` has other systems.
 - **Heights,** which come with [the 3D globes](PLAN.md#3-3d-globes).
-- **Tile grids for more systems.** `@wmts-ts/grid` has those of NASA for both poles, and an application can write its own. Those of OGC, such as for `EPSG:3395` and `EPSG:5041`, belong in `wmts-ts`.
 - **Faster projecting of many positions,** which is [an issue of MapEZ](https://github.com/jjwtay/MapEZ/issues/21) and stops nothing here.
