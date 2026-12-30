@@ -8,6 +8,7 @@ export default class ToldCache extends Map<string, CachedImage> implements Image
     super();
     const { postMessage } = BroadcastChannel.prototype;
     this.#tell = postMessage.bind(new BroadcastChannel(channel));
+    this.#tell("loaded");
   }
 
   override get(key: string): CachedImage | undefined {

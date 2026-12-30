@@ -115,8 +115,10 @@ describe("drawLater", () => {
     channel.addEventListener("message", ({ data }) => told.push(data));
     const cache = { url: urlOf("told-cache"), options: { channel: name } };
     const { client } = await start({ cache });
+    // Nothing waits for a cache, so what is drawn before it is there is not kept.
+    await vi.waitFor(() => expect(told.splice(0)).toEqual(["loaded"]), { timeout: 5000 });
     await client.later("slow", 1);
-    await vi.waitFor(() => expect(told).toEqual(["set ahead"]));
+    await vi.waitFor(() => expect(told).toEqual(["set ahead"]), { timeout: 5000 });
     await client.later("slow", 1);
     await wait(300);
     expect(told).toEqual(["set ahead"]);
