@@ -2,6 +2,7 @@
 import type { Scale, Size } from "../drawing-types.js";
 import type { SymbolReport } from "../symbol-types.js";
 import { projectionOf } from "./projection.js";
+import { boxAround, TakenRoom } from "./taken-room.js";
 
 const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -15,41 +16,24 @@ const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
 export function thinned(
   reports: Iterable<SymbolReport>,
   scale: Scale,
-  { width, height }: Size,
+  size: Size,
   preferred: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const { project } = projectionOf(scale);
   const { resolution } = scale;
   const all = [...reports].toSorted(byName);
   const chosen = new Set<string>();
-  /** What is chosen, in cells of the size of a box: only the cells around one can have a neighbor. */
-  const cells = new Map<string, (readonly [x: number, y: number])[]>();
+  const taken = new TakenRoom(size);
   for (const { id, geometry } of [
     ...all.filter((report) => preferred.has(report.id)),
     ...all.filter((report) => !preferred.has(report.id)),
   ]) {
     const [longitude = 0, latitude = 0] = geometry.coordinates;
-    const place = project(longitude, latitude);
-    const [x, y] = [place[0] / resolution, place[1] / resolution];
-    const [column, row] = [Math.floor(x / width), Math.floor(y / height)];
-    const isCovered = [-1, 0, 1].some((right) =>
-      [-1, 0, 1].some((up) =>
-        cells
-          .get(`${column + right} ${row + up}`)
-          ?.some(
-            ([otherX, otherY]) => Math.abs(otherX - x) < width && Math.abs(otherY - y) < height,
-          ),
-      ),
-    );
-    if (!isCovered) {
+    const [x, y] = project(longitude, latitude);
+    const box = boxAround(x / resolution, y / resolution, size);
+    if (taken.isFree(box)) {
       chosen.add(id);
-      const key = `${column} ${row}`;
-      const cell = cells.get(key);
-      if (cell === undefined) {
-        cells.set(key, [[x, y]]);
-      } else {
-        cell.push([x, y]);
-      }
+      taken.add(box);
     }
   }
   return chosen;

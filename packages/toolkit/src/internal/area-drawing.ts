@@ -1,12 +1,11 @@
-/** Draws areas with their texts, and finds those at a pixel. */
+/** Draws areas, and finds those at a pixel. */
 import { yieldToMessages } from "@map-worker/core/plugin";
 
 import type { AreaReport, Pixel } from "../drawing-types.js";
 import type { DrawnReport } from "../live-types.js";
 import { paintArea } from "./area-paint.js";
-import { contextOf, pixelsOf } from "./canvas.js";
-import { drawLabel, labelSize } from "./label.js";
-import type { Labels } from "./label-layout.js";
+import { type Context, contextOf, pixelsOf } from "./canvas.js";
+import { labelSize } from "./label.js";
 import { isAreaGeometry } from "./label-place.js";
 import { CLICK_TOLERANCE } from "./renderer.js";
 import type { DrawingView } from "./view.js";
@@ -59,13 +58,12 @@ export function reachOf(reports: Iterable<AreaReport>): number {
   return reach + 1;
 }
 
-/** Draws reports, the first at the bottom, and over them the texts that have a place. */
+/** Draws reports on a new canvas, the first at the bottom. */
 export async function drawAreas(
   reports: readonly DrawnReport<AreaReport>[],
   view: DrawingView,
-  labels: Labels,
   signal: AbortSignal,
-): Promise<OffscreenCanvas> {
+): Promise<Context> {
   const { width, height, pixelRatio } = view;
   const context = contextOf(width, height);
   for (const [index, drawn] of reports.entries()) {
@@ -78,14 +76,7 @@ export async function drawAreas(
     paintArea(context, style, paths, pixelRatio);
   }
   context.setLineDash([]);
-  const toPixel = pixelsOf(view);
-  for (const { report } of reports) {
-    const place = labels.get(report.id);
-    if (place !== undefined) {
-      drawLabel(context, report.style, toPixel(...place), pixelRatio);
-    }
-  }
-  return context.canvas;
+  return context;
 }
 
 /** The ids of the reports at a pixel, the topmost first. */

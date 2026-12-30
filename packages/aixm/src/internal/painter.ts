@@ -1,14 +1,16 @@
 /** Draws a layer: areas and lines, their edges, symbols over them, and the texts of all. */
 import {
+  areaLabel,
   areaPainter,
-  drawLabel,
+  drawLabels,
   type DrawingView,
-  labelSize,
+  type MapLabel,
   type Painter,
   type Pixel,
-  pixelsOf,
+  placeLabels,
   projectionOf,
   Scales,
+  symbolLabel,
   symbolPainter,
 } from "@map-worker/toolkit/drawing";
 import type { DrawnReport } from "@map-worker/toolkit/live";
@@ -17,21 +19,19 @@ import { drawEdges } from "./edges.js";
 import { MARK_ROOM, markShapes, markSymbols, ringOf } from "./marks.js";
 import type { AixmReport, PointReport, ShapeReport } from "./reports.js";
 import { denominatorOf } from "./scales.js";
-import { placeTexts, type TextOwner } from "./texts.js";
 
 type Drawn<R extends AixmReport> = DrawnReport<R>;
 
 const isPoint = (report: AixmReport): report is PointReport => report.draws === "symbol";
 const isShape = (report: AixmReport): report is ShapeReport => report.draws === "shape";
 
-/** The place of a symbol, and where its image is around it. */
-function ownerOf(report: PointReport | ShapeReport): TextOwner {
+/** The text of a report. Those of areas and lines go after those of all symbols. */
+function labelOf(report: PointReport | ShapeReport): MapLabel {
   const { id } = report;
   if (isShape(report)) {
-    // After all symbols.
-    return { id, text: report.chart.text, order: 1, label: report.label };
+    return { ...areaLabel({ id, style: report.chart, label: report.label }), order: 1 };
   }
-  const { size, anchor = [size.width / 2, size.height / 2], rank, text } = report;
+  const { size, anchor = [size.width / 2, size.height / 2], rank, text, color } = report;
   const [longitude = 0, latitude = 0] = report.geometry.coordinates;
   const [x, y] = anchor;
   const ring = ringOf(report);
@@ -43,13 +43,7 @@ function ownerOf(report: PointReport | ShapeReport): TextOwner {
         ring.y + ring.radius,
       ] as const)
     : ([-x, -y, size.width - x, size.height - y] as const);
-  return {
-    id,
-    text,
-    order: -rank,
-    at: [longitude, latitude],
-    box,
-  };
+  return symbolLabel({ id, text, color, order: -rank, at: [longitude, latitude], box });
 }
 
 /**
@@ -59,7 +53,7 @@ function ownerOf(report: PointReport | ShapeReport): TextOwner {
  */
 export function aixmPainter(largestOf: (type: string) => number): Painter<AixmReport> {
   const [areas, symbols] = [areaPainter(), symbolPainter()];
-  let shown: readonly (PointReport | ShapeReport)[] = [];
+  let labels: readonly { readonly report: AixmReport; readonly label: MapLabel }[] = [];
   let reach = 0;
   const isDrawnAt = (denominator: number) => {
     const known = new Map<string, boolean>();
@@ -70,20 +64,20 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
     };
   };
   const texts = new Scales((scale) => {
-    const meters = scale.resolution * projectionOf(scale).meters;
+    const isDrawn = isDrawnAt(denominatorOf(scale.resolution * projectionOf(scale).meters));
+    const drawn = labels.filter(({ report }) => isDrawn(report));
     return {
-      isDrawn: isDrawnAt(denominatorOf(meters)),
-      places: placeTexts(
-        shown.filter(isDrawnAt(denominatorOf(meters))).map(ownerOf),
+      isDrawn,
+      spots: placeLabels(
+        drawn.map(({ label }) => label),
         scale,
-        labelSize,
       ),
     };
   });
 
   /** What is drawn at a scale, by how it is drawn. */
   const partsOf = (reports: readonly Drawn<AixmReport>[], view: DrawingView) => {
-    const { isDrawn, places } = texts.of(view);
+    const { isDrawn, spots } = texts.of(view);
     const shapes: Drawn<ShapeReport>[] = [];
     const points: Drawn<PointReport>[] = [];
     for (const { wkb, report } of reports) {
@@ -93,20 +87,20 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         points.push({ wkb, report });
       }
     }
-    return { shapes, points, places };
+    return { shapes, points, spots };
   };
 
   return {
     show: (reports) => {
       const all = [...reports];
       const [shapes, points] = [all.filter(isShape), all.filter(isPoint)];
-      shown = [...shapes, ...points];
+      labels = [...shapes, ...points].map((report) => ({ report, label: labelOf(report) }));
       areas.show(shapes);
       symbols.show(points);
       texts.clear();
       reach = Math.max(areas.reach(), symbols.reach()) + MARK_ROOM;
-      for (const report of shown) {
-        const { width, height } = labelSize(isShape(report) ? report.chart.text : report.text);
+      for (const { report, label } of labels) {
+        const { width, height } = label.size;
         // Beside a symbol, a text begins where the symbol ends.
         const from = isPoint(report)
           ? Math.max(report.size.width, report.size.height) + MARK_ROOM
@@ -116,7 +110,7 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
     },
     reach: () => reach,
     draw: async (reports, view, signal) => {
-      const { shapes, points, places } = partsOf(reports, view);
+      const { shapes, points, spots } = partsOf(reports, view);
       const canvas = await areas.draw(shapes, view, signal);
       const context = canvas.getContext("2d");
       if (context === null) {
@@ -140,18 +134,11 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         points.map(({ report }) => report),
         view,
       );
-      const toPixel = pixelsOf(view);
-      const { pixelRatio } = view;
-      for (const { report } of [...shapes, ...points]) {
-        const place = places.get(report.id);
-        if (place !== undefined) {
-          const { at, x, y } = place;
-          const label = isShape(report) ? report.chart : report;
-          const [left, top] = toPixel(...at);
-          const pixel = [left + x * pixelRatio, top + y * pixelRatio] as const;
-          drawLabel(context, label, pixel, pixelRatio);
-        }
-      }
+      const drawn = [
+        ...shapes.map(({ report: { id, chart } }) => ({ ...chart, id })),
+        ...points.map(({ report }) => report),
+      ];
+      drawLabels(context, drawn, spots, view);
       return canvas;
     },
     idsAt: (reports, view, pixel: Pixel) => {
