@@ -35,10 +35,13 @@ async function load(content: string, onPiece: (file: LoadedFile) => void = () =>
     /** The fields after those that each file has. */
     fields: fields.slice(3).map(({ name, type }) => `${name}: ${type}`),
     first: fields.slice(0, 3).map(({ name }) => name),
-    properties: features.map(({ properties }) => {
-      const { node: _node, name: _name, description: _description, ...others } = properties;
-      return others;
-    }),
+    /** Only made when a test asks for them, since a file can have very many. */
+    get properties() {
+      return features.map(({ properties }) => {
+        const { node: _node, name: _name, description: _description, ...others } = properties;
+        return others;
+      });
+    },
   };
 }
 
