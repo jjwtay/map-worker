@@ -269,6 +269,17 @@ describe("a map with room beside the earth", () => {
     expect([west > 340, east < 375]).toEqual([true, true]);
   });
 
+  it.each([0, 150, -90])("has positions at both edges with %d degrees in the middle", (middle) => {
+    const map = from(`+proj=moll +lon_0=${middle} +datum=WGS84`);
+    for (const longitude of [middle - 180, middle + 180]) {
+      const [x, y] = map.project(longitude, 40);
+      const [back, latitude] = map.unproject(x, y) ?? [];
+      // Both edges are the same meridian, and it can be found as the one or the other.
+      expect(Math.abs((((back ?? NaN) - longitude + 540) % 360) - 180)).toBeLessThan(1e-6);
+      expect(latitude).toBeCloseTo(40, 6);
+    }
+  });
+
   it("looks everywhere for a box that it cannot show", () => {
     const globe = from("+proj=ortho +lat_0=0 +lon_0=0 +datum=WGS84");
     expect(globe.project(180, 0).every(Number.isFinite)).toBe(false);

@@ -57,6 +57,7 @@ function repeated({
     return [place[0] + 360 * worlds, place[1]];
   };
   if (isStraight(project, worldWidth)) {
+    // Such a map is even along x, so only the latitude has to be asked for.
     const straight = (x: number, y: number): Position | undefined => {
       const place = positionOf(greenwich, y);
       return place && [((x - greenwich) / worldWidth) * 360, place[1]];
