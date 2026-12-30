@@ -11,6 +11,9 @@ const CODES = {
   area: { whole: 3, part: undefined },
 } as const;
 
+/** The geometry of several lines, of which there are none. */
+export const NO_LINES: Uint8Array = Uint8Array.of(1, CODES.line.whole, 0, 0, 0, 0, 0, 0, 0);
+
 /** Lists of positions that are collected for one geometry. */
 export class Lines {
   readonly #positions: number[] = [];

@@ -4,6 +4,8 @@ import { yieldToMessages } from "@map-worker/core/plugin";
 import type { Shape } from "../store-types.js";
 import { contextOf, pixelsOf } from "./canvas.js";
 import type { Look } from "./look.js";
+import { outlinesOf } from "./outline.js";
+import { penOf } from "./pen.js";
 import type { DrawingView } from "./view.js";
 import { isArea, isPoint, walkWkb } from "./wkb.js";
 
@@ -17,17 +19,20 @@ type Path = Pick<CanvasPath, "moveTo" | "lineTo" | "closePath" | "arc">;
 /** Makes the function that adds a geometry to a path, in the pixels of an image. */
 function tracer(view: DrawingView): (path: Path, wkb: Uint8Array, radius: number) => void {
   const toPixel = pixelsOf(view);
-  return (path, wkb, radius) =>
+  const pen = penOf(view);
+  return (path, wkb, radius) => {
+    const visit = (x: number, y: number): void => path.lineTo(x, y);
     walkWkb(wkb, {
       point: (longitude, latitude) => {
         const [x, y] = toPixel(longitude, latitude);
         path.moveTo(x + radius, y);
         path.arc(x, y, radius, 0, 2 * Math.PI);
       },
-      begin: (longitude, latitude) => path.moveTo(...toPixel(longitude, latitude)),
-      lineTo: (longitude, latitude) => path.lineTo(...toPixel(longitude, latitude)),
+      begin: (longitude, latitude) => path.moveTo(...pen.begin(longitude, latitude)),
+      lineTo: (longitude, latitude) => pen.lineTo(longitude, latitude, visit),
       close: () => path.closePath(),
     });
+  };
 }
 
 const hasInside = (wkb: Uint8Array): boolean => isArea(wkb) || isPoint(wkb);
@@ -50,8 +55,10 @@ export async function drawShapes(
   const { width, height, pixelRatio } = view;
   const context = contextOf(width, height);
   const trace = tracer(view);
+  const outlineIn = outlinesOf(view);
   let before: Look | undefined;
-  for (const [index, { wkb, rule = 0 }] of shapes.entries()) {
+  for (const [index, shape] of shapes.entries()) {
+    const { wkb, rule = 0 } = shape;
     if (index > 0 && index % CHUNK === 0) {
       await yieldToMessages();
       signal.throwIfAborted();
@@ -74,7 +81,12 @@ export async function drawShapes(
       context.fill("evenodd");
     }
     if (stroke !== "none" && strokeWidth > 0) {
-      context.stroke();
+      const outline = outlineIn(shape);
+      if (outline === undefined) {
+        context.stroke();
+      } else {
+        context.stroke(outline);
+      }
     }
   }
   return context.canvas;
@@ -97,9 +109,11 @@ export function shapesAt(
   const { pixelRatio } = view;
   const context = contextOf(1, 1);
   const trace = tracer(view);
+  const outlineIn = outlinesOf(view);
   const [x, y] = [i + 0.5, j + 0.5];
   const found: string[] = [];
-  for (const { id, wkb, rule = 0 } of shapes.toReversed()) {
+  for (const shape of shapes.toReversed()) {
+    const { id, wkb, rule = 0 } = shape;
     if (found.length >= count) {
       break;
     }
@@ -113,7 +127,7 @@ export function shapesAt(
     trace(path, wkb, look.pointRadius * pixelRatio);
     if (
       (hasInside(wkb) && context.isPointInPath(path, x, y, "evenodd")) ||
-      context.isPointInStroke(path, x, y)
+      context.isPointInStroke(outlineIn(shape) ?? path, x, y)
     ) {
       found.push(id);
     }

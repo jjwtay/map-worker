@@ -1,16 +1,18 @@
 /** Chooses the positions of a shape that can be seen in an image. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import { overlaps, union } from "./boxes.js";
+import type { Shape } from "../store-types.js";
+import { overlaps } from "./boxes.js";
 import { pixelsOf } from "./canvas.js";
 import { type HalfPixel, halfPixel } from "./pixel-sizes.js";
+import { reachesCut } from "./outline.js";
 import { boxAround, PIECE, piecesOf, type PreparedShape } from "./prepare-shape.js";
 import { projectionOf, toDegrees } from "./projection.js";
 import { type DrawingView, resolutionOf, type World } from "./view.js";
-import { Lines } from "./wkb-writer.js";
+import { Lines, NO_LINES } from "./wkb-writer.js";
 
 /**
- * The pixels of an image that have a dot already, for {@link visibleWkb}. More of the same on one of them
+ * The pixels of an image that have a dot already, for {@link visibleShape}. More of the same on one of them
  * would not be seen. Each image needs new ones.
  */
 export class SeenDots {
@@ -27,7 +29,7 @@ export class SeenDots {
   }
 }
 
-/** The dots of an image, and the rule of a shape, for {@link visibleWkb}. */
+/** The dots of an image, and the rule of a shape, for {@link visibleShape}. */
 export interface RuledDots {
   /** Those of the whole image. */
   readonly dots: SeenDots;
@@ -35,17 +37,17 @@ export interface RuledDots {
   readonly rule: number;
 }
 
-/** A part of an image, and how small something in it can be to be seen, for {@link visibleWkb}. */
+/** A part of an image, and how small something in it can be to be seen, for {@link visibleShape}. */
 export class SeenArea {
   /** In degrees, with the margin. */
   readonly box: BoundingBox;
   /** Half a pixel in degrees of longitude and latitude, where a box is. */
   readonly half: HalfPixel;
   readonly #toPixel: ReturnType<typeof pixelsOf>;
-  /** Whether a straight line in degrees is one on the map. */
-  readonly #isStraight: boolean;
-  /** The image with the margin, in its pixels. */
-  readonly #frame: BoundingBox;
+  /** The same, on a map that shows each place once, for longitudes that go on past 180. */
+  readonly #seen: BoundingBox;
+  /** Whether the map shows the world again and again. */
+  readonly isRepeated: boolean;
   /** The copy of the world that it is in, when the image shows several. */
   readonly world: World | undefined;
 
@@ -59,10 +61,11 @@ export class SeenArea {
     this.box = toDegrees(projection, bbox, margin * resolutionOf(view));
     this.half = halfPixel(view, this.box);
     this.#toPixel = pixelsOf(view);
-    this.#isStraight = projection.isCylindrical;
     this.world = view.world;
-    const more = margin * view.pixelRatio;
-    this.#frame = [-more, -more, view.width + more, view.height + more];
+    this.isRepeated = projection.isRepeated;
+    const [west, south, east, north] = this.box;
+    const isAround = !this.isRepeated && east - west >= 360;
+    this.#seen = isAround ? [-Infinity, south, Infinity, north] : this.box;
   }
 
   /** Whether something with this box is not larger than half a pixel. */
@@ -71,27 +74,9 @@ export class SeenArea {
     return box[2] - box[0] <= across && box[3] - box[1] <= along;
   }
 
-  /**
-   * Whether a piece of a line, or a straight one between its ends, cannot be seen, and nothing between
-   * the two either.
-   *
-   * @param box - The box around the piece.
-   * @param positions - Those of the shape, of which the piece has the ones from `from` to before `to`.
-   */
-  isBeside(box: BoundingBox, positions: Float64Array, from: number, to: number): boolean {
-    if (overlaps(box, this.box)) {
-      return false;
-    }
-    if (this.#isStraight) {
-      return true;
-    }
-    // A line around a pole is in a flat box of degrees, and its ends can be on both sides of the image.
-    let around: BoundingBox | undefined;
-    for (let at = 2 * from; at < 2 * to; at += 2) {
-      const [x, y] = this.#toPixel(positions[at] ?? 0, positions[at + 1] ?? 0);
-      around = union([x, y, x, y], around);
-    }
-    return around === undefined || !overlaps(around, this.#frame);
+  /** Whether something in a box of degrees can be seen. Lines are straight in degrees, so they stay in it. */
+  sees(box: BoundingBox): boolean {
+    return overlaps(box, this.#seen);
   }
 
   /** The pixel of the image that a position is in. */
@@ -146,8 +131,7 @@ function addLine(
     const start = from + piece * PIECE;
     const next = Math.min(start + PIECE, to);
     // The line goes on to the first position of the next piece.
-    const isStraight =
-      area.isTiny(box) || area.isBeside(box, positions, start, Math.min(next + 1, to));
+    const isStraight = area.isTiny(box) || !area.sees(box);
     const end = isStraight ? start + 1 : next;
     for (let at = 2 * start; at < 2 * end; at += 2) {
       const [x, y] = [positions[at] ?? 0, positions[at + 1] ?? 0];
@@ -173,6 +157,10 @@ function addPoints(lines: Lines, { positions }: PreparedShape, { box }: SeenArea
   }
 }
 
+/** What the same part has again in its copies, which can differ in the last digits. */
+const partKey = (length: number, [, south, , north]: BoundingBox, west: number): string =>
+  `${length} ${south} ${north} ${west.toFixed(6)}`;
+
 /** Adds what can be seen of the parts of a line or an area. */
 function addParts(
   lines: Lines,
@@ -180,13 +168,18 @@ function addParts(
   area: SeenArea,
   ruled: RuledDots | undefined,
 ): void {
-  const { kind, box, parts, positions, pieces } = shape;
+  const { kind, box, parts, positions, pieces, hasCopies = false } = shape;
+  // A map that shows each place once has both copies of a shape over 180 degrees at the same one.
+  const once = hasCopies && !area.isRepeated ? new Set<string>() : undefined;
   let firstPiece = 0;
   for (const [index, from] of parts.entries()) {
     const to = parts[index + 1] ?? positions.length / 2;
     const nextPiece = firstPiece + piecesOf(to - from);
     const partBox = parts.length === 1 ? box : boxAround(pieces, firstPiece, nextPiece);
-    if (overlaps(partBox, area.box)) {
+    const key =
+      once && partKey(to - from, partBox, partBox[0] - 360 * Math.floor(partBox[0] / 360));
+    if (area.sees(partBox) && (key === undefined || once?.has(key) === false)) {
+      once?.add(key ?? "");
       if (area.isTiny(partBox)) {
         addDot(lines, kind, partBox, area, ruled);
       } else {
@@ -212,8 +205,7 @@ function inAllWorlds(
     const last = Math.floor((east - box[0]) / 360);
     for (let turn = Math.ceil((west - box[2]) / 360); turn <= last; turn += 1) {
       const by = 360 * turn;
-      // The copies on both sides are the same part, and can differ in the last digits.
-      const key = `${to - from} ${box[1]} ${box[3]} ${(box[0] + by).toFixed(6)}`;
+      const key = partKey(to - from, box, box[0] + by);
       if (!found.has(key)) {
         const moved = (values: Float64Array): Float64Array =>
           values.map((value, at) => (at % 2 === 0 ? value + by : value));
@@ -231,34 +223,14 @@ function inAllWorlds(
   return found.values();
 }
 
-/**
- * Gives what can be seen of a shape as WKB for {@link drawShapes}. It looks the same as all of it, and
- * is drawn far sooner when the shape has many positions, or is mostly outside of the image.
- *
- * @param shape - The shape, from {@link prepareShape}.
- * @param area - The image, or the part around a click.
- * @param ruled - The dots of the image, to draw only one of all tiny shapes on a pixel. Without it, each
- * is there, as a click needs it.
- * @returns The WKB, or `undefined` when nothing of it can be seen.
- *
- * @example
- * ```ts
- * const area = new SeenArea(request, request.bbox, reachOf(LOOK));
- * const dots = new SeenDots();
- * const shapes = tracks.flatMap(({ id, shape }) => {
- *   const wkb = visibleWkb(shape, area, { dots, rule: 0 });
- *   return wkb === undefined ? [] : [{ id, wkb, rule: 0 }];
- * });
- * return drawShapes(shapes, [LOOK], request, signal);
- * ```
- */
-export function visibleWkb(
+/** What can be seen of a shape itself, or of its outline. */
+function visibleWkb(
   shape: PreparedShape,
   area: SeenArea,
-  ruled?: RuledDots,
+  ruled: RuledDots | undefined,
 ): Uint8Array | undefined {
   const { kind, box, positions, hasCopies = false } = shape;
-  if (!overlaps(box, area.box)) {
+  if (!area.sees(box)) {
     return undefined;
   }
   const lines = new Lines();
@@ -278,4 +250,40 @@ export function visibleWkb(
     addParts(lines, shape, area, ruled);
   }
   return lines.toWkb(kind);
+}
+
+/**
+ * Gives what can be seen of a shape, for {@link drawShapes}. It looks the same as all of it, and is
+ * drawn far sooner when the shape has many positions, or is mostly outside of the image.
+ *
+ * The lines between its positions are straight in degrees. To draw it in another way, use
+ * {@link pixelsAlong}.
+ *
+ * @param shape - The shape, from {@link prepareShape}.
+ * @param area - The image, or the part around a click.
+ * @param ruled - The dots of the image, to draw only one of all tiny shapes on a pixel. Without it, each
+ * is there, as a click needs it.
+ * @returns The parts of a `Shape` with its geometry, or `undefined` when nothing of it can be seen.
+ *
+ * @example
+ * ```ts
+ * const area = new SeenArea(request, request.bbox, reachOf(LOOK));
+ * const dots = new SeenDots();
+ * const shapes = tracks.flatMap(({ id, shape }) => {
+ *   const seen = visibleShape(shape, area, { dots, rule: 0 });
+ *   return seen === undefined ? [] : [{ id, rule: 0, ...seen }];
+ * });
+ * return drawShapes(shapes, [LOOK], request, signal);
+ * ```
+ */
+export function visibleShape(
+  shape: PreparedShape,
+  area: SeenArea,
+  ruled?: RuledDots,
+): Pick<Shape, "wkb" | "outline"> | undefined {
+  const wkb = visibleWkb(shape, area, ruled);
+  if (wkb === undefined || shape.outline === undefined || !reachesCut(area.box)) {
+    return wkb && { wkb };
+  }
+  return { wkb, outline: visibleWkb(shape.outline, area, undefined) ?? NO_LINES };
 }

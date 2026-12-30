@@ -20,7 +20,7 @@ import {
   type ScaleStyle,
   type SeenArea,
   type SeenDots,
-  visibleWkb,
+  visibleShape,
 } from "@map-worker/toolkit/drawing";
 import { LayerFiles, Pace } from "@map-worker/toolkit/loading";
 import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
@@ -208,7 +208,7 @@ export class Layer {
   /**
    * What can be seen in a part of an image.
    *
-   * @param dots - As for `visibleWkb`.
+   * @param dots - As for `visibleShape`.
    */
   async drawing(
     { filters, looks }: ScaleStyle,
@@ -235,9 +235,9 @@ export class Layer {
     const shapes: Shape[] = [];
     const pace = new Pace(signal);
     for (const { id, rule, placed } of drawn.toSorted((a, b) => byHeight(a.placed, b.placed))) {
-      const wkb = visibleWkb(placed.shape, area, dots && { dots, rule });
-      if (wkb !== undefined) {
-        shapes.push({ id, wkb, rule });
+      const seen = visibleShape(placed.shape, area, dots && { dots, rule });
+      if (seen !== undefined) {
+        shapes.push({ id, rule, ...seen });
       }
       if (pace.isTired()) {
         await pace.rest();

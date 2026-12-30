@@ -2,6 +2,8 @@ import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { BoundingBox } from "@map-worker/core/plugin";
 import {
   fromDegrees,
+  pixelsAlong,
+  pixelsOf,
   type Position,
   projectionFrom,
   SeenArea,
@@ -75,6 +77,19 @@ function numbers(): () => number {
 const isInside = ([x, y]: Position, box: BoundingBox, more = 0): boolean =>
   x >= box[0] - more && x <= box[2] + more && y >= box[1] - more && y <= box[3] + more;
 
+/** How far a place is from the nearest edge of a line. */
+function distanceTo(line: readonly Position[], [x, y]: Position): number {
+  let nearest = Infinity;
+  for (const [index, [bx, by]] of line.entries()) {
+    const [ax, ay] = line[index - 1] ?? [bx, by];
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length === 0 ? 0 : ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length;
+    const at = Math.max(0, Math.min(1, share));
+    nearest = Math.min(nearest, Math.hypot(x - ax - at * (bx - ax), y - ay - at * (by - ay)));
+  }
+  return nearest;
+}
+
 describe.each(Object.entries(ALL))("%s", (definition, area) => {
   const text = definition.includes("+ellps") || definition.includes("+R") ? "" : " +datum=WGS84";
   const projection = projectionFrom(
@@ -131,6 +146,35 @@ describe.each(Object.entries(ALL))("%s", (definition, area) => {
       }
     }
     expect(missing.slice(0, 3)).toEqual([]);
+  });
+
+  it.skipIf(projection.isCylindrical)("follows a line that is straight in degrees", () => {
+    let [furthest, most] = [0, 0];
+    for (let round = 0; round < 30; round += 1) {
+      const [from, to] = [placeIn(area), placeIn(area)];
+      const middle = project((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+      // Mostly only a part of the line is in the image.
+      const size = 10 ** between(4, 6.8) / projection.meters;
+      const [x, y] = middle;
+      const bbox: BoundingBox = [x - size, y - size, x + size, y + size];
+      const view = { crs: "", projection, bbox, width: 256, height: 256, pixelRatio: 1 };
+      const pixels = pixelsAlong(view)([from, to]);
+      most = Math.max(most, pixels.length);
+      const toPixel = pixelsOf(view);
+      for (let index = 0; index <= 400; index += 1) {
+        const share = index / 400;
+        const place = toPixel(
+          from[0] + (to[0] - from[0]) * share,
+          from[1] + (to[1] - from[1]) * share,
+        );
+        if (isInside(place, [0, 0, 256, 256])) {
+          furthest = Math.max(furthest, distanceTo(pixels, place));
+        }
+      }
+    }
+    // The cube has kinks, and one between two positions that are near each other is not found.
+    expect(furthest).toBeLessThan(definition.includes("qsc") ? 1.5 : 0.5);
+    expect(most).toBeLessThan(150);
   });
 
   it("knows how small something is that cannot be seen", () => {

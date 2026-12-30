@@ -7,7 +7,7 @@ import {
   SeenArea,
   SeenDots,
   type ShapePositions,
-  visibleWkb,
+  visibleShape,
   walkWkb,
 } from "../src/drawing.ts";
 
@@ -51,7 +51,7 @@ function drawn(
 ): readonly (readonly Position[])[] {
   const lines: Position[][] = [];
   const prepared = prepareShape(kind, shape);
-  const wkb = prepared && visibleWkb(prepared, view, dots && { dots, rule: 0 });
+  const { wkb } = (prepared && visibleShape(prepared, view, dots && { dots, rule: 0 })) ?? {};
   if (wkb !== undefined) {
     walkWkb(wkb, {
       point: (x, y) => lines.push([[x, y]]),

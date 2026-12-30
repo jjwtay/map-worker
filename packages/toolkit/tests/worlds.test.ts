@@ -10,7 +10,7 @@ import {
   projectionOf,
   SeenArea,
   toDegrees,
-  visibleWkb,
+  visibleShape,
   walkWkb,
   worldsOf,
 } from "@map-worker/toolkit/drawing";
@@ -97,7 +97,7 @@ describe("the worlds of an image", () => {
 /** The pixels of all positions of a shape, for each world that draws it. */
 const drawnIn = (shape: PreparedShape | undefined, view: DrawingView) =>
   worldsOf(view).flatMap((world): readonly (readonly number[])[] => {
-    const wkb = shape && visibleWkb(shape, new SeenArea(world, world.bbox, 0));
+    const { wkb } = (shape && visibleShape(shape, new SeenArea(world, world.bbox, 0))) ?? {};
     if (wkb === undefined) {
       return [];
     }
@@ -155,8 +155,8 @@ describe("a shape that is on both sides of 180 degrees", () => {
   it("is drawn as often as a layer has it", () => {
     const [world] = worldsOf(viewOf(160, 200));
     const area = world && new SeenArea(world, world.bbox, 0);
-    expect(line && area && visibleWkb(line, area)).toBeDefined();
-    expect(line && area && visibleWkb(line, area)).toBeDefined();
+    expect(line && area && visibleShape(line, area)).toBeDefined();
+    expect(line && area && visibleShape(line, area)).toBeDefined();
   });
 });
 

@@ -17,6 +17,8 @@ export interface Shape {
   readonly id: string;
   /** The geometry as WKB with two dimensions, in degrees, longitude first. */
   readonly wkb: Uint8Array;
+  /** The lines of its outline, as WKB, when that is known and is not all around an area. */
+  readonly outline?: Uint8Array;
   /** The place of the first of the `filters` that it fits, when there were any. */
   readonly rule?: number;
 }
