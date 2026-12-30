@@ -48,7 +48,7 @@ When a zip or a list has several shapefiles, `path` says which one it is, such a
 More layers can come and go later:
 
 ```ts
-await roads.request({ type: "load", layer: { name: "mine", data: [...input.files] } });
+await roads.request({ type: "load", layers: [{ name: "mine", data: [...input.files] }] });
 await roads.request({ type: "remove", layer: "mine" });
 ```
 
@@ -69,7 +69,7 @@ roads.on("message", ({ layer, status }) => {
 ```
 
 - **`loading`** has the `bytes` so far, and the `total` when the server says it.
-- **`loaded`** has the number of `shapes`, the `bbox` in degrees, how many `problems` the files had, how many bytes were `read` so far, and `warnings` for people. A shape that cannot be read is left out, and so is one whose row in the table is deleted.
+- **`loaded`** has the number of `features`, which are the shapes, the `bbox` in degrees, how many `problems` the files had, how many bytes were `read` so far, and `warnings` for people. A shape that cannot be read is left out, and so is one whose row in the table is deleted.
 - **`failed`** has a message for people.
 
 ## Where the shapes are

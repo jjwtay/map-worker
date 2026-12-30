@@ -29,6 +29,29 @@ export class NamedLayers<L extends { readonly name: string }> implements Iterabl
     this.#layers.set(name, layer);
   }
 
+  /**
+   * Adds all of the layers, or none and throws.
+   *
+   * @param changed - Is called once they are there, such as with `layersChanged` of the host, which
+   * throws when another plugin has a layer with one of the names. Then all are taken away again.
+   * @throws MapWorkerError with the code `DuplicateLayer` when there is one with such a name.
+   */
+  addAll(layers: Iterable<L>, changed: () => void = () => {}): void {
+    const added: string[] = [];
+    try {
+      for (const layer of layers) {
+        this.add(layer);
+        added.push(layer.name);
+      }
+      changed();
+    } catch (error) {
+      for (const name of added) {
+        this.#layers.delete(name);
+      }
+      throw error;
+    }
+  }
+
   /** Whether there is a layer with this name. */
   has(name: string): boolean {
     return this.#layers.has(name);

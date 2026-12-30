@@ -41,12 +41,6 @@ export interface FindOptions {
   readonly isAgain?: boolean;
 }
 
-export class TooLarge extends Error {
-  constructor(maxBytes: number) {
-    super(`The files have more than ${maxBytes} bytes, which is the "maxBytes" of the plugin`);
-  }
-}
-
 /** The files that were found, without those that were not. */
 export function present<T extends object>(files: { readonly [K in keyof T]: T[K] | undefined }): T {
   return Object.fromEntries(

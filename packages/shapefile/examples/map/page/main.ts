@@ -144,19 +144,24 @@ setInterval(() => {
   }
 }, EVERY);
 
-async function add(layer: ShapefileLayer & { readonly title: string }): Promise<void> {
-  const { name, title } = layer;
-  waiting.add(name);
-  await shapes.request({ type: "load", layer });
-  list.add({
-    name,
-    title,
-    onRemove: () => {
-      waiting.delete(name);
-      list.remove(name);
-      shapes.request({ type: "remove", layer: name }).catch(showError);
-    },
-  });
+async function add(
+  layers: readonly (ShapefileLayer & { readonly title: string })[],
+): Promise<void> {
+  for (const { name } of layers) {
+    waiting.add(name);
+  }
+  await shapes.request({ type: "load", layers });
+  for (const { name, title } of layers) {
+    list.add({
+      name,
+      title,
+      onRemove: () => {
+        waiting.delete(name);
+        list.remove(name);
+        shapes.request({ type: "remove", layer: name }).catch(showError);
+      },
+    });
+  }
 }
 
 /** Adds the styles of a file to the countries, which refuse those that do not fit them. */
@@ -193,9 +198,7 @@ function open(files: Iterable<File>): void {
   if (layers.length === 0 && colorFiles.length === 0) {
     showError(new Error("There is no .shp, no zip and no .sld among these files"));
   }
-  for (const layer of layers) {
-    add(layer).catch(showError);
-  }
+  add(layers).catch(showError);
 }
 
 onDrop(find("#drop", HTMLElement), open);

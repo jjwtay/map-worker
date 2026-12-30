@@ -235,11 +235,11 @@ export class LoadedFile {
       signal.throwIfAborted();
       // Made last, since the styles can be other ones than when it began.
       this.#opened = { ...opened, rules: this.#ruleChoice(opened) };
-      const { shapes, bbox, warnings, milliseconds, problems } = opened;
+      const { features, bbox, warnings, milliseconds, problems } = opened;
       this.#status = {
         type: "loaded",
         milliseconds,
-        shapes,
+        features,
         problems: problems.count,
         read: this.#read,
         warnings: warnings(),
@@ -248,7 +248,7 @@ export class LoadedFile {
     } catch (error) {
       this.#opened = undefined;
       const message = error instanceof Error ? error.message : String(error);
-      this.#status = { type: "failed", message };
+      this.#status = { type: "failed", message, features: 0 };
     }
     last?.source.dispose();
     this.#openedAt = performance.now();

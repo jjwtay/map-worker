@@ -48,7 +48,7 @@ async function start(layers: readonly ShapefileLayer[] = [], more: Partial<Shape
     others: Partial<ShapefileLayerDetails> = {},
   ): Promise<ShapefileStatus> => {
     const layer = { name: "test", style, data, ...others };
-    await plugin.request({ type: "load", layer });
+    await plugin.request({ type: "load", layers: [layer] });
     return settled(layer.name);
   };
   const view = { crs: "EPSG:4326", bbox: NEAR, width: 100, height: 100 } as const;
@@ -166,7 +166,12 @@ describe("the shapefile plugin", () => {
     const status = await load(
       zipOf([area("ring", square(0, 0, 8), hole(0, 0, 2)), area("top", square(6, 6, 1))]),
     );
-    expect(status).toMatchObject({ type: "loaded", shapes: 2, problems: 0, bbox: [-8, -8, 8, 8] });
+    expect(status).toMatchObject({
+      type: "loaded",
+      features: 2,
+      problems: 0,
+      bbox: [-8, -8, 8, 8],
+    });
     expect(status).toMatchObject({ warnings: [] });
     const at = await pixels();
     expect(at(20, 50)).toEqual(RED);
@@ -201,11 +206,11 @@ describe("the shapefile plugin", () => {
   it("loads the files beside a .shp, whose URL can be relative to the page", async () => {
     const data = "/fake-shapefiles/towns.shp";
     const { settled, pixels, click, plugin } = await start([{ name: "test", data, style }]);
-    expect(await settled()).toMatchObject({ type: "loaded", shapes: 1, bbox: [0, 0, 0, 0] });
+    expect(await settled()).toMatchObject({ type: "loaded", features: 1, bbox: [0, 0, 0, 0] });
     expect((await pixels())(50, 50)).toEqual(RED);
     expect((await click(50, 50))[0]?.properties).toEqual({ NAME: "Null" });
     await expect(
-      plugin.request({ type: "load", layer: { name: "relative", data } }),
+      plugin.request({ type: "load", layers: [{ name: "relative", data }] }),
     ).rejects.toThrow(/complete/);
   });
 
@@ -213,7 +218,7 @@ describe("the shapefile plugin", () => {
     const { settled, maps, load, plugin } = await start([
       { name: "test", data: "/fake-shapefiles/large.shp", style },
     ]);
-    expect(await settled()).toMatchObject({ type: "loaded", shapes: LARGE_COUNT, warnings: [] });
+    expect(await settled()).toMatchObject({ type: "loaded", features: LARGE_COUNT, warnings: [] });
     const { files } = writeShapefile({ records: largeRecords() });
     await load(new Blob([new Uint8Array(files.shp ?? [])]), { name: "whole" });
     const pixelsOf = async (layer: string, bbox: BoundingBox) => {
@@ -525,7 +530,7 @@ describe("the shapefile plugin", () => {
     await expect(
       plugin.request({
         type: "load",
-        layer: { name: "wrong", levels: levels.toReversed() },
+        layers: [{ name: "wrong", levels: levels.toReversed() }],
       }),
     ).rejects.toThrow(/not in order/);
   });
@@ -538,7 +543,7 @@ describe("the shapefile plugin", () => {
     maps.on("outdated", onOutdated);
     await plugin.request({
       type: "load",
-      layer: { name: "test", title: "Areas", data: zipOf([area("a", square(0, 0, 5))]), style },
+      layers: [{ name: "test", title: "Areas", data: zipOf([area("a", square(0, 0, 5))]), style }],
     });
     expect(JSON.stringify(await maps.getCapabilities())).toContain('"Areas"');
     await vi.waitFor(() => expect(events.at(-1)?.status.type).toBe("loaded"));
@@ -556,13 +561,13 @@ describe("the shapefile plugin", () => {
     const shp = new Uint8Array(files.shp ?? []);
     const { load, pixels, click } = await start();
     const list = [new File([shp], "areas.shp"), new File([dbf], "areas.dbf")];
-    expect(await load(list)).toMatchObject({ type: "loaded", shapes: 1, problems: 0 });
+    expect(await load(list)).toMatchObject({ type: "loaded", features: 1, problems: 0 });
     const at = await pixels();
     expect([at(25, 50), at(75, 50)]).toEqual([NOTHING, RED]);
     expect((await click(75, 50))[0]).toMatchObject({ id: "2", properties: { NAME: "b" } });
 
     const alone = await load(new Blob([shp]), { name: "alone" });
-    expect(alone).toMatchObject({ type: "loaded", shapes: 2, problems: 0 });
+    expect(alone).toMatchObject({ type: "loaded", features: 2, problems: 0 });
     expect((await pixels({}, "alone"))(25, 50)).toEqual(RED);
   });
 
@@ -573,6 +578,7 @@ describe("the shapefile plugin", () => {
     expect(await load(zipOf(polygons, wktOfEpsg(32632)), { name: "utm" })).toMatchObject({
       type: "failed",
       message: expect.stringMatching(/UTM/),
+      features: 0,
     });
     expect((await pixels({}, "utm"))(50, 50)).toEqual(NOTHING);
     const meters = zipOf([area("a", square(500_000, 5_000_000, 5))]);
@@ -581,9 +587,15 @@ describe("the shapefile plugin", () => {
       message: expect.stringMatching(/no \.prj/),
     });
     expect((await pixels())(50, 50)).toEqual(RED);
-    await expect(
-      plugin.request({ type: "load", layer: { name: "test", data: meters } }),
-    ).rejects.toThrow(/already/);
+    // All of a list are added, or none.
+    const layers = ["new", "test"].map((name) => ({ name, data: meters }));
+    await expect(plugin.request({ type: "load", layers })).rejects.toMatchObject({
+      code: "DuplicateLayer",
+      layer: "test",
+    });
+    await expect(plugin.request({ type: "status", layer: "new" })).rejects.toMatchObject({
+      code: "LayerNotDefined",
+    });
   });
 
   it("looks as if every position were drawn, at any scale", async () => {

@@ -1,8 +1,8 @@
 /** Downloads the files of a layer, and counts what comes. */
-import type { Web } from "@map-worker/toolkit/loading";
+import { TooLarge, type Web } from "@map-worker/toolkit/loading";
 import type { ReadRange } from "@shapefile-ts/parser";
 
-import { type FindOptions, TooLarge } from "./file-types.js";
+import type { FindOptions } from "./file-types.js";
 import { loadWhole, openRemote } from "./remote-file.js";
 
 /** Counts the bytes of all downloads of a layer. */

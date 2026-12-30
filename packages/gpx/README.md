@@ -55,6 +55,7 @@ await rides.request({ type: "remove", layer: "rides", file: "monday" });
 const statuses = await rides.request({ type: "status", layer: "rides" });
 ```
 
+- **`load` adds all of its files or none,** such as when there is one with the same `id`.
 - **Each file is on the map as soon as it is read,** 4 at the same time. The map can be used meanwhile: 300 files of an hour each, with one position for each second, take about 15 to 40 seconds, and an image waits for some milliseconds.
 - **The status of a loaded file** has the box around it, how many `features` it has, and how many `problems`: parts that could not be read, such as a position without a longitude. They are left out.
 - **A file that is cut off fails,** but what was read before that stays on the map.

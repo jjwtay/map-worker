@@ -248,6 +248,7 @@ describe("a link that refreshes", () => {
       ]);
     }
     expect(await names(file)).toEqual(Array.from({ length: 40 }, () => "in c"));
+    expect(file.status).toMatchObject({ features: 40 });
   });
 
   it("replaces an archive with all that is in it", async () => {

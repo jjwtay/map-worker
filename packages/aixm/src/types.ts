@@ -1,7 +1,7 @@
 /** Shared public types of @map-worker/aixm. */
 import type { ChartColors } from "@aixm-ts/symbols";
-import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FoundFeatures } from "@map-worker/toolkit";
+import type { PluginContract } from "@map-worker/core/plugin";
+import type { FileStatus, FoundFeatures } from "@map-worker/toolkit";
 
 export type { ChartColors } from "@aixm-ts/symbols";
 
@@ -56,33 +56,11 @@ export interface AixmLayer {
   readonly marksChanges?: boolean;
 }
 
-/** How the loading of a file goes. */
-export type AixmStatus =
-  | {
-      readonly type: "loading";
-      /** How much was read. It is 0 while the file waits for others. */
-      readonly bytes: number;
-      /** How much there is, when that is known. */
-      readonly total?: number;
-    }
-  | {
-      readonly type: "loaded";
-      /** How long it took, without the wait for others. */
-      readonly milliseconds: number;
-      /** How many features it has, or says something of. */
-      readonly features: number;
-      /** How many parts of the file could not be read, such as a geometry without coordinates. */
-      readonly problems: number;
-      /** The box around all of it that has a place, in degrees. */
-      readonly bbox?: BoundingBox;
-    }
-  | {
-      readonly type: "failed";
-      /** Why, for people. */
-      readonly message: string;
-      /** How many features were read before that. They stay on the map. */
-      readonly features: number;
-    };
+/**
+ * How the loading of a file goes. Its `features` are those that it has or says something of, and its
+ * `problems` are parts such as a geometry without coordinates.
+ */
+export type AixmStatus = FileStatus;
 
 /** How far one of the files is. */
 export interface AixmFileStatus {

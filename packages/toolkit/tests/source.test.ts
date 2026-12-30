@@ -73,7 +73,9 @@ describe("openSource", () => {
 
   it("fails when it is empty, too large or broken", async () => {
     await expect(read(new Blob([]))).rejects.toThrow("The file is empty");
-    await expect(read(new Blob([TEXT]), 99_999)).rejects.toThrow(/more than 99,999 bytes/);
+    await expect(read(new Blob([TEXT]), 99_999)).rejects.toThrow(
+      'There are more than 99,999 bytes, which is the "maxBytes" of the plugin',
+    );
     // The limit is for what is unpacked.
     await expect(read(new Blob([PACKED]), 99_999)).rejects.toThrow(/more than 99,999 bytes/);
     await expect(read(new Blob([PACKED.slice(0, 60)]))).rejects.toThrow(/cannot be unpacked/);

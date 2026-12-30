@@ -72,7 +72,7 @@ describe("a large shapefile on a server", () => {
     const { file } = await open();
     expect(file.status).toMatchObject({
       type: "loaded",
-      shapes: COUNT,
+      features: COUNT,
       problems: 0,
       warnings: [],
       bbox: BOX,
@@ -210,6 +210,7 @@ describe("a large shapefile on a server", () => {
     expect(wrong.file.status).toEqual({
       type: "failed",
       message: expect.stringMatching(/rule 1 of the layer "squares".*NAMES/),
+      features: 0,
     });
   });
 

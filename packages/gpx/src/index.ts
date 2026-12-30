@@ -10,4 +10,4 @@ export type {
   GpxProfile,
   GpxStatus,
 } from "./types.js";
-export type { Fetcher } from "@map-worker/toolkit";
+export type { Fetcher, FileStatus } from "@map-worker/toolkit";

@@ -189,7 +189,64 @@ describe("LoadedFile", () => {
 
   it("says why a file cannot be read", async () => {
     expect((await load("hello")).status).toMatchObject({ type: "failed" });
-    expect((await load("")).status).toEqual({ type: "failed", message: "The file is empty" });
+    expect((await load("")).status).toEqual({
+      type: "failed",
+      message: "The file is empty",
+      features: 0,
+    });
+  });
+
+  it("says how many features it has, also when only the start could be read", async () => {
+    const both = `<Placemark><MultiGeometry><Point><coordinates>1,2</coordinates></Point>
+      <LineString><coordinates>0,0 1,1</coordinates></LineString></MultiGeometry></Placemark>`;
+    const file = await load(
+      kml(`${both}${point("one")}<Placemark><name>nowhere</name></Placemark>`),
+    );
+    // Those that WFS has.
+    expect(file.status).toMatchObject({ type: "loaded", features: 3 });
+    expect(await file.store.count({ layer: "file" }, signal)).toBe(3);
+    const many = Array.from({ length: 20_000 }, (_, i) => point(`${i}`)).join("");
+    const broken = await load(kml(`${many}</Folder>`));
+    const count = await broken.store.count({ layer: "file" }, signal);
+    expect(count).toBeGreaterThan(0);
+    expect(broken.status).toMatchObject({ type: "failed", features: count });
+  });
+
+  it("has a limit for the size of the file, and of the one in an archive", async () => {
+    const long = kml(point("one", `<description>${"a".repeat(5000)}</description>`));
+    const zipped = new Uint8Array(zipSync({ "doc.kml": strToU8(long) }));
+    expect(zipped.length).toBeLessThan(1000);
+    for (const content of [long, new Uint8Array(gzipSync(strToU8(long))), zipped]) {
+      const file = new LoadedFile({ name: "file", data: new Blob([content]) }, { maxBytes: 1000 });
+      await file.load(() => {});
+      expect(file.status).toEqual({
+        type: "failed",
+        message: 'There are more than 1,000 bytes, which is the "maxBytes" of the plugin',
+        features: 0,
+      });
+    }
+  });
+
+  it("has the same limit for the files of an archive with its styles", async () => {
+    const styles = kml(
+      `${lineStyle("s", "ff0000ff")}<description>${"a".repeat(5000)}</description>`,
+    );
+    const files = {
+      "doc.kml": kml(line("<styleUrl>styles.kml#s</styleUrl>")),
+      "styles.kml": styles,
+    };
+    const entries = Object.entries(files).map(([path, text]) => [path, strToU8(text)] as const);
+    const data = new Blob([new Uint8Array(zipSync(Object.fromEntries(entries)))]);
+    const statusWith = async (maxBytes: number) => {
+      const file = new LoadedFile({ name: "file", data }, { maxBytes });
+      await file.load(() => {});
+      return file.status;
+    };
+    expect(await statusWith(10_000)).toMatchObject({ type: "loaded", missingStyles: 0 });
+    expect(await statusWith(1000)).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/more than 1,000 bytes.*maxBytes/),
+    });
   });
 
   it("has the overlays that are shown, those with a higher order on top", async () => {

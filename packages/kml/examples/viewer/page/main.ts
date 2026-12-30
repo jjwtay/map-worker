@@ -51,7 +51,7 @@ function run(action: () => Promise<unknown>): void {
 
 const { kml, maps, features } = await startServer(savedProxy(), showError);
 const saves = new Saves(showError);
-const savingOf = (file: string): string => `file/${file}`;
+const savingOf = (layer: string): string => `file/${layer}`;
 
 /** The files by the names of their layers, the lowest first. */
 const sources = new Map<string, KmlSource>();
@@ -80,30 +80,30 @@ const tree = new TreeView(
       nodes.setOpen(node, open);
       tree.refresh();
     },
-    show: ({ file, node }, shown) =>
+    show: ({ layer, node }, shown) =>
       run(async () => {
-        await kml.request({ type: "show", file, node, shown });
+        await kml.request({ type: "show", layer, node, shown });
         tree.refresh();
       }),
     select: (node) => run(() => select(node, true)),
-    save: (file) => {
-      const source = sources.get(file);
+    save: (layer) => {
+      const source = sources.get(layer);
       errorOutput.value = "";
       if (source !== undefined) {
-        saves.toggle(savingOf(file), source);
+        saves.toggle(savingOf(layer), source);
       }
     },
-    saving: (file) => saves.get(savingOf(file)),
-    remove: (file) =>
+    saving: (layer) => saves.get(savingOf(layer)),
+    remove: (layer) =>
       run(async () => {
-        saves.cancel(savingOf(file));
+        saves.cancel(savingOf(layer));
         // The map must not ask for a layer that is gone.
-        sources.delete(file);
+        sources.delete(layer);
         showLayers();
-        nodes.remove(file);
-        await kml.request({ type: "remove", file });
+        nodes.remove(layer);
+        await kml.request({ type: "remove", layer });
         tree.refresh();
-        if (selected?.file === file) {
+        if (selected?.layer === layer) {
           deselect();
         }
       }),
@@ -129,16 +129,16 @@ function deselect(): void {
   showDetails(undefined);
 }
 
-async function select({ file, node }: KmlNodeRef, zoom: boolean): Promise<void> {
-  const now = { file, node };
+async function select({ layer, node }: KmlNodeRef, zoom: boolean): Promise<void> {
+  const now = { layer, node };
   selected = now;
   tree.selected = now;
-  const { ids, bbox, highlight } = await kml.request({ type: "place", file, node });
+  const { ids, bbox, highlight } = await kml.request({ type: "place", layer, node });
   if (selected === now) {
     selectedIds = ids.join();
   }
   const found =
-    ids.length === 0 ? [] : (await features.getFeature({ typeName: file, ids })).features;
+    ids.length === 0 ? [] : (await features.getFeature({ typeName: layer, ids })).features;
   // Another one can have been selected in the meantime.
   if (selected === now) {
     showSelection(selection, found, highlight);
@@ -185,11 +185,11 @@ function load(source: KmlSource): void {
   const name = `kml-${nextNumber}`;
   nextNumber += 1;
   run(async () => {
-    const file = { name, title, data, ...(bytes !== undefined && { bytes }) };
-    await kml.request({ type: "load", file });
+    const layer = { name, title, data, ...(bytes !== undefined && { bytes }) };
+    await kml.request({ type: "load", layers: [layer] });
     sources.set(name, source);
     nodes.add(name);
-    onStatus(name, await kml.request({ type: "status", file: name }));
+    onStatus(name, await kml.request({ type: "status", layer: name }));
     showLayers();
   });
 }
@@ -204,13 +204,13 @@ function loadFiles(list: Iterable<File>): void {
 /** The files that the map has gone to, and whether these were loaded by then. */
 const placed = new Map<string, boolean>();
 
-function onStatus(file: string, status: KmlStatus): void {
-  nodes.setStatus(file, status);
+function onStatus(layer: string, status: KmlStatus): void {
+  nodes.setStatus(layer, status);
   tree.refresh();
   const isLoaded = status.type === "loaded";
   // It goes there when the first shapes can be seen, and once more when all of them can.
-  if (status.type !== "failed" && status.bbox !== undefined && placed.get(file) !== isLoaded) {
-    placed.set(file, isLoaded);
+  if (status.type !== "failed" && status.bbox !== undefined && placed.get(layer) !== isLoaded) {
+    placed.set(layer, isLoaded);
     if (!wasMoved) {
       zoomTo(status.bbox);
     }
@@ -220,22 +220,22 @@ function onStatus(file: string, status: KmlStatus): void {
 kml.on("message", (event) => {
   switch (event.type) {
     case "status":
-      if (sources.has(event.file)) {
-        onStatus(event.file, event.status);
+      if (sources.has(event.layer)) {
+        onStatus(event.layer, event.status);
       }
       break;
     case "images":
       tree.refresh();
       break;
     case "links":
-      nodes.linksChanged(event.file);
+      nodes.linksChanged(event.layer);
       tree.refresh();
-      if (selected?.file === event.file) {
+      if (selected?.layer === event.layer) {
         reselect().catch(showError);
       }
       // A file that only has links has a place once one of them is loaded.
-      kml.request({ type: "status", file: event.file }).then(
-        (status) => onStatus(event.file, status),
+      kml.request({ type: "status", layer: event.layer }).then(
+        (status) => onStatus(event.layer, status),
         // It can have been taken away in the meantime.
         () => {},
       );
@@ -280,7 +280,7 @@ mapElement.leaflet?.on("click", ({ latlng }) => {
     if (top === undefined || typeof node !== "number") {
       deselect();
     } else {
-      await select({ file: top.layer, node }, false);
+      await select({ layer: top.layer, node }, false);
     }
   });
 });

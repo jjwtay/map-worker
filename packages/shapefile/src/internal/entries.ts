@@ -1,4 +1,5 @@
 /** Chooses the files of one shapefile among those of a zip, or of a list. */
+import { TooLarge } from "@map-worker/toolkit/loading";
 import { fflateAdapter } from "@shapefile-ts/zip-adapter-fflate";
 
 import {
@@ -8,7 +9,6 @@ import {
   present,
   type ShapeFiles,
   type TableFiles,
-  TooLarge,
 } from "./file-types.js";
 
 const SHP = /\.shp$/i;

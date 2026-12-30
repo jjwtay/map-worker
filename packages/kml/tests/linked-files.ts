@@ -62,15 +62,16 @@ interface LoadOptions {
   readonly followsLinks?: boolean;
   readonly onLinks?: Parameters<LoadedFile["load"]>[1];
   readonly web?: Web;
+  readonly maxBytes?: number;
 }
 
 export async function load(
   data: string | Uint8Array<ArrayBuffer>,
-  { followsLinks = true, onLinks, web = new Web() }: LoadOptions = {},
+  { followsLinks = true, onLinks, web = new Web(), maxBytes = 1e9 }: LoadOptions = {},
 ): Promise<LoadedFile> {
   const isAddress = typeof data === "string" && data.startsWith("https:");
   const source = { name: "file", data: isAddress ? data : new Blob([data]) };
-  const file = new LoadedFile(source, web, undefined, followsLinks);
+  const file = new LoadedFile(source, { web, followsLinks, maxBytes });
   await file.load(() => {}, onLinks);
   await settled(file);
   return file;

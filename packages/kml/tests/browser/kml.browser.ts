@@ -2,7 +2,7 @@ import { type BoundingBox, MapWorker } from "@map-worker/core";
 import {
   kml,
   type KmlContract,
-  type KmlFile,
+  type KmlLayer,
   type KmlOptions,
   type KmlStatus,
 } from "@map-worker/kml";
@@ -17,22 +17,22 @@ const here = import.meta.url;
 const url = new URL("./plugins/entry.ts", here).href;
 const DEGREE = 20037508.342789244 / 180;
 
-async function start(files: readonly KmlFile[] = [], more: Partial<KmlOptions> = {}) {
+async function start(sources: readonly KmlLayer[] = [], more: Partial<KmlOptions> = {}) {
   const worker = new MapWorker();
   onTestFinished(() => worker.close());
-  const plugged = await worker.use(kml({ url, files, ...more }));
+  const plugged = await worker.use(kml({ url, layers: sources, ...more }));
   const maps = await worker.addProtocol(wms());
   const features = await worker.addProtocol(wfs());
   await maps.addLayers(plugged);
   await features.addLayers(plugged);
-  const layers: string[] = files.map(({ name }) => name);
+  const layers: string[] = sources.map(({ name }) => name);
   const nodes = async (node = 0) =>
-    (await plugged.request({ type: "nodes", file: layers[0] ?? "", node, limit: 100 })).nodes;
-  const loaded = async (file: string) => {
+    (await plugged.request({ type: "nodes", layer: layers[0] ?? "", node, limit: 100 })).nodes;
+  const loaded = async (layer: string) => {
     let status: KmlStatus = { type: "loading", bytes: 0 };
     await vi.waitFor(
       async () => {
-        status = await plugged.request({ type: "status", file });
+        status = await plugged.request({ type: "status", layer });
         expect(status.type).not.toBe("loading");
       },
       { timeout: 20_000 },
@@ -40,7 +40,7 @@ async function start(files: readonly KmlFile[] = [], more: Partial<KmlOptions> =
     return status;
   };
   const load = async (content: BlobPart, name = "test") => {
-    await plugged.request({ type: "load", file: { name, data: new Blob([content]) } });
+    await plugged.request({ type: "load", layers: [{ name, data: new Blob([content]) }] });
     layers.push(name);
     return loaded(name);
   };
@@ -49,9 +49,9 @@ async function start(files: readonly KmlFile[] = [], more: Partial<KmlOptions> =
     return pixelsOf(image);
   };
   const pixel = async () => (await picture([-DEGREE, -DEGREE, DEGREE, DEGREE]))(10, 10);
-  const remove = async (file: string) => {
-    layers.splice(layers.indexOf(file), 1);
-    await plugged.request({ type: "remove", file });
+  const remove = async (layer: string) => {
+    layers.splice(layers.indexOf(layer), 1);
+    await plugged.request({ type: "remove", layer });
   };
   return {
     worker,
@@ -104,6 +104,7 @@ describe("the KML plugin", () => {
     const { kml: plugin, maps, features, nodes, load, pixel, layers } = await start();
     expect(await load(kmlOf(square("one")))).toMatchObject({
       type: "loaded",
+      features: 1,
       problems: 0,
       missingStyles: 0,
       bbox: [-1, -1, 1, 1],
@@ -129,15 +130,15 @@ describe("the KML plugin", () => {
     expect((await maps.getFeatureInfo(click)).answers[0]?.content).toMatchObject({
       features: [{ properties: { node } }],
     });
-    expect(await plugin.request({ type: "place", file: "test", node })).toEqual({
+    expect(await plugin.request({ type: "place", layer: "test", node })).toEqual({
       ids: [page.features[0]?.id],
       bbox: [-1, -1, 1, 1],
     });
 
-    await plugin.request({ type: "show", file: "test", node, shown: false });
+    await plugin.request({ type: "show", layer: "test", node, shown: false });
     expect(await pixel()).toEqual(NOTHING);
     expect((await maps.getFeatureInfo(click)).answers).toEqual([]);
-    await plugin.request({ type: "show", file: "test", node: 0, shown: true });
+    await plugin.request({ type: "show", layer: "test", node: 0, shown: true });
     expect(await pixel()).toEqual(RED);
   });
 
@@ -152,7 +153,7 @@ describe("the KML plugin", () => {
     expect(found.map(({ properties }) => properties)).toMatchObject([{ name: "high", floors: 10 }]);
   });
 
-  it("begins with files, also from the address of the page", async () => {
+  it("begins with layers, also from the address of the page", async () => {
     const data = URL.createObjectURL(new Blob([kmlOf(square("one"))]));
     onTestFinished(() => URL.revokeObjectURL(data));
     const server = await start([
@@ -165,7 +166,7 @@ describe("the KML plugin", () => {
     );
     expect(types).toEqual(["loaded", "loaded", "failed"]);
     expect(await server.pixel()).toEqual(RED);
-    const { parent } = await server.kml.request({ type: "nodes", file: "a", node: 0, limit: 0 });
+    const { parent } = await server.kml.request({ type: "nodes", layer: "a", node: 0, limit: 0 });
     expect(parent).toMatchObject({ node: 0, name: "First", kind: "file", children: 1 });
   });
 
@@ -177,7 +178,7 @@ describe("the KML plugin", () => {
     await load(kmlOf(`<Folder><name>Many</name><open>1</open>${many}</Folder>`));
     const answer = await plugin.request({
       type: "nodes",
-      file: "test",
+      layer: "test",
       node: 1,
       offset: 10_000,
       limit: 20,
@@ -202,7 +203,7 @@ describe("the KML plugin", () => {
     await expect(
       maps.getMap({ layers: ["a"], crs: "EPSG:3857", bbox: near, width: 9, height: 9 }),
     ).rejects.toMatchObject({ code: "LayerNotDefined" });
-    await expect(plugin.request({ type: "status", file: "a" })).rejects.toMatchObject({
+    await expect(plugin.request({ type: "status", layer: "a" })).rejects.toMatchObject({
       code: "LayerNotDefined",
     });
     // The name can be used again.
@@ -214,15 +215,47 @@ describe("the KML plugin", () => {
     const { kml: plugin, load, pixel } = await start();
     await load(kmlOf(square("one")));
     const again = { name: "test", data: new Blob([kmlOf("")]) };
-    await expect(plugin.request({ type: "load", file: again })).rejects.toMatchObject({
+    const other = { name: "other", data: new Blob([kmlOf("")]) };
+    // All of a list are added, or none.
+    await expect(plugin.request({ type: "load", layers: [other, again] })).rejects.toMatchObject({
       code: "DuplicateLayer",
+      message: 'There is a layer "test" already',
+      layer: "test",
     });
-    const relative = { name: "other", data: "/a.kml" };
-    await expect(plugin.request({ type: "load", file: relative })).rejects.toThrow(
+    const relative = { name: "third", data: "/a.kml" };
+    await expect(plugin.request({ type: "load", layers: [other, relative] })).rejects.toThrow(
       /not a complete address/,
     );
-    await expect(plugin.request({ type: "status", file: "other" })).rejects.toThrow();
+    for (const layer of ["other", "third"]) {
+      await expect(plugin.request({ type: "status", layer })).rejects.toMatchObject({
+        code: "LayerNotDefined",
+        message: `There is no layer "${layer}"`,
+      });
+    }
     expect(await pixel()).toEqual(RED);
+  });
+
+  it("adds none of a list when another plugin has one of the names", async () => {
+    const { worker, kml: plugin } = await start();
+    const data = new Blob([kmlOf("")]);
+    await worker.use(kml({ url, layers: [{ name: "taken", data }] }));
+    const layers = ["new", "taken"].map((name) => ({ name, data }));
+    await expect(plugin.request({ type: "load", layers })).rejects.toMatchObject({
+      code: "DuplicateLayer",
+    });
+    await expect(plugin.request({ type: "status", layer: "new" })).rejects.toMatchObject({
+      code: "LayerNotDefined",
+    });
+    expect(await plugin.request({ type: "load", layers: [{ name: "new", data }] })).toBeUndefined();
+  });
+
+  it("has a limit for the size of a file", async () => {
+    const { load } = await start([], { maxBytes: 100 });
+    expect(await load(kmlOf(square("one")))).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/more than 100 bytes.*maxBytes/),
+      features: 0,
+    });
   });
 
   it("gives an error for a node that is not there", async () => {
@@ -267,11 +300,11 @@ describe("the KML plugin", () => {
     const [more] = await nodes();
     expect(more).toMatchObject({ name: "more", link: { type: "waiting" }, shown: "off" });
     const { node = 0 } = more ?? {};
-    await plugin.request({ type: "show", file: "test", node, shown: true });
+    await plugin.request({ type: "show", layer: "test", node, shown: true });
     await vi.waitFor(async () => expect(await pixel()).toEqual(RED));
     expect(events).toContain("links");
     expect((await nodes())[0]).toMatchObject({ link: { type: "loaded" }, children: 1 });
-    expect(await plugin.request({ type: "status", file: "test" })).toMatchObject({
+    expect(await plugin.request({ type: "status", layer: "test" })).toMatchObject({
       type: "loaded",
       bbox: [-1, -1, 1, 1],
     });
@@ -305,7 +338,7 @@ describe("the KML plugin", () => {
     const [far] = await nodes();
     const { nodes: inside } = await plugin.request({
       type: "nodes",
-      file: "test",
+      layer: "test",
       node: far?.node ?? -1,
       limit: 9,
     });
@@ -390,7 +423,7 @@ describe("ground overlays", () => {
     expect([at(5, 5), at(34, 5), at(5, 34), at(34, 34)]).toEqual([RED, GREEN, BLUE, WHITE]);
     const { node = 0, kind } = (await nodes())[1] ?? {};
     expect(kind).toBe("overlay");
-    await plugin.request({ type: "show", file: "test", node, shown: false });
+    await plugin.request({ type: "show", layer: "test", node, shown: false });
     expect((await picture(near, 40))(5, 5)).toEqual(NOTHING);
   });
 
@@ -460,7 +493,7 @@ describe("ground overlays", () => {
   it("draws the outline and says why when there is no image, and tries again with a proxy", async () => {
     const { kml: plugin, nodes, load, picture } = await start();
     const events: string[] = [];
-    plugin.on("message", ({ type, file }) => events.push(`${type} ${file}`));
+    plugin.on("message", ({ type, layer }) => events.push(`${type} ${layer}`));
     // Nothing listens there.
     const blocked = "http://127.0.0.1:9/a.png";
     await load(gxKml(overlayOf(box(-0.5, -0.5, 0.5, 0.5), "", blocked)));

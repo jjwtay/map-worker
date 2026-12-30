@@ -24,7 +24,7 @@ const worker = new MapWorker();
 const storms = await worker.use(
   kml({
     url: "/kml.js",
-    files: [{ name: "ian", title: "Hurricane Ian", data: "/ian.kmz" }],
+    layers: [{ name: "ian", title: "Hurricane Ian", data: "/ian.kmz" }],
   }),
 );
 
@@ -32,7 +32,7 @@ const client = await worker.addProtocol(wms());
 await client.addLayers(storms);
 ```
 
-**Each file is one layer,** with the `name` that you give it. It knows no protocol, so XYZ and WMTS work as well.
+**Each layer is one file,** and has the `name` that you give it. It knows no protocol, so XYZ and WMTS work as well.
 
 ## What it draws
 
@@ -45,15 +45,17 @@ It does not draw labels, heights, 3D models, tours, and overlays of the screen. 
 
 ## Files
 
-`data` is the URL of a file, or a `File` or `Blob`, which only the worker reads. More files can come and go later:
+`data` is the URL of a file, or a `File` or `Blob`, which only the worker reads. More layers can come and go later:
 
 ```ts
-await storms.request({ type: "load", file: { name: "mine", data: input.files[0] } });
-await storms.request({ type: "remove", file: "mine" });
+const layers = [...input.files].map((file) => ({ name: file.name, data: file }));
+await storms.request({ type: "load", layers });
+await storms.request({ type: "remove", layer: "ian" });
 ```
 
-- **A URL in `load` has to be a complete one,** such as `new URL("/ian.kmz", location.href).href`. In `files` of `kml()` it can be relative to the page.
-- **`load` does not wait for the file.** The events do, and the map shows what there is while a large file is loading:
+- **A URL in `load` has to be a complete one,** such as `new URL("/ian.kmz", location.href).href`. In `layers` of `kml()` it can be relative to the page.
+- **`load` adds all of its layers or none,** such as when another layer has one of the names.
+- **It does not wait for the files.** The events do, and the map shows what there is while a large file is loading:
 
 ```ts
 storms.on("message", (event) => {
@@ -63,14 +65,20 @@ storms.on("message", (event) => {
 });
 ```
 
-The status is `loading` with the bytes so far, `loaded` with how many problems there were, or `failed` with a message. The request `status` gives it at any time.
+The request `status` gives the status of a layer at any time. It has the type `FileStatus`, as that of `gpx`, `shapefile` and `aixm`:
+
+- **`loading`** has the `bytes` so far, and the `total` when the server says it.
+- **`loaded`** has the number of `features`, which are those of [WFS](#queries-with-wfs), the `bbox` in degrees, and how many `problems` there were: parts that could not be read. `missingStyles` says how many placemarks link to a style that is not there.
+- **`failed`** has a message for people. What was read before that stays on the map, with as many `features` as it says.
+
+A file can have up to 1.5 GB, and so can the KML in a KMZ, unpacked. `maxBytes` of `kml()` changes that.
 
 ## What is in a file
 
 A file can have thousands of folders and placemarks, so the page asks for some of them:
 
 ```ts
-const { parent, nodes } = await storms.request({ type: "nodes", file: "ian", node: 0, limit: 50 });
+const { parent, nodes } = await storms.request({ type: "nodes", layer: "ian", node: 0, limit: 50 });
 ```
 
 The file itself is the node 0. Each node says its name, its kind, how many `children` it has, and what is shown of it.

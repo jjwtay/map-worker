@@ -472,11 +472,17 @@ describe("the AIXM plugin", () => {
   it("rejects what cannot be right", async () => {
     const { data } = await start({ files: [fileOf("a", navaid(1, "A", [0, 0]))] });
     const again = data.request({ type: "load", files: [fileOf("b"), fileOf("a")] });
-    await expect(again).rejects.toThrow('There is a file "a" already');
+    await expect(again).rejects.toMatchObject({
+      code: "PluginFailed",
+      message: 'There is a file "a" already',
+    });
     await expect(
       data.request({ type: "load", files: [{ id: "c", data: "relative.xml" }] }),
     ).rejects.toThrow("not a complete address");
-    await expect(data.request({ type: "remove", file: "b" })).rejects.toThrow('no file "b"');
+    await expect(data.request({ type: "remove", file: "b" })).rejects.toMatchObject({
+      code: "PluginFailed",
+      message: 'There is no file "b"',
+    });
     await expect(start({ layers: [{ name: "x" }, { name: "x" }] })).rejects.toThrow(
       'There is a layer "x" already',
     );

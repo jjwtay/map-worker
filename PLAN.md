@@ -138,10 +138,10 @@ Agreed on December 29, 2026, after version 0.17.0. Seven layer plugins were made
 4. **An interface for projections** that does not assume that x depends on the longitude alone. Those for `EPSG:3857` and `EPSG:4326` stay built in, and others come from a module of the application with `@mapez/mapi-proj4`, which also replaces the `projector` of `shapefile`. This step has the interface only, and `shapefile` uses it for its files. It is tested with every projection that proj4js has: there and back, and that boxes have all in them that they should. `@mapez/mapi` and `@mapez/mapi-proj4` have to be on npm before the release, since the documentation says to install them. Until then they are in `vendor/`. **Done.**
 5. **One way to place labels,** that of `aixm`, in three parts: collecting them, finding their places, and drawing. For weather and alerts, the smallest area still goes first. Symbols that leave out others use the same search for neighbors. **Done.**
 6. **Large files are split,** such as `loaded-file.ts` of `kml` and of `shapefile`. 250 lines of code are a goal, which is looked at now and then, and no rule of the linter. **Done.** No file imports itself through others any more, types included.
-7. **The same API in all plugins.** This breaks it:
-   - `kml` has `layers`, each with files, as `gpx` has. `load` takes a list, and loads all of it or nothing.
+7. **The same API in all plugins.** This breaks it. **Done.**
+   - `kml` has `layers` with a file each, as `shapefile` has. `load` takes a list in all plugins, and adds all of it or nothing.
    - `name` is for layers, and `id` for the files in one. Errors about them have the same codes and words, such as `DuplicateLayer`.
-   - The status of a layer or file has one type, and counts its `features`. `avwx` keeps `reports`, and `cap-alerts` keeps `alerts`.
+   - The status of a layer or file has one type, and counts its `features`: `FileStatus` of the toolkit. `avwx` keeps `reports`, and `cap-alerts` keeps `alerts`.
    - `kml` gets the option `maxBytes` too.
 8. **Two checks in `@map-worker/core/protocol`,** for the options of an image and of a click, which four protocols have. The box of a tile and the size of its pixels go to `@wmts-ts/grid`. The code that draws ahead stays in `xyz` and `wmts`, since a server plugin is one file.
 9. **The demos share a folder,** which is no package: legends, dropping files, building, and the styles of the page. Each keeps its own `main.ts`.

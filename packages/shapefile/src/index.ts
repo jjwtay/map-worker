@@ -12,4 +12,4 @@ export type {
   ShapefileRequests,
   ShapefileStatus,
 } from "./types.js";
-export type { Fetcher, MapProjection, Projections } from "@map-worker/toolkit";
+export type { Fetcher, FileStatus, MapProjection, Projections } from "@map-worker/toolkit";

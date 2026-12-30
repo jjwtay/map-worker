@@ -320,6 +320,7 @@ describe("many links with regions", () => {
     );
     expect(file.nodes(0, 0, 0).parent).toMatchObject({ shapes: 1000, shown: "all" });
     expect(await file.store.count({ layer: "file" }, signal)).toBe(1000);
+    expect(file.status).toMatchObject({ features: 1000 });
     // Hidden while it waits, it is not loaded, and shown again it is.
     show(file, "b", false);
     vi.setSystemTime(Date.now() + 20_000);

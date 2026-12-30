@@ -108,7 +108,7 @@ describe("network links", () => {
       ),
     );
     expect(rows(file)).toEqual(["0 b (loaded)", "1 p", "1 o"]);
-    expect(file.status).toMatchObject({ missingStyles: 0 });
+    expect(file.status).toMatchObject({ missingStyles: 0, features: 1 });
     const [{ rule = -1 } = {}] = await file.shapes(WORLD, signal);
     const textOf = async (href = "") => {
       await new Promise<void>((resolve) => file.images.get(href, resolve));
@@ -167,6 +167,27 @@ describe("network links", () => {
     expect(messageOf("strange")).toMatch(/cannot be loaded/);
     expect(messageOf("archive")).toMatch(/no file/);
     expect(await file.shapes(WORLD, signal)).toHaveLength(1);
+  });
+
+  it("have the same limit for their size as the file", async () => {
+    const long = kml(point("one", `<description>${"a".repeat(5000)}</description>`));
+    serve({ "https://a.example/b.kml": long });
+    const files = { "doc.kml": kml(link("b", "b.kml") + link("c", "c.kml")), "c.kml": long };
+    const entries = Object.entries(files).map(([path, text]) => [path, strToU8(text)]);
+    const file = await load(
+      new Uint8Array(zipSync(Object.fromEntries(entries) as Record<string, Uint8Array>)),
+      { maxBytes: 1000 },
+    );
+    expect(file.status).toMatchObject({ type: "loaded" });
+    expect(nodeOf(file, "c").link).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/more than 1,000 bytes.*maxBytes/),
+    });
+    const other = await load(kml(link("b", "https://a.example/b.kml")), { maxBytes: 1000 });
+    expect(nodeOf(other, "b").link).toMatchObject({
+      type: "failed",
+      message: expect.stringMatching(/more than 1,000 bytes.*maxBytes/),
+    });
   });
 
   it("try one that failed again when it is shown again, or with another proxy", async () => {

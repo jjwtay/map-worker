@@ -21,6 +21,12 @@ export class DrawnFeatures {
   readonly #all: (Drawn | undefined)[] = [];
   /** The first feature of each node. Those of one node follow each other. */
   readonly #firstOf = new Map<number, number>();
+  #count = 0;
+
+  /** How many there are in the store. Each of those has a box. */
+  get count(): number {
+    return this.#count;
+  }
 
   /** Adds one, and gives its number. */
   add(node: number, kind: ShapeKind): number {
@@ -70,6 +76,7 @@ export class DrawnFeatures {
   setBox(feature: number, box: BoundingBox | undefined): void {
     const drawn = this.#all[feature];
     if (drawn !== undefined) {
+      this.#count += Number(box !== undefined) - Number(drawn.box !== undefined);
       drawn.box = box;
     }
   }
@@ -90,6 +97,7 @@ export class DrawnFeatures {
   /** Forgets those of a node. */
   forget(node: number): void {
     for (const feature of this.of(node)) {
+      this.setBox(feature, undefined);
       this.#all[feature] = undefined;
     }
     this.#firstOf.delete(node);

@@ -6,7 +6,7 @@ import type { KmlNode, KmlNodeRef, KmlNodes, KmlStatus } from "@map-worker/kml";
 
 /** One row of the tree, as it is shown now. */
 export interface TreeRow extends Omit<KmlNode, "open"> {
-  readonly file: string;
+  readonly layer: string;
   readonly depth: number;
   /** Whether it is open. Not there when it has nothing in it. */
   readonly open?: boolean;
@@ -88,7 +88,7 @@ export class Tree {
     }
   }
 
-  setOpen({ file: name, node }: KmlNodeRef, isOpen: boolean): void {
+  setOpen({ layer: name, node }: KmlNodeRef, isOpen: boolean): void {
     const file = this.#files.find((one) => one.name === name);
     if (node === 0 && file !== undefined) {
       file.isOpen = isOpen;
@@ -134,7 +134,7 @@ export class Tree {
       await this.#count(name, root, isOld);
     }
     if (isFirst) {
-      const { parent } = await this.#ask({ file: name, node: 0, offset: 0, limit: 0 });
+      const { parent } = await this.#ask({ layer: name, node: 0, offset: 0, limit: 0 });
       wanted.rows.push({ ...rowOf(parent, name, 0, isOpen), status });
       wanted.limit -= 1;
     } else {
@@ -148,19 +148,19 @@ export class Tree {
    *
    * @param canMove - Whether what is open can have another place now, or be gone.
    */
-  async #count(file: string, open: Open, canMove: boolean): Promise<void> {
-    const { parent } = await this.#ask({ file, node: open.node, offset: 0, limit: 0 });
+  async #count(layer: string, open: Open, canMove: boolean): Promise<void> {
+    const { parent } = await this.#ask({ layer, node: open.node, offset: 0, limit: 0 });
     open.count = parent.children;
     if (canMove && open.open.size > 0) {
-      await this.#findMoved(file, open);
+      await this.#findMoved(layer, open);
     }
-    await Promise.all([...open.open.values()].map(async (one) => this.#count(file, one, canMove)));
+    await Promise.all([...open.open.values()].map(async (one) => this.#count(layer, one, canMove)));
   }
 
   /** Finds the places of what is open in a node. */
-  async #findMoved(file: string, open: Open): Promise<void> {
+  async #findMoved(layer: string, open: Open): Promise<void> {
     const at = async (offset: number, limit: number): Promise<readonly KmlNode[]> =>
-      (await this.#ask({ file, node: open.node, offset, limit })).nodes;
+      (await this.#ask({ layer, node: open.node, offset, limit })).nodes;
     const same = await Promise.all(
       [...open.open].map(async ([index, { node }]) => (await at(index, 1))[0]?.node === node),
     );
@@ -187,7 +187,7 @@ export class Tree {
         return;
       }
       const limit = Math.min(end - start, wanted.limit);
-      const ref = { file: file.name, node: parent.node };
+      const ref = { layer: file.name, node: parent.node };
       const { nodes } = await this.#ask({ ...ref, offset: start, limit });
       for (const [index, node] of nodes.entries()) {
         const isOpen = this.#isOpen(file, parent, node);
@@ -228,9 +228,9 @@ export class Tree {
 
 function rowOf(
   { open: _open, ...node }: KmlNode,
-  file: string,
+  layer: string,
   depth: number,
   isOpen: boolean,
 ): TreeRow {
-  return { file, depth, ...node, ...(node.children > 0 && { open: isOpen }) };
+  return { layer, depth, ...node, ...(node.children > 0 && { open: isOpen }) };
 }

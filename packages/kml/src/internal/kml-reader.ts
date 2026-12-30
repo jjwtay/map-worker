@@ -1,12 +1,18 @@
 /** Goes through the pieces of a KML file, and says what is in them. */
 import { toGeoJson } from "@kml-ts/geojson";
-import { type KmlDocument, parseKmlStream, styleResolver } from "@kml-ts/parser";
+import {
+  type KmlDocument,
+  KmzError,
+  parseKmlStream,
+  type ParseKmlStreamOptions,
+  styleResolver,
+} from "@kml-ts/parser";
 import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
 import { yieldToMessages } from "@map-worker/core/plugin";
-import { bytesOf, openSource, type Web } from "@map-worker/toolkit/loading";
+import { bytesOf, openSource, TooLarge, type Web } from "@map-worker/toolkit/loading";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
-import type { KmlFile } from "../types.js";
+import type { KmlLayer } from "../types.js";
 import type { Archive } from "./archives.js";
 import type { Geometry } from "./geometry.js";
 import type { KmlSink } from "./kml-sink.js";
@@ -14,8 +20,12 @@ import type { KmlFeature } from "./overlay.js";
 import { PlacemarkStyles } from "./placemark-styles.js";
 import { type Control, expiryOf } from "./refresh-times.js";
 
-/** The most that the KML in an archive can have when it is unpacked: 1.5 GB. */
-const MAX_KML_BYTES = 1_500_000_000;
+interface From {
+  /** The archive that the file is from, when it is not the archive itself. */
+  readonly within?: Archive | undefined;
+  /** Whether it was loaded before. */
+  readonly isAgain?: boolean;
+}
 
 interface OpenContainer<Node> {
   readonly feature: KmlFeature;
@@ -46,34 +56,45 @@ export class KmlReader<Node> {
   readonly #styles: PlacemarkStyles<Node>;
 
   /** How KML is read. With `onReport`, a value that is not right is left out. */
-  readonly #options = {
-    onReport: ({ message }: { readonly message: string }): void => {
-      // Files often have elements of their own. Nothing that can be drawn is lost with them.
-      if (!message.startsWith("unknown")) {
-        this.#sink.problem();
-      }
-    },
-    maxKmlBytes: MAX_KML_BYTES,
-  } as const;
+  readonly #options: ParseKmlStreamOptions & { readonly maxKmlBytes: number };
 
-  constructor(sink: KmlSink<Node>, web: Web) {
+  /** @param how - Loads it, and says how many bytes it can have. */
+  constructor(
+    sink: KmlSink<Node>,
+    { web, maxBytes }: { readonly web: Web; readonly maxBytes: number },
+  ) {
     this.#sink = sink;
     this.#web = web;
+    this.#options = {
+      onReport: ({ message }) => {
+        // Files often have elements of their own. Nothing that can be drawn is lost with them.
+        if (!message.startsWith("unknown")) {
+          sink.problem();
+        }
+      },
+      maxKmlBytes: maxBytes,
+    };
     this.#styles = new PlacemarkStyles(sink, this.#options);
   }
 
   /**
    * Reads the file, and gives what is said of when to load it again.
    *
-   * @param within - The archive that the file is from, when it is not the archive itself.
-   * @param isAgain - Whether it was loaded before.
+   * @param from - What is known of where it is from.
    */
-  async read(
-    source: KmlFile,
-    signal: AbortSignal,
-    { within, isAgain }: { readonly within?: Archive | undefined; readonly isAgain?: boolean } = {},
-  ): Promise<Control> {
+  async read(source: KmlLayer, signal: AbortSignal, from: From = {}): Promise<Control> {
+    try {
+      return await this.#read(source, signal, from);
+    } catch (error) {
+      // The message of the parser is about an option that this plugin does not have.
+      const isTooLarge = error instanceof KmzError && error.cause instanceof RangeError;
+      throw isTooLarge ? new TooLarge(this.#options.maxKmlBytes) : error;
+    }
+  }
+
+  async #read(source: KmlLayer, signal: AbortSignal, { within, isAgain }: From): Promise<Control> {
     const { chunks, start, headers, total } = await openSource(source.data, this.#web, {
+      maxBytes: this.#options.maxKmlBytes,
       onBytes: this.#sink.bytes,
       signal,
       isAgain: isAgain === true,

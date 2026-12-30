@@ -1,17 +1,17 @@
 import type { ClientPlugin, PluginHandle } from "@map-worker/core";
 
-import type { KmlContract, KmlFile } from "../types.js";
+import type { KmlContract, KmlLayer } from "../types.js";
 
 /** The options of {@link kml}. */
 export interface KmlOptions {
   /** The URL of a module of yours whose default export is that of `@map-worker/kml/plugin`. */
   readonly url: string | URL;
   /**
-   * The files to begin with. Here, their URLs can be relative to the page.
+   * The layers to begin with, with a file each. Here, their URLs can be relative to the page.
    *
    * @defaultValue None: they can be added later, with the request `load`.
    */
-  readonly files?: readonly KmlFile[];
+  readonly layers?: readonly KmlLayer[];
   /**
    * The address of a proxy, for downloads from sites that do not allow requests of the page (CORS):
    * a complete one, or one that begins with `/`. It has `{url}` where the link goes, such as
@@ -36,25 +36,34 @@ export interface KmlOptions {
    * @defaultValue `true`
    */
   readonly networkLinks?: boolean;
+  /**
+   * The most bytes that a file can have, also one that a network link leads to: a KML file as it is
+   * after it was unpacked, and a KMZ file as well as the KML in it. One with more fails.
+   *
+   * @defaultValue `1_500_000_000`
+   */
+  readonly maxBytes?: number;
 }
 
-/** The file with a URL that the worker, whose own base is another one, can load. */
-function forWorker(file: KmlFile): KmlFile {
-  const { data } = file;
-  return typeof data === "string" ? { ...file, data: new URL(data, document.baseURI).href } : file;
+/** The layer with a URL that the worker, whose own base is another one, can load. */
+function forWorker(layer: KmlLayer): KmlLayer {
+  const { data } = layer;
+  return typeof data === "string"
+    ? { ...layer, data: new URL(data, document.baseURI).href }
+    : layer;
 }
 
 /**
  * KML and KMZ files, for `use` of a `MapWorker`. Each is one layer.
  *
- * @param options - Where the plugin is, and its files.
+ * @param options - Where the plugin is, and its layers.
  * @returns What adds the plugin, and gives its handle, for requests and to add its layers to
  * protocols with. It does not wait for the files: the events say how far they are.
  *
  * @example
  * ```ts
  * const storms = await worker.use(
- *   kml({ url: "/kml.js", files: [{ name: "ian", title: "Hurricane Ian", data: "/ian.kmz" }] }),
+ *   kml({ url: "/kml.js", layers: [{ name: "ian", title: "Hurricane Ian", data: "/ian.kmz" }] }),
  * );
  * const client = await worker.addProtocol(wms());
  * await client.addLayers(storms);
@@ -62,18 +71,20 @@ function forWorker(file: KmlFile): KmlFile {
  */
 export function kml({
   url,
-  files = [],
+  layers = [],
   proxy,
   fetcher,
   networkLinks,
+  maxBytes,
 }: KmlOptions): ClientPlugin<PluginHandle<KmlContract>> {
   return async (worker) =>
     worker.addPlugin<KmlContract>({
       url,
       options: {
-        files: files.map(forWorker),
+        layers: layers.map(forWorker),
         ...(proxy !== undefined && { proxy }),
         ...(networkLinks !== undefined && { networkLinks }),
+        ...(maxBytes !== undefined && { maxBytes }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
       },
     });
