@@ -8,7 +8,7 @@ Smaller things are in [the issues](https://github.com/jjwtay/map-worker/issues).
 
 ### 1. All projections of proj4js
 
-Every projection that proj4js has should work in every layer plugin, and not only `EPSG:3857` and `EPSG:4326`.
+Every projection that proj4js has should work in every layer plugin, and not only `EPSG:3857` and `EPSG:4326`. [The plan for it](PROJECTIONSPLAN.md) has what was tried, the decisions and the steps.
 
 - **They come through `@mapez/mapi-proj4`,** and never from proj4js itself. An application gives them in a module, as [the `projections` of `shapefile`](packages/shapefile/README.md#where-the-shapes-are). The two that are there stay built in.
 - **First `EPSG:3395` and the poles** with `EPSG:5041` and `EPSG:5042`, then the rest.

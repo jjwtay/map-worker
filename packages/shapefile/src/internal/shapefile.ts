@@ -31,10 +31,11 @@ export interface ShapefileOptions {
   readonly fetcher?: string | URL;
   /**
    * The URL of a module of yours whose default export is of the type `Projections`, for files that are
-   * neither in degrees nor in web mercator. The worker imports it, so it has to be a file of its
-   * own. Here, it can be relative to the page.
+   * neither in degrees nor in web mercator, and to draw in other coordinate systems than these. Its
+   * export `crs` lists those to draw in, such as `["EPSG:5041"]`. The worker imports it, so it has to
+   * be a file of its own. Here, it can be relative to the page.
    *
-   * @defaultValue None: such a layer fails.
+   * @defaultValue None: a layer with such a file fails.
    */
   readonly projections?: string | URL;
   /**

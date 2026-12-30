@@ -17,15 +17,18 @@ import type { NamedStyle } from "@map-worker/toolkit";
 import {
   CLICK_TOLERANCE,
   drawShapes,
+  drawWorlds,
   farthest,
+  idsInWorlds,
   mapLayer,
+  MapSystems,
   NamedLayers,
   pixelBox,
   SeenArea,
   SeenDots,
   shapesAt,
 } from "@map-worker/toolkit/drawing";
-import { checkAddress, importProjections, Web } from "@map-worker/toolkit/loading";
+import { checkAddress, Web } from "@map-worker/toolkit/loading";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
@@ -47,6 +50,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   readonly #host: PluginHost<ShapefileContract>;
   readonly #options: ShapefileContract["options"];
   readonly #layers = new NamedLayers<Layer>();
+  #systems = new MapSystems();
   #shared: Shared;
 
   constructor(host: PluginHost<ShapefileContract>, options: ShapefileContract["options"]) {
@@ -58,21 +62,24 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** Begins to load the layers of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { layers = [], proxy, fetcher, projections: url } = this.#options ?? {};
-    const [web, projections] = await Promise.all([
+    const { layers = [], proxy, fetcher, projections } = this.#options ?? {};
+    const [web, systems] = await Promise.all([
       Web.open({ proxy, fetcher }),
-      url === undefined ? undefined : importProjections(url),
+      MapSystems.open(projections),
     ]);
-    this.#shared = { ...this.#shared, web, projections };
+    this.#shared = { ...this.#shared, web, projections: systems.projections };
+    this.#systems = systems;
     this.#add(layers);
   }
 
   /** The layers, in the order in which they were added. */
   layers(): readonly MapLayer[] {
+    const { names: crs } = this.#systems;
     return Array.from(this.#layers, ({ name, title, styles, status }) =>
       mapLayer({
         name,
         title,
+        crs,
         styles,
         ...(status.type === "loaded" && status.bbox !== undefined && { bounds: status.bbox }),
       }),
@@ -89,10 +96,13 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     const layer = this.#layers.get(request.layer);
-    const style = layer.styleAt(request);
-    const area = new SeenArea(request, request.bbox, farthest(style.looks));
-    const shapes = await layer.shapes(request, style, area, signal, new SeenDots());
-    return drawShapes(shapes, style.looks, request, signal);
+    const view = this.#systems.viewOf(request);
+    const style = layer.styleAt(view);
+    return drawWorlds(view, async (world) => {
+      const area = new SeenArea(world, world.bbox, farthest(style.looks));
+      const shapes = await layer.shapes(world, style, area, signal, new SeenDots());
+      return drawShapes(shapes, style.looks, world, signal);
+    });
   }
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
@@ -107,16 +117,20 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   ): Promise<Found | undefined> {
     const { i, j, featureCount } = request;
     const layer = this.#layers.get(request.layer);
-    const style = layer.styleAt(request);
-    const area = new SeenArea(request, pixelBox(request), farthest(style.looks) + CLICK_TOLERANCE);
-    const near = await layer.shapes(request, style, area, signal);
-    // A multipatch has several shapes with the same id, so all are looked at before counting them.
-    const all = shapesAt(near, style.looks, request, { i, j, count: near.length });
-    const ids = [...new Set(all)].slice(0, featureCount);
+    const view = this.#systems.viewOf(request);
+    const style = layer.styleAt(view);
+    const ids = await idsInWorlds(view, featureCount, async (world, most) => {
+      const margin = farthest(style.looks) + CLICK_TOLERANCE;
+      const area = new SeenArea(world, pixelBox(world), margin);
+      const near = await layer.shapes(world, style, area, signal);
+      // A multipatch has several shapes with the same id, so all are looked at before counting them.
+      const all = shapesAt(near, style.looks, world, { i, j, count: near.length });
+      return [...new Set(all)].slice(0, most);
+    });
     if (ids.length === 0) {
       return undefined;
     }
-    const features = await layer.records(request, ids, signal);
+    const features = await layer.records(view, ids, signal);
     return features.length === 0 ? undefined : { type: "FeatureCollection", features };
   }
 

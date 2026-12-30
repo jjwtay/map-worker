@@ -30,6 +30,15 @@ export interface KmlOptions {
    */
   readonly fetcher?: string | URL;
   /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
+  /**
    * Whether the files that network links lead to are loaded: up to 100 for each file, and up to 5
    * levels away from it. With `false`, a file of a stranger cannot load other KML files.
    *
@@ -74,6 +83,7 @@ export function kml({
   layers = [],
   proxy,
   fetcher,
+  projections,
   networkLinks,
   maxBytes,
 }: KmlOptions): ClientPlugin<PluginHandle<KmlContract>> {
@@ -86,6 +96,9 @@ export function kml({
         ...(networkLinks !== undefined && { networkLinks }),
         ...(maxBytes !== undefined && { maxBytes }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
+        ...(projections !== undefined && {
+          projections: new URL(projections, document.baseURI).href,
+        }),
       },
     });
 }

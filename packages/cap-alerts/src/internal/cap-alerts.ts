@@ -25,6 +25,15 @@ export interface CapAlertsOptions {
    */
   readonly fetcher?: string | URL;
   /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
+  /**
    * How often to load the feed, in minutes, and at least 1. Only new alerts are loaded with it.
    *
    * @defaultValue `2`
@@ -60,6 +69,7 @@ export function capAlerts({
   layers,
   proxy,
   fetcher,
+  projections,
   refreshMinutes,
 }: CapAlertsOptions): ClientPlugin<PluginHandle<CapAlertsContract>> {
   return async (worker) =>
@@ -77,6 +87,7 @@ export function capAlerts({
         })),
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: complete(fetcher) }),
+        ...(projections !== undefined && { projections: complete(projections) }),
         ...(refreshMinutes !== undefined && { refreshMinutes }),
       },
     });

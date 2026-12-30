@@ -11,4 +11,4 @@ export type {
   KmlPlace,
   KmlStatus,
 } from "./types.js";
-export type { Fetcher, FileStatus } from "@map-worker/toolkit";
+export type { Fetcher, FileStatus, MapProjection, Projections } from "@map-worker/toolkit";

@@ -15,17 +15,20 @@ import {
   checkRules,
   CLICK_TOLERANCE,
   drawShapes,
+  drawWorlds,
   farthest,
-  fromDegrees,
+  idsInWorlds,
   LayerStyles,
   mapLayer,
+  MapSystems,
+  OutdatedAreas,
   pixelBox,
+  type ProjectedRequest,
   projectionOf,
   resolutionOf,
   type ScaleStyle,
   shapesAt,
   toDegrees,
-  WEB_MERCATOR,
 } from "@map-worker/toolkit/drawing";
 import {
   type FeatureStore,
@@ -59,9 +62,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   /** The latest request for other styles. The next one waits for it, so that the last one counts. */
   #restyling: Promise<void> = Promise.resolve();
   #store: FeatureStore = new MemoryStore([]);
+  #systems = new MapSystems();
   #legends = new Legends(this.#store);
-  /** The most units of web mercator that a pixel had in any image. */
-  #coarsest = 0;
+  readonly #areas = new OutdatedAreas();
 
   constructor(host: PluginHost<FeaturesContract>, options: FeaturesContract["options"]) {
     this.#host = host;
@@ -71,7 +74,8 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** Loads the data of all layers, or what was saved of them. */
   async init(): Promise<void> {
-    const { layers, persist } = this.#options;
+    const { layers, persist, projections } = this.#options;
+    this.#systems = await MapSystems.open(projections);
     this.#store =
       persist === undefined
         ? new MemoryStore(await Promise.all(layers.map(readLayer)))
@@ -104,19 +108,21 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
+    const { names: crs } = this.#systems;
     return this.#options.layers.map(({ name, title = name }) =>
-      mapLayer({ name, title, styles: this.#stylesOf(name).names }),
+      mapLayer({ name, title, crs, styles: this.#stylesOf(name).names }),
     );
   }
 
   /** Draws the features of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const style = this.#styleFor(request);
-    if (request.crs === WEB_MERCATOR) {
-      this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
-    }
-    const shapes = await this.#shapes(request, request.bbox, 0, style, signal);
-    return drawShapes(shapes, style.looks, request, signal);
+    const view = this.#systems.viewOf(request);
+    const style = this.#styleFor(view);
+    this.#areas.drawn(view);
+    return drawWorlds(view, async (world) => {
+      const shapes = await this.#shapes(world, world.bbox, 0, style, signal);
+      return drawShapes(shapes, style.looks, world, signal);
+    });
   }
 
   /** Gives the features at a pixel. */
@@ -125,9 +131,12 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { layer, i, j, featureCount: count } = request;
-    const style = this.#styleFor(request);
-    const near = await this.#shapes(request, pixelBox(request), CLICK_TOLERANCE, style, signal);
-    const ids = shapesAt(near, style.looks, request, { i, j, count });
+    const view = this.#systems.viewOf(request);
+    const style = this.#styleFor(view);
+    const ids = await idsInWorlds(view, count, async (world, most) => {
+      const near = await this.#shapes(world, pixelBox(world), CLICK_TOLERANCE, style, signal);
+      return shapesAt(near, style.looks, world, { i, j, count: most });
+    });
     return foundFeatures(this.#store, { layer, ids }, signal);
   }
 
@@ -145,16 +154,11 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     count: async (selection, signal) => this.#store.count(selection, signal),
     edit: async (edits) => {
       const { ids, changed } = await this.#store.edit(edits);
-      const projection = projectionOf({ crs: WEB_MERCATOR });
       for (const { layer, bbox } of changed) {
         this.#legends.forget(layer);
-        // A line or a point reaches into the images beside it, the furthest in the coarsest one.
-        const margin = this.#stylesOf(layer).reach * this.#coarsest;
-        this.#host.invalidate({
-          layer,
-          crs: WEB_MERCATOR,
-          bbox: fromDegrees(projection, bbox, margin),
-        });
+        for (const area of this.#areas.of(bbox, this.#stylesOf(layer).reach)) {
+          this.#host.invalidate({ layer, ...area });
+        }
       }
       return { ids };
     },
@@ -162,7 +166,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** The shapes that can be seen in a box of a map, or that are up to `more` pixels from it. */
   async #shapes(
-    request: RenderRequest,
+    request: ProjectedRequest,
     bbox: RenderRequest["bbox"],
     more: number,
     { filters, looks }: ScaleStyle,
@@ -210,7 +214,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     return this.#styles.get(layer) ?? new LayerStyles({});
   }
 
-  #styleFor(request: RenderRequest): ScaleStyle {
+  #styleFor(request: ProjectedRequest): ScaleStyle {
     const { layer, style } = request;
     const { meters } = projectionOf(request);
     return this.#stylesOf(layer)

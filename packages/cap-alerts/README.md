@@ -36,7 +36,7 @@ await client.addLayers(alerts);
 
 - **`feed`** is a list of alerts, as Atom or RSS. It has to have all alerts that are in force, since one that is not in it is not shown.
 - **`languages`**, such as `["fr", "en"]`, are those that are wanted, for agencies that have several.
-- **Layers can be drawn** in `EPSG:3857` and `EPSG:4326`.
+- **Layers can be drawn** in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 
 ## Loading
 

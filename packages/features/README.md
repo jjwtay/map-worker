@@ -53,7 +53,8 @@ It knows no protocol, so XYZ and WMTS work as well.
 | `style`  | `fill`, `stroke`, `strokeWidth` and `pointRadius`, in pixels of the page. `"none"` is no color | Blue, half transparent |
 | `rules`  | Which features are drawn at which scale, and how: see [below](#rules)                          | All, with `style`      |
 
-- **Coordinates are in degrees,** longitude first, as GeoJSON has them. Heights are left out. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+- **Coordinates are in degrees,** longitude first, as GeoJSON has them. Heights are left out.
+- **Layers can be drawn** in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 - **Features without an `id` get a number.** Two with the same `id` in a layer are an error, and so is a `GeometryCollection`.
 - **Without `fields`,** a property whose values are of several types, or are objects or lists, becomes text.
 - **What was added first is at the bottom.**

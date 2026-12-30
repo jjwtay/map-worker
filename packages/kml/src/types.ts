@@ -114,6 +114,8 @@ export interface KmlContract extends PluginContract {
         readonly networkLinks?: boolean;
         /** The complete URL of a module that downloads, which the worker imports. */
         readonly fetcher?: string;
+        /** The complete URL of a module for other coordinate systems, which the worker imports. */
+        readonly projections?: string;
         /** The most bytes that a file can have, unpacked. */
         readonly maxBytes?: number;
       }

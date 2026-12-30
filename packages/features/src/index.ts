@@ -9,5 +9,7 @@ export type {
   FeatureStyle,
   FoundFeature,
   FoundFeatures,
+  MapProjection,
   NamedStyle,
+  Projections,
 } from "@map-worker/toolkit";

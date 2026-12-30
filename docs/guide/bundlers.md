@@ -21,7 +21,7 @@ so only load one that you trust.
 The `fetcher` of [`kml()`](/packages/kml#files-from-other-sites), of [`avwx()`](/packages/avwx#loading), of
 [`shapefile()`](/packages/shapefile#files-from-other-sites), of [`capAlerts()`](/packages/cap-alerts#loading), of
 [`gpx()`](/packages/gpx#files-from-other-sites) and of [`aixm()`](/packages/aixm#files-from-other-sites) is the URL of a module as well, so the same goes for it. So it does for the
-[`projections`](/packages/shapefile#where-the-shapes-are) of `shapefile()`.
+[`projections`](/guide/projections) of all of them.
 
 ## When a file of a package is not found
 

@@ -9,6 +9,11 @@ const here = import.meta.url;
 const plugin = (name: string) => new URL(`./plugins/${name}.ts`, here).href;
 const NOTHING = [0, 0, 0, 0];
 
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 4_400_000, -10_637_318 - 4_400_000, 2e6 + 4_400_000, -10_637_318 + 4_400_000],
+} as const;
 async function start(more: Partial<AvwxOptions> = { fetcher: plugin("fetcher") }) {
   const worker = new MapWorker();
   onTestFinished(() => worker.close());
@@ -75,6 +80,25 @@ describe("SIGMETs", () => {
     expect(whites(await picture([-180, -180, 180, 180]))).toBe(0);
   });
 
+  it("are drawn and found in the systems of the application", async () => {
+    const { maps, settled } = await start({
+      fetcher: plugin("fetcher"),
+      projections: plugin("projections"),
+    });
+    await settled();
+    const view = { layers: ["sigmet"], ...ARCTIC, width: 200, height: 200 };
+    const { image } = await maps.getMap(view);
+    const context = new OffscreenCanvas(200, 200).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    const drawn = context?.getImageData(0, 0, 200, 200) ?? new ImageData(200, 200);
+    expect(at(drawn, 70, 70)[3]).toBeGreaterThan(40);
+    expect(at(drawn, 10, 10)).toEqual(NOTHING);
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(70, 70)).answers).toHaveLength(1);
+    expect((await click(10, 10)).answers).toEqual([]);
+  });
+
   it("have a dotted edge while they are still to begin", async () => {
     const { settled, picture } = await start();
     await settled();
@@ -112,6 +136,18 @@ describe("SIGMETs", () => {
     expect(inside).toBeGreaterThan(40);
     expect(Math.abs(seam - inside)).toBeLessThan(10);
     expect(at(image, 100, 40)[3]).toBe(255);
+  });
+
+  it("go on past 180 degrees, without an edge there", async () => {
+    const { settled, picture } = await start();
+    await settled();
+    const [near, across] = [await picture([160, -10, 180, 10]), await picture([170, -10, 190, 10])];
+    // The left half of the second one is the right half of the first.
+    expect(at(across, 50, 40)).toEqual(at(near, 150, 40));
+    const [, , , inside = 0] = at(across, 50, 40);
+    for (const x of [99, 100, 101, 110]) {
+      expect(Math.abs((at(across, x, 40)[3] ?? 0) - inside)).toBeLessThan(10);
+    }
   });
 
   it("are found at a pixel, and with WFS", async () => {

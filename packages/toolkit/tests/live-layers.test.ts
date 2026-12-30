@@ -1,4 +1,6 @@
+import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { InfoRequest, MapFeature } from "@map-worker/core/plugin";
+import { MapSystems } from "@map-worker/toolkit/drawing";
 import { type LiveLayer, LiveLayers, refreshTime } from "@map-worker/toolkit/live";
 import { MemoryStore } from "@map-worker/toolkit/store";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -60,6 +62,24 @@ describe("LiveLayers", () => {
     expect(layers.list()[0]?.crs).toContain("EPSG:3857");
   });
 
+  it("draws and finds in the systems of the application", async () => {
+    const { layer } = layerOf("a");
+    const systems = new MapSystems({
+      projections: (definition) => new Proj4Projection(definition),
+      crs: ["EPSG:5041"],
+    });
+    const layers = new LiveLayers([layer], systems);
+    expect(layers.list()[0]?.crs).toEqual(systems.names);
+    const request = { ...click("a"), crs: "EPSG:5041" };
+    const { projection } = systems.viewOf(request);
+    await layers.render(request, signal);
+    expect(layer.render.mock.calls[0]?.[0].projection).toBe(projection);
+    await layers.featureInfo(request, signal);
+    expect(layer.idsAt.mock.calls[0]?.[0].projection).toBe(projection);
+    const elsewhere = { ...request, crs: "EPSG:2056" };
+    await expect(layers.render(elsewhere, signal)).rejects.toThrow('"EPSG:2056" is not possible');
+  });
+
   it("refuses two with the same name", () => {
     expect(() => new LiveLayers([layerOf("a").layer, layerOf("a").layer])).toThrow(
       expect.objectContaining({ code: "DuplicateLayer", message: 'There is a layer "a" already' }),
@@ -88,7 +108,7 @@ describe("LiveLayers", () => {
     const { layer, image } = layerOf("a");
     const request = click("a");
     expect(await new LiveLayers([layer]).render(request, signal)).toBe(image);
-    expect(layer.render).toHaveBeenCalledWith(request, signal);
+    expect(layer.render).toHaveBeenCalledWith(expect.objectContaining(request), signal);
   });
 
   it("answers a click with what is there, the topmost first", async () => {
@@ -96,7 +116,11 @@ describe("LiveLayers", () => {
     const layers = new LiveLayers([layer]);
     const found = await layers.featureInfo(click("a"), signal);
     expect(found?.features.map(({ id }) => id)).toEqual(["3", "1"]);
-    expect(layer.idsAt).toHaveBeenCalledWith(click("a"), { i: 4, j: 5, count: 2 }, signal);
+    expect(layer.idsAt).toHaveBeenCalledWith(
+      expect.objectContaining(click("a")),
+      { i: 4, j: 5, count: 2 },
+      signal,
+    );
     layer.idsAt.mockResolvedValue([]);
     expect(await layers.featureInfo(click("a"), signal)).toBeUndefined();
   });

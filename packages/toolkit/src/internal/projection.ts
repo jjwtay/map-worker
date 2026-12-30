@@ -7,26 +7,33 @@ import { cylindrical, HIGHEST, METERS_PER_DEGREE, RADIANS, RADIUS } from "./cyli
 /** The CRS of most maps on the web. */
 export const WEB_MERCATOR = "EPSG:3857";
 
+const MERCATOR = cylindrical({
+  project: (longitude, latitude) => {
+    const sine = Math.sin(RADIANS * Math.max(-HIGHEST, Math.min(HIGHEST, latitude)));
+    return [RADIUS * RADIANS * longitude, (RADIUS / 2) * Math.log((1 + sine) / (1 - sine))];
+  },
+  unproject: (x, y) => [
+    x / (RADIUS * RADIANS),
+    (2 * Math.atan(Math.exp(y / RADIUS))) / RADIANS - 90,
+  ],
+  meters: 1,
+});
+const DEGREES = cylindrical({
+  project: (longitude, latitude) => [longitude, latitude],
+  unproject: (x, y) => [x, y],
+  meters: METERS_PER_DEGREE,
+});
+
 const PROJECTIONS: Readonly<Record<string, Projection>> = {
-  [WEB_MERCATOR]: cylindrical({
-    project: (longitude, latitude) => {
-      const sine = Math.sin(RADIANS * Math.max(-HIGHEST, Math.min(HIGHEST, latitude)));
-      return [RADIUS * RADIANS * longitude, (RADIUS / 2) * Math.log((1 + sine) / (1 - sine))];
-    },
-    unproject: (x, y) => [
-      x / (RADIUS * RADIANS),
-      (2 * Math.atan(Math.exp(y / RADIUS))) / RADIANS - 90,
-    ],
-    meters: 1,
-  }),
-  "EPSG:4326": cylindrical({
-    project: (longitude, latitude) => [longitude, latitude],
-    unproject: (x, y) => [x, y],
-    meters: METERS_PER_DEGREE,
-  }),
+  [WEB_MERCATOR]: MERCATOR,
+  "EPSG:4326": DEGREES,
+  "CRS:84": DEGREES,
+  // The names that web mercator had before it got its own. Many servers still have them.
+  "EPSG:900913": MERCATOR,
+  "EPSG:102100": MERCATOR,
 };
 
-/** The CRSs that shapes can be drawn in, for `crs` of a layer. */
+/** The CRSs that shapes can be drawn in without the projections of an application. */
 export const DRAWABLE_CRSS: readonly string[] = Object.keys(PROJECTIONS);
 
 /**

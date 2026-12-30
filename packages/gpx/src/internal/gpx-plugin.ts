@@ -17,17 +17,17 @@ import {
 import {
   CLICK_TOLERANCE,
   drawShapes,
+  drawWorlds,
   farthest,
-  fromDegrees,
+  idsInWorlds,
   mapLayer,
+  MapSystems,
   NamedLayers,
+  OutdatedAreas,
   pixelBox,
-  projectionOf,
-  resolutionOf,
   SeenArea,
   SeenDots,
   shapesAt,
-  WEB_MERCATOR,
 } from "@map-worker/toolkit/drawing";
 import { AtOnce, Redraws, Web } from "@map-worker/toolkit/loading";
 import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
@@ -59,9 +59,9 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   readonly #layers = new NamedLayers<Layer>();
   readonly #redraws = new Map<Layer, Redraws>();
   readonly #queue = new AtOnce(FILES_AT_ONCE);
+  #systems = new MapSystems();
   #shared: Shared;
-  /** The most meters that a pixel had in any image, which are the units of web mercator. */
-  #coarsest = 0;
+  readonly #areas = new OutdatedAreas();
 
   constructor(host: PluginHost<GpxContract>, options: GpxContract["options"]) {
     this.#host = host;
@@ -80,8 +80,13 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
 
   /** Begins to load the files of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { layers, proxy, fetcher } = this.#options;
-    this.#shared = { ...this.#shared, web: await Web.open({ proxy, fetcher }) };
+    const { layers, proxy, fetcher, projections } = this.#options;
+    const [web, systems] = await Promise.all([
+      Web.open({ proxy, fetcher }),
+      MapSystems.open(projections),
+    ]);
+    this.#shared = { ...this.#shared, web };
+    this.#systems = systems;
     await Promise.all(Array.from(this.#layers, async (layer) => layer.check()));
     for (const { name, files = [] } of layers) {
       this.#load(this.#layers.get(name), files);
@@ -90,7 +95,8 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title }));
+    const { names: crs } = this.#systems;
+    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title, crs }));
   }
 
   /** Stops all that is still loading. */
@@ -103,13 +109,15 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const resolution = resolutionOf(request) * projectionOf(request).meters;
-    this.#coarsest = Math.max(this.#coarsest, resolution);
+    const view = this.#systems.viewOf(request);
+    this.#areas.drawn(view);
     const layer = this.#layers.get(request.layer);
-    const style = layer.styleAt(request);
-    const area = new SeenArea(request, request.bbox, farthest(style.looks));
-    const { shapes, looks } = await layer.drawing(style, area, signal, new SeenDots());
-    return drawShapes(shapes, looks, request, signal);
+    const style = layer.styleAt(view);
+    return drawWorlds(view, async (world) => {
+      const area = new SeenArea(world, world.bbox, farthest(style.looks));
+      const { shapes, looks } = await layer.drawing(style, area, signal, new SeenDots());
+      return drawShapes(shapes, looks, world, signal);
+    });
   }
 
   /** Says what the styles of a layer mean, with the titles of its rules. */
@@ -124,10 +132,14 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   ): Promise<Found | undefined> {
     const { i, j, featureCount: count } = request;
     const layer = this.#layers.get(request.layer);
-    const style = layer.styleAt(request);
-    const area = new SeenArea(request, pixelBox(request), farthest(style.looks) + CLICK_TOLERANCE);
-    const { shapes, looks } = await layer.drawing(style, area, signal);
-    const ids = shapesAt(shapes, looks, request, { i, j, count });
+    const view = this.#systems.viewOf(request);
+    const style = layer.styleAt(view);
+    const ids = await idsInWorlds(view, count, async (world, most) => {
+      const margin = farthest(style.looks) + CLICK_TOLERANCE;
+      const area = new SeenArea(world, pixelBox(world), margin);
+      const { shapes, looks } = await layer.drawing(style, area, signal);
+      return shapesAt(shapes, looks, world, { i, j, count: most });
+    });
     return foundFeatures(layer.store, { layer: layer.name, ids, geometry: false }, signal);
   }
 
@@ -197,9 +209,9 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
       this.#host.invalidate({ layer: name });
       return;
     }
-    // A line or a point reaches into the images beside it, the furthest in the coarsest one.
-    const bbox = fromDegrees(projectionOf({ crs: WEB_MERCATOR }), box, reach * this.#coarsest);
-    this.#host.invalidate({ layer: name, crs: WEB_MERCATOR, bbox });
+    for (const area of this.#areas.of(box, reach)) {
+      this.#host.invalidate({ layer: name, ...area });
+    }
   }
 
   #sendStatus({ name }: Layer, { id, status }: LoadedFile): void {

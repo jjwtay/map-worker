@@ -13,4 +13,4 @@ export type {
   AvwxStatus,
   AvwxWorkerOptions,
 } from "./types.js";
-export type { Fetcher } from "@map-worker/toolkit";
+export type { Fetcher, MapProjection, Projections } from "@map-worker/toolkit";

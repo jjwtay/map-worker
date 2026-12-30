@@ -4,12 +4,12 @@ import type {
   LegendEntry,
   LegendRequest,
   MapStyle,
-  RenderRequest,
 } from "@map-worker/core/plugin";
 import type { NamedStyle } from "@map-worker/toolkit";
 import {
   LayerStyles,
   legendEntries,
+  type ProjectedRequest,
   projectionOf,
   resolutionOf,
   type ScaleStyle,
@@ -58,7 +58,7 @@ function levelsOf(layer: ShapefileLayer): readonly ShapefileLevel[] {
 }
 
 /** How many meters a pixel of the page has at the equator. */
-function metersOf(request: RenderRequest): number {
+function metersOf(request: ProjectedRequest): number {
   return resolutionOf(request) * projectionOf(request).meters;
 }
 
@@ -176,7 +176,7 @@ export class Layer {
   }
 
   /** How to draw it at the scale of an image. Without any looks, nothing is drawn. */
-  styleAt(request: RenderRequest): ScaleStyle {
+  styleAt(request: ProjectedRequest): ScaleStyle {
     return this.#styles.of(request.style).at(metersOf(request));
   }
 
@@ -197,7 +197,7 @@ export class Layer {
 
   /** What can be seen of the shapes in a part of an image, the first at the bottom. */
   async shapes(
-    request: RenderRequest,
+    request: ProjectedRequest,
     { filters, looks }: ScaleStyle,
     area: SeenArea,
     signal: AbortSignal,
@@ -227,7 +227,7 @@ export class Layer {
 
   /** The records with some numbers, which {@link shapes} gave for the same image. */
   async records(
-    request: RenderRequest,
+    request: ProjectedRequest,
     ids: readonly string[],
     signal: AbortSignal,
   ): Promise<readonly FoundRecord[]> {
@@ -252,7 +252,7 @@ export class Layer {
   }
 
   /** The level for the scale of an image, or one for further away until that is loaded. */
-  #levelFor(request: RenderRequest): Level | undefined {
+  #levelFor(request: ProjectedRequest): Level | undefined {
     const scale = metersOf(request) / PIXEL;
     const index = this.#levels.findIndex(({ max }) => scale < max);
     if (index === -1) {

@@ -68,11 +68,16 @@ async function start(
     context?.drawImage(image, 0, 0);
     return (x: number, y: number) => [...(context?.getImageData(x, y, 1, 1).data ?? [])];
   };
-  const click = async (i: number, j: number) => {
+  const click = async (
+    i: number,
+    j: number,
+    map: Partial<{ crs: string; bbox: BoundingBox }> = {},
+  ) => {
     const infoFormat = "application/geo+json" as const;
     const { answers } = await maps.getFeatureInfo({
       layers: ["rides"],
       ...view,
+      ...map,
       i,
       j,
       infoFormat,
@@ -84,6 +89,20 @@ async function start(
 }
 
 describe("the GPX plugin", () => {
+  it("draws and finds in the systems of the application", async () => {
+    // To the right of the pole, which is in the middle at 2,000,000 and 2,000,000.
+    const files = [fileOf("ice", track("Ice", segment([90, 75], [90, 89])))];
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { settled, pixels, click } = await start({ files }, { projections });
+    await settled();
+    const map = { crs: "EPSG:5041", bbox: [1e6, 1e6, 3e6, 3e6] } as const;
+    const image = await pixels(map);
+    expect(image(80, 50)).toEqual(RED);
+    expect([image(20, 50), image(80, 20), image(50, 80)]).toEqual([NOTHING, NOTHING, NOTHING]);
+    expect(await click(80, 50, map)).toMatchObject([{ properties: { name: "Ice" } }]);
+    expect(await click(20, 50, map)).toEqual([]);
+  });
+
   it("draws the files of a layer, and finds what is clicked", async () => {
     const { settled, load, pixels, click } = await start({
       files: [fileOf("monday", across("Lake", 0))],
@@ -339,6 +358,21 @@ describe("the GPX plugin", () => {
     expect((await pixels({ bbox: [170, -10, 190, 10] }))(20, 50)).toEqual(RED);
     expect((await pixels({ bbox: [-180, -10, -160, 10] }))(20, 50)).toEqual(RED);
     expect((await pixels())(50, 50)).toEqual(NOTHING);
+  });
+
+  it("draws a line over 180 degrees once, and past them as well", async () => {
+    const half = { stroke: "#ff000080", strokeWidth: 6 };
+    const { load, pixels, click } = await start({ style: half });
+    await load(fileOf("a", track("F", segment([170, 0], [-170, 0]))));
+    for (const west of [170, 175, 181, -190, -181]) {
+      const bbox: BoundingBox = [west, -10, west + 20, 10];
+      const image = await pixels({ bbox });
+      // A place on the line, which goes from 170 to 190 degrees, or from -190 to -170.
+      const x = west === 181 ? 20 : west === -190 || west === 170 ? 50 : 30;
+      expect(image(x, 50)[3]).toBe(128);
+      expect(image(x, 20)).toEqual(NOTHING);
+      expect(await click(x, 50, { bbox })).toMatchObject([{ properties: { name: "F" } }]);
+    }
   });
 
   it("loads many files, says how far they are, and draws again", async () => {

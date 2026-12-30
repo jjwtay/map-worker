@@ -136,13 +136,20 @@ function drawBetween(
   }
 }
 
-/** The corners in all places of the map where they can be seen: once more around the world. */
-function copiesOf({ corners }: Overlay, view: DrawingView): readonly (readonly Corner[])[] {
+/** The corners in all places of the map where they can be seen: also once more around the world. */
+function copiesOf({ corners, node }: Overlay, view: DrawingView): readonly (readonly Corner[])[] {
+  // On both sides of 180 degrees it is the same overlay, and one copy of the world draws it there.
+  if (view.world?.isFirst(`overlay ${node}`) === false) {
+    return [];
+  }
   const [west, , east]: BoundingBox = toDegrees(projectionOf(view), view.bbox, 0);
   const x = corners.map(([longitude]) => longitude);
-  return [-360, 0, 360]
-    .filter((shift) => Math.min(...x) + shift < east && Math.max(...x) + shift > west)
-    .map((shift) => corners.map(([longitude, latitude]) => [longitude + shift, latitude] as const));
+  const first = Math.floor((west - Math.max(...x)) / 360) + 1;
+  const last = Math.ceil((east - Math.min(...x)) / 360) - 1;
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
+    const shift = 360 * (first + index);
+    return corners.map(([longitude, latitude]) => [longitude + shift, latitude] as const);
+  });
 }
 
 /** Draws an overlay with its image, or with its color when it has none. */

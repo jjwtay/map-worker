@@ -5,7 +5,9 @@ import type { FoundFeatures } from "../click-types.js";
 import type { LiveLayer } from "../live-layer-types.js";
 import { foundFeatures } from "./found-features.js";
 import { mapLayer } from "./map-layer.js";
+import { MapSystems } from "./map-systems.js";
 import { NamedLayers } from "./named-layers.js";
+import { drawWorlds, idsInWorlds } from "./worlds.js";
 
 /**
  * Does what a plugin does with layers that keep themselves up to date. What they load, and how, is up
@@ -24,10 +26,16 @@ import { NamedLayers } from "./named-layers.js";
  */
 export class LiveLayers<L extends LiveLayer> {
   readonly #layers: NamedLayers<L>;
+  readonly #systems: MapSystems;
 
-  /** @throws MapWorkerError with the code `DuplicateLayer` when two have the same name. */
-  constructor(layers: Iterable<L> = []) {
+  /**
+   * @param layers - The layers, in their order.
+   * @param systems - What they can be drawn in. Without it, that is what is built in.
+   * @throws MapWorkerError with the code `DuplicateLayer` when two have the same name.
+   */
+  constructor(layers: Iterable<L> = [], systems: MapSystems = new MapSystems()) {
     this.#layers = new NamedLayers(layers);
+    this.#systems = systems;
   }
 
   /** Begins to load all of them, and does not wait for it. */
@@ -46,7 +54,8 @@ export class LiveLayers<L extends LiveLayer> {
 
   /** What `layers()` of the plugin gives. */
   list(): readonly MapLayer[] {
-    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title }));
+    const { names: crs } = this.#systems;
+    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title, crs }));
   }
 
   /** @throws MapWorkerError with the code `LayerNotDefined` when there is no layer with this name. */
@@ -62,14 +71,17 @@ export class LiveLayers<L extends LiveLayer> {
 
   /** Draws the layer of a request. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<OffscreenCanvas> {
-    return this.get(request.layer).render(request, signal);
+    const layer = this.get(request.layer);
+    return drawWorlds(this.#systems.viewOf(request), async (view) => layer.render(view, signal));
   }
 
   /** Gives what is at a pixel, the topmost first, or nothing. */
   async featureInfo(request: InfoRequest, signal: AbortSignal): Promise<FoundFeatures | undefined> {
     const { layer: name, i, j, featureCount: count } = request;
     const layer = this.get(name);
-    const ids = await layer.idsAt(request, { i, j, count }, signal);
+    const ids = await idsInWorlds(this.#systems.viewOf(request), count, async (view, most) =>
+      layer.idsAt(view, { i, j, count: most }, signal),
+    );
     return foundFeatures(layer.store, { layer: name, ids }, signal);
   }
 }

@@ -100,6 +100,8 @@ export interface GpxContract extends PluginContract {
     readonly proxy?: string;
     /** The complete URL of a module that downloads, which the worker imports. */
     readonly fetcher?: string;
+    /** The complete URL of a module for other coordinate systems, which the worker imports. */
+    readonly projections?: string;
     /** The change in meters from which the elevation goes up or down. */
     readonly minElevationChange?: number;
     /** The most bytes that a file can have, unpacked. */

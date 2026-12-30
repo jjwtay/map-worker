@@ -12,6 +12,7 @@ import type {
   RequestMessage,
   RequestType,
 } from "@map-worker/core/plugin";
+import { MapSystems } from "@map-worker/toolkit/drawing";
 import { LiveLayers, refreshTime } from "@map-worker/toolkit/live";
 import { Web } from "@map-worker/toolkit/loading";
 import { readableFeatures } from "@map-worker/toolkit/store";
@@ -47,9 +48,12 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
 
   /** Begins to load the weather, and does not wait for it. */
   async init(): Promise<void> {
-    const { layers, proxy, fetcher, base, refreshMinutes = 5 } = this.#options;
+    const { layers, proxy, fetcher, projections, base, refreshMinutes = 5 } = this.#options;
     const everyMs = refreshTime(refreshMinutes);
-    const web = await Web.open({ proxy, fetcher });
+    const [web, systems] = await Promise.all([
+      Web.open({ proxy, fetcher }),
+      MapSystems.open(projections),
+    ]);
     this.#layers = new LiveLayers(
       layers.map(layerOf).map((layer) => {
         const { product, name = product, title } = layer;
@@ -65,6 +69,7 @@ export class AvwxPlugin implements LayerPlugin<AvwxContract> {
           onStatus: (status) => this.#host.send({ type: "status", layer: name, status }),
         });
       }),
+      systems,
     );
     this.#layers.start();
   }

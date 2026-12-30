@@ -25,6 +25,15 @@ export interface AvwxOptions {
    */
   readonly fetcher?: string | URL;
   /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
+  /**
    * A server of your own that has the files of the Aviation Weather Center under the same paths, such
    * as `/data/cache/sigmets.cache.xml.gz`. It can be relative to the page.
    *
@@ -63,6 +72,7 @@ export function avwx({
   layers,
   proxy,
   fetcher,
+  projections,
   base,
   refreshMinutes,
 }: AvwxOptions): ClientPlugin<PluginHandle<AvwxContract>> {
@@ -73,6 +83,7 @@ export function avwx({
         layers,
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: complete(fetcher) }),
+        ...(projections !== undefined && { projections: complete(projections) }),
         ...(base !== undefined && { base: complete(base) }),
         ...(refreshMinutes !== undefined && { refreshMinutes }),
       },

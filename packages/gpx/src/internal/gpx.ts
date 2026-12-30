@@ -26,6 +26,15 @@ export interface GpxOptions {
    */
   readonly fetcher?: string | URL;
   /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
+  /**
    * The change in meters from which the elevation goes up or down, for the fields `gain` and `loss`.
    * Smaller changes count once they add up to it. The elevation of GPS varies by some meters when
    * nothing moves, which would add up to a climb that nobody made.
@@ -71,6 +80,7 @@ export function gpx({
   layers,
   proxy,
   fetcher,
+  projections,
   minElevationChange,
   maxBytes,
 }: GpxOptions): ClientPlugin<PluginHandle<GpxContract>> {
@@ -84,6 +94,9 @@ export function gpx({
         })),
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
+        ...(projections !== undefined && {
+          projections: new URL(projections, document.baseURI).href,
+        }),
         ...(minElevationChange !== undefined && { minElevationChange }),
         ...(maxBytes !== undefined && { maxBytes }),
       },
