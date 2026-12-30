@@ -50,6 +50,14 @@ async function startOf(
 /** Whether these are the first bytes of what gzip makes. Names can be wrong. */
 const isGzip = (start: Bytes): boolean => start[0] === 0x1f && start[1] === 0x8b;
 
+/**
+ * Whether a file is a zip, which {@link openSource} does not unpack. Names can be wrong.
+ *
+ * @param start - The first bytes of the file, as `openSource` gives them.
+ */
+export const isZip = (start: Uint8Array): boolean =>
+  [0x50, 0x4b, 3, 4].every((byte, index) => start[index] === byte);
+
 async function* unpacked(
   chunks: AsyncGenerator<Bytes, void, undefined>,
   signal: AbortSignal,

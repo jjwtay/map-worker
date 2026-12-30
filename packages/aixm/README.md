@@ -10,7 +10,7 @@ A layer plugin for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tre
 npm install @map-worker/core @map-worker/aixm @map-worker/wms
 ```
 
-It reads AIXM 5.1, 5.1.1 and 5.2 with [`aixm-ts`](https://github.com/jjwtay/aixm-ts), and also files with gzip.
+It reads AIXM 5.1, 5.1.1 and 5.2 with [`aixm-ts`](https://github.com/jjwtay/aixm-ts), and also files with gzip. A zip has to be unpacked first.
 
 ## Usage
 

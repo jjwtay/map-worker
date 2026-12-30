@@ -6,7 +6,7 @@ export { importProjections } from "./internal/import-function.js";
 export { checkAddress, LayerFiles } from "./internal/layer-files.js";
 export { Pace } from "./internal/pace.js";
 export { Redraws } from "./internal/redraws.js";
-export { bytesOf, openSource } from "./internal/source.js";
+export { bytesOf, isZip, openSource } from "./internal/source.js";
 export { TooLarge } from "./internal/too-large.js";
 export { Web } from "./internal/web.js";
 export type {
