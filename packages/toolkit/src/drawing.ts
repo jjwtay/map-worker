@@ -32,6 +32,7 @@ export { legendEntries, type SymbolKind } from "./internal/legend.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
 export { areaLabel, symbolLabel } from "./internal/map-label.js";
 export { mapLayer } from "./internal/map-layer.js";
+export { MapSystems, type MapSystemsOptions } from "./internal/map-systems.js";
 export { NamedLayers } from "./internal/named-layers.js";
 export {
   type PreparedShape,
