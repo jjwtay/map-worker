@@ -5,16 +5,23 @@ import { type BoundingBox, MapWorker } from "@map-worker/core";
 import { wfs, type WfsFeature } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
+import type { FitBoundsOptions } from "leaflet";
 
-import { boxOf, union } from "./box.js";
+import {
+  element,
+  errorsIn,
+  find,
+  legendOf,
+  takeFiles,
+  union,
+  withNames,
+  zoomTo,
+} from "../../../../../examples/shared/page/index.js";
+import { boxOf } from "./box.js";
 import { DONLON, fileOf, type Notam, NOTAMS } from "./donlon.js";
-import { onDrop } from "./drop.js";
-import { element } from "./element.js";
 import { dateText, showFeatures } from "./facts.js";
 import { showFiles, statusText } from "./files.js";
-import { find } from "./find.js";
 import { LAYERS } from "./layers.js";
-import { legendOf } from "./legend.js";
 
 /** How long to wait for more news before the page is brought up to date, in milliseconds. */
 const PAUSE = 150;
@@ -27,15 +34,9 @@ const tiles = find("#tiles", WMSWorkerLayerElement);
 const map = find("#map", MapElement);
 const statusOutput = find("#status", HTMLOutputElement);
 const errorOutput = find("#error", HTMLOutputElement);
-const input = find("#input", HTMLInputElement);
 const slider = find("#date", HTMLInputElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 const worker = new MapWorker();
 worker.on("error", showError);
@@ -51,15 +52,8 @@ await Promise.all([maps.addLayers(data), features.addLayers(data)]);
 tiles.layers = LAYERS.map(({ name }) => name).join(",");
 tiles.client = maps;
 
-function zoomTo([west, south, east, north]: BoundingBox): void {
-  map.leaflet?.fitBounds(
-    [
-      [south, west],
-      [north, east],
-    ],
-    { maxZoom: 14, padding: [40, 40] },
-  );
-}
+/** How the map goes to a box. */
+const FIT: FitBoundsOptions = { maxZoom: 14, padding: [40, 40] };
 
 /** The layers that are switched on. */
 const shown = new Set(LAYERS.map(({ name }) => name));
@@ -81,7 +75,7 @@ function layerRow({ name, title }: (typeof LAYERS)[number]): HTMLElement {
     }
   });
   const row = element("div", {}, element("label", {}, box, title));
-  legendOf(maps, name)
+  legendOf(maps, { layer: name, size: 32 })
     .then((legend) => row.append(legend))
     .catch(showError);
   return row;
@@ -128,7 +122,7 @@ async function showChanges(notam: Notam): Promise<void> {
   const box = changed.map(({ geometry }) => boxOf(geometry?.coordinates)).reduce(union, undefined);
   if (isFar && box !== undefined) {
     isFar = false;
-    zoomTo(box);
+    zoomTo(map, box, FIT);
   }
 }
 
@@ -236,35 +230,30 @@ data.on("message", ({ file, status }) => {
     around = union(around, status.bbox);
   }
   if (waiting.size === 0 && around !== undefined) {
-    zoomTo(around);
+    zoomTo(map, around, FIT);
     around = undefined;
   }
 });
 
 async function open(files: readonly File[]): Promise<void> {
   errorOutput.value = "";
-  const taken = new Set((await data.request({ type: "status" })).map(({ file }) => file));
-  const named = files.map((file) => {
-    let id = file.name;
-    // Files of two folders can have the same name.
-    for (let number = 2; taken.has(id); number += 1) {
-      id = `${file.name} (${number})`;
-    }
-    taken.add(id);
+  const taken = (await data.request({ type: "status" })).map(({ file }) => file);
+  const named = withNames(files, taken);
+  for (const { id } of named) {
     waiting.add(id);
-    return { id, data: file };
-  });
+  }
   await data.request({ type: "load", files: named });
   refresh();
 }
 
-onDrop(find("#drop", HTMLElement), (files) => void open([...files]).catch(showError));
-find("#open", HTMLButtonElement).addEventListener("click", () => input.click());
-input.addEventListener("change", () => {
-  open([...(input.files ?? [])]).catch(showError);
-  // So that the same files can be chosen again.
-  input.value = "";
-});
+takeFiles(
+  {
+    target: find("#drop", HTMLElement),
+    button: find("#open", HTMLButtonElement),
+    input: find("#input", HTMLInputElement),
+  },
+  (files) => void open(files).catch(showError),
+);
 
 // The element itself gets the clicks of the browser, which do not say where on the map they are.
 map.leaflet?.on("click", ({ latlng }) => {

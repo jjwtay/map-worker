@@ -5,10 +5,9 @@ import { MapWorker } from "@map-worker/core";
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
 
-import { find } from "./find.js";
+import { errorsIn, find, legendOf } from "../../../../../examples/shared/page/index.js";
 import { showFound } from "./found.js";
 import { LayerList, type ListedLayer } from "./layer-list.js";
-import { legendOf } from "./legend.js";
 
 /** The lowest first. */
 const LAYERS: readonly ListedLayer[] = [
@@ -24,12 +23,7 @@ const tiles = find("#tiles", WMSWorkerLayerElement);
 const errorOutput = find("#error", HTMLOutputElement);
 const found = find("#found", HTMLElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 const worker = new MapWorker();
 worker.on("error", showError);
@@ -57,7 +51,7 @@ for (const { name } of LAYERS) {
 showLayers();
 tiles.client = maps;
 for (const { name } of LAYERS) {
-  legendOf(maps, name)
+  legendOf(maps, { layer: name })
     .then((legend) => list.append(name, legend))
     .catch(showError);
 }

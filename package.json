@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json && tsc -p docs/tsconfig.json",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json && tsc -p docs/tsconfig.json && tsc -p examples/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "vitest run --config vitest.browser.config.ts",

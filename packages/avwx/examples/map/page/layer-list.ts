@@ -1,6 +1,8 @@
 /** The layers, whether each is shown, and how its loading goes. */
 import type { AvwxProduct, AvwxStatus } from "@map-worker/avwx";
 
+import { element } from "../../../../../examples/shared/page/index.js";
+
 export interface ListedLayer {
   readonly name: AvwxProduct;
   readonly title: string;
@@ -34,17 +36,9 @@ export class LayerList {
 
   constructor(list: HTMLElement, layers: readonly ListedLayer[], onChange: () => void) {
     for (const { name, title, isShown } of layers) {
-      const [row, label, box, status] = [
-        document.createElement("li"),
-        document.createElement("label"),
-        document.createElement("input"),
-        document.createElement("small"),
-      ];
-      box.type = "checkbox";
-      box.checked = isShown;
+      const box = element("input", { type: "checkbox", checked: isShown });
       box.addEventListener("change", onChange);
-      label.append(box, ` ${title}`);
-      row.append(label, status);
+      const row = element("li", {}, element("label", {}, box, ` ${title}`), element("small"));
       list.append(row);
       this.#boxes.set(name, box);
       this.#rows.set(name, row);
@@ -58,8 +52,8 @@ export class LayerList {
   }
 
   /** Puts something below a layer, such as its legend. */
-  append(name: string, element: HTMLElement): void {
-    this.#rows.get(name)?.append(element);
+  append(name: string, below: HTMLElement): void {
+    this.#rows.get(name)?.append(below);
   }
 
   show(name: string, status: AvwxStatus): void {

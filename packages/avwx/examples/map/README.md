@@ -11,4 +11,6 @@ npm run build && npm run demo:avwx:build   # writes dist/, which can be in any f
 
 `weather-proxy.ts` is the proxy at `/proxy?url={url}`, which loads the files of the Aviation Weather Center and nothing else. It is for one person on one computer, so do not put it on the web. The built demo has none, and uses the public one of [proxy.cors.dev](https://proxy.cors.dev/) instead. `vite.config.ts` has its address. It sees the requests and can stop at any time.
 
+The page also uses what all demos share, from [`examples/shared`](../../../../examples/shared).
+
 The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).

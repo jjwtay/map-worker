@@ -1,7 +1,7 @@
 /** What there is to know about the selected placemark. */
 import type { WfsFeature } from "@map-worker/wfs";
 
-import { find } from "./find.js";
+import { element, find } from "../../../../../examples/shared/page/index.js";
 
 /** The text of a description, which can be a whole page of HTML. Nothing of it is run or loaded. */
 function textOf(html: string): string {
@@ -30,10 +30,7 @@ export function showDetails(feature: WfsFeature | undefined): void {
       if (value === null) {
         return [];
       }
-      const [term, detail] = [document.createElement("dt"), document.createElement("dd")];
-      term.textContent = key;
-      detail.textContent = String(value);
-      return [term, detail];
+      return [element("dt", {}, key), element("dd", {}, String(value))];
     }),
   );
 }

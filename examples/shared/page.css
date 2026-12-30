@@ -1,0 +1,66 @@
+/* What the pages of all demos have. */
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d8dee4, #3a424b);
+  --soft: light-dark(#5b6672, #a2adb8);
+  --panel: light-dark(#ffffff, #1c2127);
+  --warning: light-dark(#8a4b00, #f2b36b);
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: 100dvh;
+  margin: 0;
+}
+aside {
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+}
+p {
+  margin: 4px 0;
+}
+button {
+  font: inherit;
+}
+summary {
+  cursor: pointer;
+}
+.hint {
+  color: var(--soft);
+  font-size: 12px;
+}
+.warning,
+#error {
+  color: var(--warning);
+}
+main {
+  position: relative;
+  min-width: 0;
+}
+leaflet-map {
+  display: block;
+  height: 100%;
+}
+@media (max-width: 720px) {
+  body {
+    grid-template-rows: 60dvh 40dvh;
+    grid-template-columns: 1fr;
+  }
+  aside {
+    order: 1;
+  }
+}

@@ -1,5 +1,5 @@
 /** One value along a track, as a line over an area. */
-import { svg } from "./element.js";
+import { svg } from "../../../../../examples/shared/page/index.js";
 
 export interface Series {
   readonly title: string;

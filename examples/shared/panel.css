@@ -1,0 +1,57 @@
+/* A page with sections beside the map, one below the other, and legends. */
+@import "./page.css";
+
+aside {
+  overflow: auto;
+}
+aside > * {
+  display: block;
+  padding: 10px 14px;
+}
+aside > section {
+  border-top: 1px solid var(--line);
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+small {
+  color: var(--soft);
+  font-size: 12px;
+}
+article + article {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.legend {
+  font-size: 12px;
+}
+.legend ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 2px;
+}
+.legend canvas {
+  flex: none;
+  /* As light as the map, which the colors are for. */
+  background: #ffffff;
+  border-radius: 3px;
+}
+.legend .plain {
+  display: flex;
+  gap: 4px;
+}
+main.dropping {
+  outline: 4px dashed #1757ac;
+  outline-offset: -8px;
+}
+main.dropping > * {
+  opacity: 0.6;
+}

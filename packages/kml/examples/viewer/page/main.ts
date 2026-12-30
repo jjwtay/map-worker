@@ -3,7 +3,6 @@
  * the images, the rows of the tree that can be seen, and the one placemark that is selected.
  */
 import "leaflet/dist/leaflet.css";
-import type { BoundingBox } from "@map-worker/core";
 import type { KmlContract, KmlNodeRef, KmlStatus } from "@map-worker/kml";
 import {
   defineLeafletElements,
@@ -11,10 +10,10 @@ import {
   PaneElement,
   WMSWorkerLayerElement,
 } from "@mapez/leaflet-wc";
+import type { FitBoundsOptions } from "leaflet";
 
+import { errorsIn, find, takeFiles, zoomTo } from "../../../../../examples/shared/page/index.js";
 import { showDetails } from "./details.js";
-import { onDrop } from "./drop.js";
-import { find } from "./find.js";
 import type { KmlSource } from "./original.js";
 import { listenToCopy, listenToProxy, savedProxy } from "./proxy-field.js";
 import { Saves } from "./saves.js";
@@ -32,16 +31,10 @@ defineLeafletElements();
 const mapElement = find("#map", MapElement);
 const tiles = find("#tiles", WMSWorkerLayerElement);
 const selection = find("#selection", PaneElement);
-const files = find("#files", HTMLInputElement);
 const errorOutput = find("#error", HTMLOutputElement);
 const stats = find("#stats", HTMLElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 /** Does what a person asked for, and says so when it is not possible. */
 function run(action: () => Promise<unknown>): void {
@@ -62,15 +55,8 @@ function showLayers(): void {
   tiles.layers = sources.size === 0 ? undefined : [...sources.keys()].join(",");
 }
 
-function zoomTo([west, south, east, north]: BoundingBox): void {
-  mapElement.leaflet?.fitBounds(
-    [
-      [Math.max(-85, south), west],
-      [Math.min(85, north), east],
-    ],
-    { maxZoom: 16, padding: [30, 30] },
-  );
-}
+/** How the map goes to a box. */
+const FIT: FitBoundsOptions = { maxZoom: 16, padding: [30, 30] };
 
 const tree = new TreeView(
   find("#tree", HTMLElement),
@@ -144,7 +130,7 @@ async function select({ layer, node }: KmlNodeRef, zoom: boolean): Promise<void>
     showSelection(selection, found, highlight);
     showDetails(found[0]);
     if (zoom && bbox !== undefined) {
-      zoomTo(bbox);
+      zoomTo(mapElement, bbox, FIT);
     }
   }
 }
@@ -194,7 +180,7 @@ function load(source: KmlSource): void {
   });
 }
 
-function loadFiles(list: Iterable<File>): void {
+function loadFiles(list: readonly File[]): void {
   for (const file of list) {
     // This is only a reference to the file. The worker reads it.
     load({ title: file.name, data: file });
@@ -212,7 +198,7 @@ function onStatus(layer: string, status: KmlStatus): void {
   if (status.type !== "failed" && status.bbox !== undefined && placed.get(layer) !== isLoaded) {
     placed.set(layer, isLoaded);
     if (!wasMoved) {
-      zoomTo(status.bbox);
+      zoomTo(mapElement, status.bbox, FIT);
     }
   }
 }
@@ -247,13 +233,14 @@ kml.on("message", (event) => {
 });
 tiles.client = maps;
 
-find("#load", HTMLButtonElement).addEventListener("click", () => files.click());
-files.addEventListener("change", () => {
-  loadFiles(files.files ?? []);
-  // So that the same file can be chosen again.
-  files.value = "";
-});
-onDrop(find("#drop", HTMLElement), loadFiles);
+takeFiles(
+  {
+    target: find("#drop", HTMLElement),
+    button: find("#load", HTMLButtonElement),
+    input: find("#files", HTMLInputElement),
+  },
+  loadFiles,
+);
 
 for (const [selector, list] of [
   ["#small", SMALL],

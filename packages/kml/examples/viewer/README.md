@@ -12,6 +12,8 @@ npm run build && npm run demo:kml:build   # writes dist/, which can be in any fo
 - **`public/`** has the files that come with the demo. The other suggestions are downloaded from the web when they are chosen.
 - **`scripts/`** writes `public/linked-styles.kmz` and `public/network-links.kmz`.
 
+The page also uses what all demos share, from [`examples/shared`](../../../../examples/shared).
+
 ## Files from other sites
 
 A site has to allow requests of the page (CORS). For those that do not, `npm run demo:kml` has a proxy at `/proxy?url={url}`, which is used unless the settings have another. It is for one person on one computer, so do not put it on the web. The built demo has none: enter the address of your own in the settings.

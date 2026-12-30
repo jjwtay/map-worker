@@ -60,6 +60,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── packages/aixm/            # Aeronautical data: `index` for the page, `plugin` for the worker
 │   └── examples/map/         # A map with a made-up country, and NOTAMs. Not published
 ├── packages/sld/             # Map styles in SLD: `index` for the page
+├── examples/shared/          # What the demos share: helpers for the page, styles, and settings for Vite. No package
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
 ├── PLAN.md                   # What was agreed, and the order of the work

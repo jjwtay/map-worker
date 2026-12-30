@@ -1,9 +1,9 @@
 {
-  "extends": "../../../../tsconfig.json",
+  "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["**/*.ts"],
+  "include": ["shared/**/*.ts", "tests/**/*.ts"],
   "exclude": []
 }

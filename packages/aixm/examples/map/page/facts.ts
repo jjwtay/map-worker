@@ -1,5 +1,5 @@
 /** What the page says of features. */
-import { element } from "./element.js";
+import { element } from "../../../../../examples/shared/page/index.js";
 
 /** Of `getFeatureInfo` and of WFS. */
 export interface Feature {

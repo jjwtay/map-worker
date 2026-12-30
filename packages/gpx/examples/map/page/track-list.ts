@@ -1,7 +1,7 @@
 /** The tracks and routes of all files, with their numbers. */
 import type { WfsFeature } from "@map-worker/wfs";
 
-import { element } from "./element.js";
+import { element } from "../../../../../examples/shared/page/index.js";
 import { dateOf, duration, kilometers, meters } from "./format.js";
 
 export interface TrackActions {

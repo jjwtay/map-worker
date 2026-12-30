@@ -5,12 +5,18 @@ import { gpx, type GpxContract, type GpxFileStatus } from "@map-worker/gpx";
 import { wfs, type WfsFeature } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 import { defineLeafletElements, MapElement, WMSWorkerLayerElement } from "@mapez/leaflet-wc";
-import { CircleMarker } from "leaflet";
+import { CircleMarker, type FitBoundsOptions } from "leaflet";
 
-import { onDrop } from "./drop.js";
-import { find } from "./find.js";
+import {
+  errorsIn,
+  find,
+  legendOf,
+  takeFiles,
+  union,
+  withNames,
+  zoomTo,
+} from "../../../../../examples/shared/page/index.js";
 import { LAYER } from "./layer.js";
-import { legendOf } from "./legend.js";
 import { ProfilePanel } from "./profile-panel.js";
 import { showTracks, titleOf } from "./track-list.js";
 
@@ -27,14 +33,8 @@ const map = find("#map", MapElement);
 const list = find("#tracks", HTMLElement);
 const statusOutput = find("#status", HTMLOutputElement);
 const errorOutput = find("#error", HTMLOutputElement);
-const input = find("#files", HTMLInputElement);
 
-function showError(error: unknown): void {
-  // An image that is not needed any more is no failure.
-  if (!(error instanceof DOMException && error.name === "AbortError")) {
-    errorOutput.value = error instanceof Error ? error.message : String(error);
-  }
-}
+const showError = errorsIn(errorOutput);
 
 const worker = new MapWorker();
 worker.on("error", showError);
@@ -44,19 +44,12 @@ const rides = await worker.use(
 const [maps, features] = await Promise.all([worker.addProtocol(wms()), worker.addProtocol(wfs())]);
 await Promise.all([maps.addLayers(rides), features.addLayers(rides)]);
 tiles.client = maps;
-legendOf(maps, layer)
+legendOf(maps, { layer })
   .then((legend) => find("#legend", HTMLElement).append(legend))
   .catch(showError);
 
-function zoomTo([west, south, east, north]: BoundingBox): void {
-  map.leaflet?.fitBounds(
-    [
-      [south, west],
-      [north, east],
-    ],
-    { maxZoom: 15, padding: [20, 20] },
-  );
-}
+/** How the map goes to a box. */
+const FIT: FitBoundsOptions = { maxZoom: 15, padding: [20, 20] };
 
 const marker = new CircleMarker([0, 0], {
   radius: 7,
@@ -112,7 +105,7 @@ async function showProfile(track: WfsFeature, isFar: boolean): Promise<void> {
       // The map has another size once the charts are there.
       requestAnimationFrame(() => {
         map.leaflet?.invalidateSize();
-        zoomTo(box);
+        zoomTo(map, box, FIT);
       });
     }
   }
@@ -177,41 +170,34 @@ rides.on("message", ({ file, status }) => {
   if (status.type === "loading" || !waiting.delete(file)) {
     return;
   }
-  if (status.type === "loaded" && status.bbox !== undefined) {
-    const [west, south, east, north] = status.bbox;
-    const [w, s, e, n] = around ?? status.bbox;
-    around = [Math.min(w, west), Math.min(s, south), Math.max(e, east), Math.max(n, north)];
+  if (status.type === "loaded") {
+    around = union(around, status.bbox);
   }
   if (waiting.size === 0 && around !== undefined) {
-    zoomTo(around);
+    zoomTo(map, around, FIT);
     around = undefined;
   }
 });
 
-async function open(chosenFiles: Iterable<File>): Promise<void> {
+async function open(chosenFiles: readonly File[]): Promise<void> {
   errorOutput.value = "";
-  const taken = new Set((await rides.request({ type: "status", layer })).map(({ file }) => file));
-  const files = Array.from(chosenFiles, (data) => {
-    let id = data.name;
-    // Files of two folders can have the same name.
-    for (let number = 2; taken.has(id); number += 1) {
-      id = `${data.name} (${number})`;
-    }
-    taken.add(id);
+  const taken = (await rides.request({ type: "status", layer })).map(({ file }) => file);
+  const files = withNames(chosenFiles, taken);
+  for (const { id } of files) {
     waiting.add(id);
-    return { id, data };
-  });
+  }
   await rides.request({ type: "load", layer, files });
   refresh();
 }
 
-onDrop(find("#drop", HTMLElement), (files) => void open(files).catch(showError));
-find("#open", HTMLButtonElement).addEventListener("click", () => input.click());
-input.addEventListener("change", () => {
-  open([...(input.files ?? [])]).catch(showError);
-  // So that the same files can be chosen again.
-  input.value = "";
-});
+takeFiles(
+  {
+    target: find("#drop", HTMLElement),
+    button: find("#open", HTMLButtonElement),
+    input: find("#files", HTMLInputElement),
+  },
+  (files) => void open(files).catch(showError),
+);
 
 // The element itself gets the clicks of the browser, which do not say where on the map they are.
 map.leaflet?.on("click", ({ latlng }) => {

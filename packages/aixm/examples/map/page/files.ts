@@ -1,7 +1,7 @@
 /** The files, which can be hidden. */
 import type { AixmFileStatus } from "@map-worker/aixm";
 
-import { element } from "./element.js";
+import { element } from "../../../../../examples/shared/page/index.js";
 
 export interface FileActions {
   readonly onShow: (file: string, isShown: boolean) => void;
