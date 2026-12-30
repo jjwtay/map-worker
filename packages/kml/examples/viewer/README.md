@@ -18,6 +18,6 @@ A site has to allow requests of the page (CORS). For those that do not, `npm run
 
 The settings also show a public one to copy: `https://proxy.cors.dev/?url={url}`. It needs no key, and allows files up to 6 MB. On December 28, 2026, it gave a KML file, a KMZ file and one of 4.6 MB as they are, while corsproxy.io and cors.lol wanted a key, and AllOrigins and CodeTabs did not work. Such services come and go, so test it again when files do not load. It sees every link that goes through it.
 
-## The package in `vendor/`
+## The map
 
-`@mapez/leaflet-wc` is not published. Once it is, replace the `file:` entry in the root `package.json`, and delete the folder.
+The map comes from [`@mapez/leaflet-wc`](https://www.npmjs.com/package/@mapez/leaflet-wc).
