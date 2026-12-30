@@ -84,6 +84,7 @@ export async function readMetars(
       ...(units !== undefined && { units }),
     };
     const { label, width, height } = stationSymbol(properties, options);
+    const { windDirectionDeg: wind } = own;
     reports.push({
       id: idOf(own.stationId ?? geometry.coordinates.join(",")),
       geometry,
@@ -94,7 +95,13 @@ export async function readMetars(
       },
       size: { width, height },
       // All of them together would take many megabytes, and only few are drawn.
-      symbol: () => stationSymbol(properties, options),
+      symbol: (north) =>
+        // Only the wind barb turns. The texts stay upright.
+        stationSymbol(
+          wind === undefined ? properties : { ...properties, windDirectionDeg: wind + north },
+          options,
+        ),
+      hasDirection: wind !== undefined,
       rank: 0,
       time: Number.isNaN(time) ? 0 : time,
       ...(!Number.isNaN(time) && { endsAt: time + LONGEST }),

@@ -1,7 +1,10 @@
+import { Proj4Projection } from "@mapez/mapi-proj4";
 import {
   contextOf,
+  type DrawingView,
   type DrawnSymbol,
   drawSymbol,
+  projectionFrom,
   type Size,
   symbolPainter,
 } from "@map-worker/toolkit/drawing";
@@ -94,7 +97,7 @@ describe("symbolPainter", () => {
   });
 
   it("makes one image for all with the same key", async () => {
-    const symbol = vi.fn<() => DrawnSymbol>(symbolOf().symbol);
+    const symbol = vi.fn<(north: number) => DrawnSymbol>(symbolOf().symbol);
     const reports = ["a", "b", "c"].map((id, index) => ({
       ...symbolOf({ id, at: [index * 5, 0], imageKey: "same" }),
       symbol,
@@ -105,6 +108,37 @@ describe("symbolPainter", () => {
     const image = await painter.draw(drawn, VIEW, signal);
     expect([200, 250, 300].map((x) => at(image, x, 200))).toEqual([RED, RED, RED]);
     expect(symbol).toHaveBeenCalledOnce();
+  });
+
+  it("says where north is, for those that show a direction", async () => {
+    const symbol = vi.fn<(north: number) => DrawnSymbol>(symbolOf().symbol);
+    const view: DrawingView = {
+      ...VIEW,
+      crs: "EPSG:5041",
+      projection: projectionFrom(new Proj4Projection("EPSG:5041")),
+      bbox: [-3e6, -3e6, 7e6, 7e6],
+    };
+    const drawnAt = async (hasDirection: boolean, shown: DrawingView) => {
+      symbol.mockClear();
+      const painter = symbolPainter();
+      const reports = [0, 90, 90.2, 180].map((longitude, index) => ({
+        ...symbolOf({
+          id: `${index}`,
+          at: [longitude, 60 + index],
+          imageKey: "same",
+          hasDirection,
+        }),
+        symbol,
+      }));
+      painter.show(reports);
+      const drawn = reports.map((report) => ({ wkb: new Uint8Array(), report }));
+      await painter.draw(drawn, shown, signal);
+      return symbol.mock.calls.map(([north]) => north);
+    };
+    // There is one image for each degree.
+    expect((await drawnAt(true, view)).toSorted((a, b) => a - b)).toEqual([0, 180, 270]);
+    expect(await drawnAt(false, view)).toEqual([0]);
+    expect(await drawnAt(true, VIEW)).toEqual([0]);
   });
 
   it("stops when nobody waits any more", async () => {

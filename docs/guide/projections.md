@@ -116,9 +116,12 @@ await tiles.addLayers(rides, { grids: [webMercatorQuad, arctic] });
 
 - **Mercator maps and degrees go on past 180 degrees.** A box over the Pacific, such as from 170 to 190
   degrees, has both sides of it. What crosses 180 degrees there is drawn once.
-- **Lines are straight on the map** between two positions. On maps where parallels are curves, give long
-  lines more positions.
-- **Wind barbs and icons with a heading** point as if north were up, so they are only right on maps
-  where it is. Images on the ground in KML are only in the right place there, too.
+- **Lines are straight in degrees** between two positions, as in GeoJSON. One along a parallel follows it,
+  so it is a curve on a map of a pole, and an area covers the same places on every map.
+- **An area that a file cut at 180 degrees** has no outline there, such as Russia in many files, and none
+  along a pole. The inside is filled.
+- **What shows a direction turns with north:** wind barbs, holdings, localizers, and the icons in KML that
+  have a heading. Texts and all other symbols stay upright.
+- **Images on the ground in KML** are only in the right place on maps where north is up.
 - **Most projections are only right in a part of the world.** UTM is for one zone and what is
   around it. What goes over the edge of such a map is not cut there.

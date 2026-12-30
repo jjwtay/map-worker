@@ -64,9 +64,19 @@ export interface SymbolReport extends Report {
   readonly size: Size;
   /** The pixel of the symbol that is at the place, from its left and its top. Without it, its middle is. */
   readonly anchor?: readonly [x: number, y: number];
-  /** Makes the symbol. It is only called when it is drawn. */
-  readonly symbol: () => DrawnSymbol;
-  /** The same for the same image. Without it, the image is of no other report, and is not kept. */
+  /**
+   * Makes the symbol. It is only called when it is drawn.
+   *
+   * @param north - Where north is at its place, in whole degrees and clockwise from up. It is always 0
+   * without `hasDirection`.
+   */
+  readonly symbol: (north: number) => DrawnSymbol;
+  /** Whether it shows a direction, such as that of the wind, and turns with north. */
+  readonly hasDirection?: boolean;
+  /**
+   * The same for the same image, when north is at the same side. Without it, the image is of no other
+   * report, and is not kept.
+   */
   readonly imageKey?: string;
   /** The higher one is drawn over the lower one. */
   readonly rank: number;

@@ -1,6 +1,7 @@
 /** Cuts shapes into pieces, so that what cannot be seen of them is skipped without looking at it. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
+import { outlineOf, reachesCut } from "./outline.js";
 import { acrossSeam } from "./seam.js";
 import type { ShapePositions } from "./shape-positions.js";
 
@@ -17,6 +18,8 @@ export interface PreparedShape extends ShapePositions {
   readonly pieces: Float64Array;
   /** Whether it crosses 180 degrees, so that parts of it are there again on the other side. */
   readonly hasCopies?: boolean;
+  /** The lines of its outline, when it is not all around an area, as where a file cut it at 180 degrees. */
+  readonly outline?: PreparedShape;
 }
 
 /** How many pieces a part has. */
@@ -92,6 +95,28 @@ function piecesAround({ positions, parts }: ShapePositions): Float64Array {
   return pieces;
 }
 
+/** The outline of an area, when it is not all of its rings. */
+function outlineIn({ positions, parts }: ShapePositions): ShapePositions | undefined {
+  const lines = outlineOf(({ begin, lineTo }) => {
+    for (const [index, from] of parts.entries()) {
+      const to = parts[index + 1] ?? positions.length / 2;
+      begin(positions[2 * from] ?? 0, positions[2 * from + 1] ?? 0);
+      for (let at = 2 * from + 2; at < 2 * to; at += 2) {
+        lineTo(positions[at] ?? 0, positions[at + 1] ?? 0);
+      }
+    }
+  });
+  let at = 0;
+  const starts = lines?.map((line) => {
+    const start = at;
+    at += line.length;
+    return start;
+  });
+  return (
+    lines && { positions: Float64Array.from(lines.flat(2)), parts: Uint32Array.from(starts ?? []) }
+  );
+}
+
 /** Options of {@link prepareShape}. */
 export interface PrepareShapeOptions {
   /**
@@ -105,7 +130,7 @@ export interface PrepareShapeOptions {
 }
 
 /**
- * Makes a shape ready for {@link visibleWkb}: it notes the box of each 128 positions, so that those
+ * Makes a shape ready for {@link visibleShape}: it notes the box of each 128 positions, so that those
  * that cannot be seen are skipped without looking at them. Do it once for each shape, when it is read.
  *
  * Positions that are not numbers are left out, and so are lines and rings without positions.
@@ -136,5 +161,18 @@ export function prepareShape(
     kind === "point"
       ? boxOf(positions, 0, positions.length / 2)
       : boxAround(pieces, 0, pieces.length / 4);
-  return { kind, box, pieces, positions, parts, ...(rings !== clean && { hasCopies: true }) };
+  const isCut = kind === "area" && reachesCut(box) && outlineIn(rings) !== undefined;
+  // From the shape as it was, so that what was added at 180 degrees is not in it.
+  const outline = isCut
+    ? prepareShape("line", outlineIn(clean) ?? clean, { canCrossSeam })
+    : undefined;
+  return {
+    kind,
+    box,
+    pieces,
+    positions,
+    parts,
+    ...(rings !== clean && { hasCopies: true }),
+    ...(outline !== undefined && { outline }),
+  };
 }

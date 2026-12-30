@@ -25,7 +25,7 @@ describe("readPireps", () => {
       },
       size: { width: 64, height: 32 },
     });
-    expect(report?.symbol()).toMatchObject({ width: 64, height: 32, anchor: [32, 16] });
+    expect(report?.symbol(0)).toMatchObject({ width: 64, height: 32, anchor: [32, 16] });
   });
 
   it("leaves out those of neither turbulence nor icing, unless they are asked for", () => {

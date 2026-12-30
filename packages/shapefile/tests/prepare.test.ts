@@ -1,5 +1,5 @@
 import type { MultiPatchShape, Shape } from "@shapefile-ts/parser";
-import { SeenArea, visibleWkb, walkWkb } from "@map-worker/toolkit/drawing";
+import { SeenArea, visibleShape, walkWkb } from "@map-worker/toolkit/drawing";
 import type { BoundingBox } from "@map-worker/core/plugin";
 import { describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ const viewOf = (bbox: BoundingBox) =>
 function drawn(shape: Shape, view: SeenArea): readonly (readonly Position[])[] {
   const lines: Position[][] = [];
   for (const prepared of prepare(7, shape)) {
-    const wkb = visibleWkb(prepared, view);
+    const wkb = visibleShape(prepared, view)?.wkb;
     if (wkb !== undefined) {
       walkWkb(wkb, {
         point: (x, y) => lines.push([[x, y]]),

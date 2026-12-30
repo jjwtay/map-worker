@@ -10,7 +10,7 @@ import {
   projectionOf,
   SeenArea,
   toDegrees,
-  visibleWkb,
+  visibleShape,
   walkWkb,
   worldsOf,
 } from "@map-worker/toolkit/drawing";
@@ -29,6 +29,35 @@ const asked = (view: DrawingView): readonly (readonly number[])[] =>
     const [west, , east] = toDegrees(projectionOf(world), world.bbox, 0);
     return [Math.round(west * 1e6) / 1e6, Math.round(east * 1e6) / 1e6];
   });
+
+describe("a map that has gaps between the copies of the world", () => {
+  it.each(["+proj=moll", "+proj=robin", "+proj=sinu", "+proj=merc"])(
+    "keeps what ends at 180 degrees on its side with %s",
+    (definition) => {
+      const projection = projectionFrom(new Proj4Projection(`${definition} +datum=WGS84`));
+      const bbox: BoundingBox = [-6e7, -9e6, 6e7, 9e6];
+      const worlds = worldsOf({
+        crs: "",
+        projection,
+        bbox,
+        width: 1200,
+        height: 180,
+        pixelRatio: 1,
+      });
+      expect(worlds.length).toBeGreaterThan(2);
+      for (const { projection: { project } = projection } of worlds) {
+        // The degree beside it is at most 111 kilometers away.
+        expect(Math.abs(project(-180, 70)[0] - project(-179, 70)[0])).toBeLessThan(2e5);
+        expect(Math.abs(project(180, 70)[0] - project(179, 70)[0])).toBeLessThan(2e5);
+        // All of the world is as wide as in the first one.
+        expect(project(180, 70)[0] - project(-180, 70)[0]).toBeCloseTo(
+          projection.project(180, 70)[0] - projection.project(-180, 70)[0],
+          3,
+        );
+      }
+    },
+  );
+});
 
 describe("the worlds of an image", () => {
   it("are only the one that it is in, away from 180 degrees", () => {
@@ -97,7 +126,7 @@ describe("the worlds of an image", () => {
 /** The pixels of all positions of a shape, for each world that draws it. */
 const drawnIn = (shape: PreparedShape | undefined, view: DrawingView) =>
   worldsOf(view).flatMap((world): readonly (readonly number[])[] => {
-    const wkb = shape && visibleWkb(shape, new SeenArea(world, world.bbox, 0));
+    const { wkb } = (shape && visibleShape(shape, new SeenArea(world, world.bbox, 0))) ?? {};
     if (wkb === undefined) {
       return [];
     }
@@ -155,8 +184,8 @@ describe("a shape that is on both sides of 180 degrees", () => {
   it("is drawn as often as a layer has it", () => {
     const [world] = worldsOf(viewOf(160, 200));
     const area = world && new SeenArea(world, world.bbox, 0);
-    expect(line && area && visibleWkb(line, area)).toBeDefined();
-    expect(line && area && visibleWkb(line, area)).toBeDefined();
+    expect(line && area && visibleShape(line, area)).toBeDefined();
+    expect(line && area && visibleShape(line, area)).toBeDefined();
   });
 });
 

@@ -4,7 +4,7 @@ import type { MapProjection, Projections } from "@map-worker/toolkit";
 import {
   DRAWABLE_CRSS,
   fromDegrees,
-  pixelsOf,
+  pixelsAlong,
   type Position,
   prepareShape,
   type Projection,
@@ -12,7 +12,7 @@ import {
   projectionOf,
   SeenArea,
   toDegrees,
-  visibleWkb,
+  visibleShape,
   walkWkb,
 } from "@map-worker/toolkit/drawing";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -179,7 +179,7 @@ describe("a map of a pole", () => {
     const track = prepareShape("line", { positions, parts: Uint32Array.of(0) });
     const bbox = [POLE, POLE - 1e6, POLE + 2e6, POLE + 1e6] as const;
     const view = { crs: ARCTIC, projection: arctic, bbox, width: 200, height: 200, pixelRatio: 1 };
-    const wkb = track && visibleWkb(track, new SeenArea(view, bbox, 0));
+    const { wkb } = (track && visibleShape(track, new SeenArea(view, bbox, 0))) ?? {};
     const kept: (readonly number[])[] = [];
     const keep = (longitude: number, latitude: number): void => {
       kept.push(arctic.project(longitude, latitude));
@@ -213,27 +213,22 @@ describe("a line around a pole", () => {
   function isLand(bbox: BoundingBox, [i, j]: Position): boolean {
     const view = { crs: "EPSG:5042", projection: antarctic, bbox };
     const image = { ...view, width: 100, height: 100, pixelRatio: 1 };
-    const wkb = land && visibleWkb(land, new SeenArea(image, bbox, 0));
+    const { wkb } = (land && visibleShape(land, new SeenArea(image, bbox, 0))) ?? {};
     if (wkb === undefined) {
       return false;
     }
-    const toPixel = pixelsOf(image);
+    // There is only one ring, whose lines are straight in degrees.
+    const positions: Position[] = [];
+    const add = (x: number, y: number) => positions.push([x, y]);
+    walkWkb(wkb, { point: add, begin: add, lineTo: add, close: () => {} });
+    const pixels = pixelsAlong(image)(positions);
     let isInside = false;
-    let [lastX, lastY] = [0, 0];
-    walkWkb(wkb, {
-      point: () => {},
-      begin: (longitude, latitude) => {
-        [lastX, lastY] = toPixel(longitude, latitude);
-      },
-      lineTo: (longitude, latitude) => {
-        const [x, y] = toPixel(longitude, latitude);
-        if (y > j !== lastY > j && i > lastX + ((x - lastX) * (j - lastY)) / (y - lastY)) {
-          isInside = !isInside;
-        }
-        [lastX, lastY] = [x, y];
-      },
-      close: () => {},
-    });
+    for (const [index, [x, y]] of pixels.entries()) {
+      const [lastX, lastY] = pixels[index - 1] ?? [x, y];
+      if (y > j !== lastY > j && i > lastX + ((x - lastX) * (j - lastY)) / (y - lastY)) {
+        isInside = !isInside;
+      }
+    }
     return isInside;
   }
 

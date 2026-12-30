@@ -19,6 +19,7 @@ import {
   messageOf,
   navaid,
   placeless,
+  point,
   renamed,
   ring,
   segmentFrom,
@@ -135,6 +136,68 @@ function orangeIn(image: ImageData, [left, top, right, bottom]: BoundingBox = [0
 }
 
 describe("the AIXM plugin", () => {
+  it("has edges and marks along the parallels on a map of the pole", async () => {
+    const wide = [
+      [-60, 60],
+      [60, 60],
+      [60, 75],
+      [-60, 75],
+      [-60, 60],
+    ] as const;
+    const { maps, settled } = await start({
+      files: [
+        fileOf(
+          "a",
+          airspace({ id: 1, designator: "D1", surface: ring(wide) }),
+          renamed(1, "D2", { type: "Airspace" }),
+        ),
+      ],
+      projections: plugin("projections"),
+    });
+    await settled();
+    // 20 kilometers in a pixel, with the pole in the middle, and Greenwich below it.
+    const bbox: BoundingBox = [-2e6, -2e6, 6e6, 6e6];
+    const view = { layers: ["all"], crs: "EPSG:5041", bbox, width: 400, height: 400 };
+    const context = new OffscreenCanvas(400, 400).getContext("2d");
+    context?.drawImage((await maps.getMap(view)).image, 0, 0);
+    const drawn = context?.getImageData(0, 0, 400, 400) ?? new ImageData(400, 400);
+    // 60 degrees north is 170 pixels away. A straight line between the corners is 85 pixels below the pole.
+    expect(orangeIn(drawn, [190, 365, 210, 376])).toBeGreaterThan(50);
+    expect(orangeIn(drawn, [250, 278, 270, 292])).toBe(0);
+    // The slanted lines are inside of it, next to the edge.
+    expect(drawnIn(drawn, [150, 355, 250, 363])).toBeGreaterThan(50);
+  });
+
+  it("turns the course of a localizer with north", async () => {
+    const localizer = memberOf({
+      type: "Localizer",
+      id: 1,
+      slices: [
+        {
+          content: `<aixm:location>${point([90, 60])}</aixm:location>
+            <aixm:trueBearing>90</aixm:trueBearing>`,
+        },
+      ],
+    });
+    const { maps, settled } = await start({
+      files: [fileOf("a", localizer)],
+      layers: [{ name: "all", maxScaleDenominators: { Localizer: Infinity } }],
+      projections: plugin("projections"),
+    });
+    await settled();
+    // It is in the middle, and north is to the left of it.
+    const [x, y] = [5_405_881, 2_000_000];
+    const bbox: BoundingBox = [x - 1e6, y - 1e6, x + 1e6, y + 1e6];
+    const view = { layers: ["all"], crs: "EPSG:5041", bbox, width: 400, height: 400 };
+    const context = new OffscreenCanvas(400, 400).getContext("2d");
+    context?.drawImage((await maps.getMap(view)).image, 0, 0);
+    const drawn = context?.getImageData(0, 0, 400, 400) ?? new ImageData(400, 400);
+    // Aircraft come from the west, which is below.
+    expect(drawnIn(drawn, [190, 215, 211, 250])).toBeGreaterThan(20);
+    expect(drawnIn(drawn, [150, 150, 250, 190])).toBe(0);
+    expect(drawnIn(drawn, [150, 190, 185, 211])).toBe(0);
+  });
+
   it("draws and finds in the systems of the application", async () => {
     const { maps, settled } = await start({
       files: [fileOf("a", airspace({ id: 1, designator: "D1" }))],

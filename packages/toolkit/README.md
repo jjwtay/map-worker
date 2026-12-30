@@ -127,7 +127,9 @@ return drawShapes(shapes, [lookOf({ fill: "white" })], view, signal);
 - **`pixelsOf`** gives the function from a longitude and latitude to the pixel of an image.
 - **`importProjections`** of `@map-worker/toolkit/loading` loads the module of an application, of the type `Projections`.
 - **`isRepeated`** of a projection says whether its map shows the world again and again, as web mercator does.
-- **Lines are straight on the map** between two positions, so give long ones more positions. What goes over the edge of such a map is not cut there yet.
+- **Lines are straight in degrees** between two positions, so one along a parallel follows it, and is a curve on a map of a pole. `drawShapes` and the painters do that by themselves. For what you draw yourself, **`pixelsAlong`** gives the function from a line to its pixels, with more positions where it bends.
+- **`northOf`** gives the function from a place to the direction in which north is there, in degrees and clockwise from up. It is 0 on maps such as web mercator.
+- **What goes over the edge of such a map** is not cut there yet.
 
 For a plugin, `MapSystems` does all of this with the option `projections`. It is the URL of [a module of the application](https://jjwtay.github.io/map-worker/guide/projections) that also lists the systems:
 
@@ -164,12 +166,12 @@ featureInfo: async (request, signal) => {
 },
 ```
 
-- **`view.world.isFirst`** is for what is in both copies, such as a line over 180 degrees. Only the first one that asks for it gets `true`, and draws it. `visibleWkb` does that by itself for shapes with `canCrossSeam`.
+- **`view.world.isFirst`** is for what is in both copies, such as a line over 180 degrees. Only the first one that asks for it gets `true`, and draws it. `visibleShape` does that by itself for shapes with `canCrossSeam`.
 - **`OutdatedAreas`** gives the areas for `invalidate` when something has changed, in all copies of the world that were drawn. Call `drawn` with each request, and `of` with the box of the change and how far it reaches in pixels.
 
 ### Shapes with many positions
 
-A track or a coast can have far more positions than an image has pixels. `visibleWkb` gives only what can be seen of a shape, which looks the same as all of it and is drawn far sooner. `prepareShape` makes a shape ready for that, once, when it is read:
+A track or a coast can have far more positions than an image has pixels. `visibleShape` gives only what can be seen of a shape, which looks the same as all of it and is drawn far sooner. `prepareShape` makes a shape ready for that, once, when it is read:
 
 ```ts
 import {
@@ -179,7 +181,7 @@ import {
   reachOf,
   SeenArea,
   SeenDots,
-  visibleWkb,
+  visibleShape,
 } from "@map-worker/toolkit/drawing";
 
 const LOOK = lookOf({ stroke: "#dc2626", strokeWidth: 3 });
@@ -190,12 +192,13 @@ const track = prepareShape("line", { positions, parts: Uint32Array.of(0) }, { ca
 
 async render(request: RenderRequest, signal: AbortSignal) {
   const area = new SeenArea(request, request.bbox, reachOf(LOOK));
-  const wkb = track && visibleWkb(track, area, { dots: new SeenDots(), rule: 0 });
-  return drawShapes(wkb ? [{ id: "track", wkb, rule: 0 }] : [], [LOOK], request, signal);
+  const seen = track && visibleShape(track, area, { dots: new SeenDots(), rule: 0 });
+  return drawShapes(seen ? [{ id: "track", rule: 0, ...seen }] : [], [LOOK], request, signal);
 }
 ```
 
 - **`canCrossSeam`** is for shapes that can cross 180 degrees of longitude, such as a track over the Pacific. Without it, they get a line through the whole map there.
+- **An area that a file cut at 180 degrees** has no outline there, and none along a pole, also when `drawShapes` gets all of it.
 - **`SeenDots`** are the pixels that have a dot already, so that of many tiny shapes on one pixel only one is drawn. All shapes of an image share them. Leave them out for a click, which has to find each shape.
 
 ### Areas with a text
@@ -250,6 +253,7 @@ painter.show([report]);
 - **The room is optional.** With it, a symbol that has less is not drawn, and `prefer` says which go first. Without it, all are drawn, also over each other.
 - **`anchor`** is the pixel of the symbol that is at the place. Without it, the middle is.
 - **Reports with the same `imageKey`** share one image, which is much faster than drawing each.
+- **A symbol that shows a direction,** such as that of the wind, has `hasDirection`. Then `symbol` is called with where north is at its place, to turn what has to turn. Texts can stay upright.
 - **The higher `rank` is on top,** and of the same rank the later `time`.
 - **`drawSymbol`** draws one symbol on a canvas, such as for a legend.
 

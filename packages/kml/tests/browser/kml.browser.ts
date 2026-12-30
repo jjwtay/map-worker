@@ -623,6 +623,41 @@ describe("icons", () => {
     expect(Math.abs(a - 128)).toBeLessThan(3);
   });
 
+  it("turns an icon with a heading with north, and no other one", async () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    // North is to the left there.
+    const [x, y] = [5_405_881, 2_000_000];
+    const bbox: BoundingBox = [x - 1e5, y - 1e5, x + 1e5, y + 1e5];
+    const drawnWith = async (style: string) => {
+      const { maps, layers, load, picture } = await start([], { projections });
+      await load(await kmzOf(points(`${style}${image}`).replace("0,0", "90,60")));
+      const colors = async () => {
+        const at = await picture(bbox, 100, "EPSG:5041");
+        return [at(40, 40), at(60, 40), at(40, 60), at(60, 60)];
+      };
+      await vi.waitFor(async () => expect(await colors()).not.toContainEqual(NOTHING), {
+        timeout: 10_000,
+      });
+      const { answers } = await maps.getFeatureInfo({
+        layers: layers(),
+        crs: "EPSG:5041",
+        bbox,
+        width: 100,
+        height: 100,
+        i: 40,
+        j: 40,
+        infoFormat: "application/geo+json",
+      });
+      expect(answers).toHaveLength(1);
+      return colors();
+    };
+    expect(await drawnWith("")).toEqual([RED, GREEN, BLUE, WHITE]);
+    // To the east is up, so it is as it was made.
+    expect(await drawnWith("<heading>90</heading>")).toEqual([RED, GREEN, BLUE, WHITE]);
+    // To the south is to the right.
+    expect(await drawnWith("<heading>180</heading>")).toEqual([BLUE, RED, WHITE, GREEN]);
+  });
+
   it("draws a circle when the icon is blocked, and says so", async () => {
     const link = "<Icon><href>http://127.0.0.1:9/a.png</href></Icon>";
     const { nodes, at } = await drawnIcon(points(link), [50, 50]);

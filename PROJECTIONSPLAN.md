@@ -105,13 +105,13 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 2. **What a line between two positions is.** Straight in degrees, as GeoJSON defines it, so an edge along a parallel follows it and is a curve on a map of the pole. An area then covers the same places on every map. `EPSG:3857` stays as it is. Straight on the map would cover other places on each, and the shortest way over the earth is wrong for borders along a parallel.
 3. **Shapes at the edge of a projection.** They are cut there, with `@mapez/geometry`, which is the first dependency of the toolkit. The same code is in four places today, and twice it is the same file. The first release does not wait for it, since the edge is seldom seen before a map shows most of the earth.
 4. **Past 180° in `EPSG:3857` and `EPSG:4326`.** They get it too, with the same code. One image over the Pacific then has both sides, where one is empty today. Tiles of Leaflet never reach past 180°, so they stay as they are.
-5. **The outline at 180°.** It is left out on all maps where the same shape goes on at the other side, since a file only cut it there. Leaflet repeats the world, so the line goes through Russia in `EPSG:3857` too. A border that ends at 180° stays. Files can have the cut a tiny bit beside it: Natural Earth has -179.99999999999991.
+5. **The outline at 180°.** It is left out on all maps where the same shape goes on at the other side, since a file only cut it there. Leaflet repeats the world, so the line goes through Russia in `EPSG:3857` too. The edge along a pole is left out as well, as below Antarctica in `EPSG:4326`. A border that ends at 180° stays. Files can have the cut a tiny bit beside it: Natural Earth has -179.99999999999991.
 6. **The first release.** 0.19.0 has all of [the systems above](#which-systems), after the third step. What is cut at the edge of a projection can come in 0.20.0.
 
 ## Order
 
 1. **The option, other Mercator maps, and what is past 180°.** Built: [the guide](docs/guide/projections.md) has how it is used, and [the design of the toolkit](packages/toolkit/DESIGN.md#past-180-degrees) why it is so.
-2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions.
+2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions. Built: [the design of the toolkit](packages/toolkit/DESIGN.md#projections) has why it is so.
 3. **Images on the ground in `kml`,** and outdated images by system.
 4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs [the definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4`, and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts`. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.
 5. **Cutting at the edge,** which finishes all the others.

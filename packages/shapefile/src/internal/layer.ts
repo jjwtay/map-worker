@@ -16,7 +16,7 @@ import {
   type SeenArea,
   type SeenDots,
   union,
-  visibleWkb,
+  visibleShape,
 } from "@map-worker/toolkit/drawing";
 import { Pace } from "@map-worker/toolkit/loading";
 import type { Shape } from "@map-worker/toolkit/store";
@@ -214,9 +214,9 @@ export class Layer {
     const found: Shape[] = [];
     const pace = new Pace(signal);
     for (const { shape, rule } of near ?? []) {
-      const wkb = visibleWkb(shape, area, dots && { dots, rule });
-      if (wkb !== undefined) {
-        found.push({ id: String(shape.number), wkb, rule });
+      const seen = visibleShape(shape, area, dots && { dots, rule });
+      if (seen !== undefined) {
+        found.push({ id: String(shape.number), rule, ...seen });
       }
       if (pace.isTired()) {
         await pace.rest();

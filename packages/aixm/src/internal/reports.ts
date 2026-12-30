@@ -12,6 +12,7 @@ import type { Report } from "@map-worker/toolkit/live";
 
 import type { AixmLayer } from "../types.js";
 import type { Item } from "./items.js";
+import { valueAt } from "./values.js";
 
 interface Typed {
   readonly type: string;
@@ -57,6 +58,19 @@ const RANKS: ReadonlyMap<string, number> = new Map(
   ].map((type, index) => [type, index + 1]),
 );
 
+/** The property that the symbol of a type is turned to. */
+const COURSES: ReadonlyMap<string, string> = new Map([
+  ["HoldingPattern", "inboundCourse"],
+  ["Localizer", "trueBearing"],
+]);
+
+/** The feature with another course, so that its symbol is right where north is not up. */
+function turned(feature: ChartFeature, name: string, north: number): ChartFeature {
+  const own = valueAt(feature, name);
+  // It is an object when it has a unit.
+  return { ...feature, [name]: Number(valueAt(own, "value") ?? own) + north };
+}
+
 /** The color of the symbol itself, without the light edge around it. */
 const colorOf = ({ marks }: ChartSymbol): string => {
   const last = marks.at(-1);
@@ -87,7 +101,9 @@ export function reportOf(
   };
   const own = colors === undefined ? {} : { colors };
   if (geometry.type === "Point") {
-    const symbol = chartSymbol(feature, { size: SIZE, ...own, ...(role && { role }) });
+    const options = { size: SIZE, ...own, ...(role && { role }) };
+    const symbol = chartSymbol(feature, options);
+    const course = COURSES.get(type);
     return symbol === undefined
       ? { ...report, draws: "nothing" }
       : {
@@ -97,7 +113,14 @@ export function reportOf(
           size: { width: symbol.width, height: symbol.height },
           anchor: symbol.anchor,
           // Without its marks, it still has the room for the ring around it.
-          symbol: () => (isHidden ? { ...symbol, marks: [] } : symbol),
+          symbol: (north) => {
+            if (isHidden) {
+              return { ...symbol, marks: [] };
+            }
+            const isTurned = course !== undefined && north !== 0;
+            return (isTurned && chartSymbol(turned(feature, course, north), options)) || symbol;
+          },
+          hasDirection: course !== undefined,
           imageKey: isHidden ? `no ${symbol.key}` : symbol.key,
           rank: RANKS.get(type) ?? 0,
           time: 0,
