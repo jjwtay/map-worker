@@ -32,7 +32,7 @@ Seven layer plugins were made in a short time, and their common code was in `@ma
 
 ## Shapes with many positions
 
-`visibleWkb` leaves out what cannot be seen: positions that are less than half a pixel from the one before, and most of what is outside of the image. A large shape is cut into pieces of 128 positions, each with its box, so that not every position has to be looked at.
+`visibleShape` leaves out what cannot be seen: positions that are less than half a pixel from the one before, and most of what is outside of the image. A large shape is cut into pieces of 128 positions, each with its box, so that not every position has to be looked at.
 
 - **Most of the time goes into the canvas,** so it has to be done before that.
 - **The largest shape that was tried** has Europe, Asia and Africa in one ring of 1,160,926 positions. An image at zoom 14 needs 18,392 of them. Choosing them takes 0.2 ms, and making the pieces about 40, once.
@@ -45,9 +45,13 @@ The [measurements of GPX](../gpx/DESIGN.md#drawing) and [of shapefiles](../shape
 - **`EPSG:3857` and `EPSG:4326` are built in.** All others come from a module of the application, with `@mapez/mapi-proj4`, so that nobody gets proj4js without needing it.
 - **It is tested with every map projection of proj4js,** in 40 definitions: there and back, and that a box has all in it that it should.
 - **A box is converted with positions all over it,** and not only along its edges, since a pole can be inside. It is made 1% larger for the curves between them.
-- **Lines are straight on the map** between two positions, and not in the system of the file.
-
+- **Lines are straight in degrees between two positions,** as GeoJSON has it, so an area covers the same places on every map. Where such a line bends, it gets more positions: it is halved until its middle and both quarters are less than a quarter of a pixel off. Maps with straight meridians and parallels need none of that, and are drawn as before.
+- **The outline is left out where a file only cut an area,** and the inside is still filled. These are the edges along 180 degrees that the same area also has on the other side, and those along a pole. Files can have the cut a tiny bit beside it, such as -179.99999999999991, so a millionth of a degree does not matter. A border that ends at 180 degrees stays.
+- **`prepareShape` finds that outline once,** since what is left out of a shape later can be the edge on the other side.
+- **A symbol is told where north is,** and its image is not turned, since the texts in it stay upright. It is in whole degrees, so that many symbols can share an image.
 - **The systems of an application are a list that is made once, when the plugin starts.** One that is not known is an error then, and not in the first image that needs it. `MapSystems` has no constants, so that the list can grow later.
+
+The 258 countries of Natural Earth at 1:10 million take 55 ms in `EPSG:3857`, 65 at the north pole, 27 to 71 on maps of Europe and Canada, and 180 in Mollweide, which shows parts of two other worlds. Following the lines takes no time that can be measured there, since the countries have many positions. Each is the best of three images of 512 by 512 pixels in Chromium.
 
 [The plan](../../PROJECTIONSPLAN.md) has what is still to be done.
 
@@ -55,6 +59,7 @@ The [measurements of GPX](../gpx/DESIGN.md#drawing) and [of shapefiles](../shape
 
 - **Each copy of the world that an image shows is drawn as an image of its own,** with a projection whose longitudes are moved by 360 degrees. So the plugins and the stores know nothing of it, and an image away from 180 degrees takes as long as before.
 - **A shape that crosses 180 degrees is drawn whole, by the first copy that finds it.** Drawn in parts, a hole can end up in another copy than its area, which is then filled. Drawn twice, it is darker where it is half transparent.
+- **A copy is moved by the width of the world, and not by 360 degrees of longitude.** Maps such as Mollweide have a gap between two worlds, and 180 degrees would be on the wrong side of it.
 - **What is 256 pixels beside 180 degrees counts as seen,** since symbols and texts reach over it.
 - **Texts are placed without knowing the other side of 180 degrees,** so one can cover another there. They are placed once for each scale, and not for each image.
 - **More than 50 copies are not drawn,** which would only be a mistake in the box.

@@ -105,8 +105,8 @@ shapefile({ url: "/shapefile.js", projections: "/projections.js" });
 - **When it gives `undefined`,** it is as if there were none for that file.
 - **For formulas of your own,** give a `MapProjection`: the functions `project` and `unproject`.
 - **A position that the projection does not have** is left out, and the status has a warning.
-- **Shapes can cross 180 degrees or have a pole inside,** as in files for Alaska and Antarctica. They are drawn on both sides of the map.
-- **Lines are straight on the map,** between the positions of the file. In the system of the file they would be curves, which can be seen for very long ones.
+- **Shapes can cross 180 degrees or have a pole inside,** as in files for Alaska and Antarctica. They are drawn on both sides of the map, without an outline where the file only cut them.
+- **Lines are straight in degrees,** between the positions of the file. In the system of the file they can be a bit beside that, which can be seen for very long ones.
 - **How exact an old datum is** depends on your projections. `proj4` needs a grid for some of them, such as NAD27.
 
 ## Rules and legend

@@ -36,7 +36,7 @@ A station plot is up to 160 pixels wide, and 5,226 of them would cover each othe
 | 7    | 1,371      | 2,480     |
 | 9    | 3,742      | 4,697     |
 
-- **Each has a room of 110 by 80 pixels,** a bit more than its texts. Its wind barb can reach further.
+- **Each has a room of 110 by 80 pixels,** a bit more than its texts. Its wind barb can reach further. On maps where north is not up, only the barb turns.
 - **Stations that send TAFs go first,** since those are mostly the larger airports. Then all go by their names, so that a refresh does not show others. The file with all stations says which send TAFs. It is loaded once a day, as AWC writes it.
 
 ## PIREPs
@@ -49,7 +49,7 @@ A station plot is up to 160 pixels wide, and 5,226 of them would cover each othe
 
 - **The text of an area has several places,** which are found for the whole area and not for the part in a tile. The smallest areas go first. One without room is left out until the map is closer.
 - **Dashes start at the first position of the ring,** also when that is far outside of the image, so that they fit from tile to tile.
-- **The edge along 180 degrees is not drawn,** where an area was split. It is not part of the hazard.
+- **The edge along 180 degrees is not drawn,** where an area was split. It is not part of the hazard. The toolkit does it, for all plugins.
 
 ## Clicks and WFS
 
