@@ -13,7 +13,9 @@ import {
 
 import type { ChangedArea, Shape, StoreEditAnswer } from "../store-types.js";
 import { FILTERS } from "./filter.js";
-import { boxOf, type Change, type MemoryLayer } from "./memory-layer.js";
+import type { MemoryLayer } from "./memory-layer.js";
+import { boxOf, type Change } from "./row.js";
+import { sorted } from "./row-order.js";
 
 /** A change of a row, and the layer that it is in. */
 export interface LayerChange {
@@ -46,7 +48,7 @@ export class Tables {
   async query(query: FeatureQuery, signal: AbortSignal): Promise<FeaturePage> {
     const { limit, offset = 0, sortBy } = query;
     const layer = this.#get(query.layer);
-    const found = layer.sort(await layer.select(query, signal), sortBy);
+    const found = sorted(await layer.select(query, signal), sortBy, layer.fields);
     return {
       features: found.slice(offset, offset + limit).map((row) => layer.read(row, query)),
       more: found.length > offset + limit,

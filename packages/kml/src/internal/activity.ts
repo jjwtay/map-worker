@@ -1,6 +1,9 @@
 /** Which nodes are active: those whose regions have the right size on the map. */
-import type { Region, View } from "./region.js";
-import type { TreeNode } from "./tree.js";
+import type { BoundingBox } from "@map-worker/core/plugin";
+import { union } from "@map-worker/toolkit/drawing";
+
+import { boxOfRegion, type Region, type View } from "./region.js";
+import type { TreeNode } from "./tree-node.js";
 
 /**
  * The region that a node has: its own, or that of the nearest thing that it is in. A document that a
@@ -14,6 +17,14 @@ export function regionFor(node: TreeNode): Region | undefined {
     }
   }
   return undefined;
+}
+
+/** The box around the regions of some nodes, such as links that are not loaded. */
+export function boxOfRegions(nodes: readonly TreeNode[]): BoundingBox | undefined {
+  return nodes.reduce<BoundingBox | undefined>((box, node) => {
+    const region = regionFor(node);
+    return region === undefined ? box : union(box, boxOfRegion(region));
+  }, undefined);
 }
 
 /**

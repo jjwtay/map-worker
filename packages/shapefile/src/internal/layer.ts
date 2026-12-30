@@ -22,7 +22,8 @@ import { Pace } from "@map-worker/toolkit/loading";
 import type { Shape } from "@map-worker/toolkit/store";
 
 import type { FoundRecord, ShapefileLayer, ShapefileLevel, ShapefileStatus } from "../types.js";
-import { LoadedFile, type Shared } from "./loaded-file.js";
+import { LoadedFile } from "./loaded-file.js";
+import type { Shared } from "./open-file.js";
 import type { Records } from "./records.js";
 
 /** The size of a pixel in meters by which OGC defines the scale of a map. */

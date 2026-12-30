@@ -1,5 +1,5 @@
 /** Finds the nodes of a document that were in it before, when it is loaded again. */
-import { isOn, type KmlTree, type TreeNode } from "./tree.js";
+import { isOn, type TreeNode } from "./tree-node.js";
 
 export interface Match {
   /** The node from before, for each new one that is the same. */
@@ -57,23 +57,27 @@ export function match(
   return { before: found, kept, old };
 }
 
-/** Shows and hides what is in a new node as it was before. What is new is shown as its file says. */
+/**
+ * Shows and hides what is in a new node as it was before. What is new is shown as its file says.
+ *
+ * @param setShown - Shows or hides all that is in a node.
+ */
 export function showAsBefore(
-  tree: KmlTree,
   now: TreeNode,
   { before }: Pick<Match, "before">,
+  setShown: (node: TreeNode, shown: boolean) => void,
 ): void {
   const old = before.get(now);
   if (old === undefined) {
     return;
   }
   if (!isOn(old)) {
-    tree.setShown(now, false);
+    setShown(now, false);
   } else if (now.children === undefined) {
-    tree.setShown(now, true);
+    setShown(now, true);
   } else {
     for (const child of now.children) {
-      showAsBefore(tree, child, { before });
+      showAsBefore(child, { before }, setShown);
     }
   }
 }

@@ -2,7 +2,7 @@
 import type { FeatureField } from "@map-worker/core/plugin";
 
 import { databaseName } from "./lock.js";
-import type { Row } from "./memory-layer.js";
+import type { Row } from "./row.js";
 
 /** What is kept of a layer besides its rows. */
 export interface SavedLayer {

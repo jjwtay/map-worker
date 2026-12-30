@@ -2,7 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 
 import { LoadedFile } from "../src/internal/loaded-file.ts";
-import { allIn } from "../src/internal/tree.ts";
+import { allIn } from "../src/internal/tree-node.ts";
 import {
   A,
   at,

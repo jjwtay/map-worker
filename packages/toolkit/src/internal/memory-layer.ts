@@ -7,7 +7,6 @@ import {
   type FeatureGeometry,
   type FeatureQuery,
   type FeatureSelection,
-  type FeatureValue,
   type MapFeature,
   MapWorkerError,
 } from "@map-worker/core/plugin";
@@ -19,42 +18,12 @@ import { overlaps } from "./boxes.js";
 import { type Condition, conditionOf, smallest } from "./filter.js";
 import { invalidFeature } from "./invalid-feature.js";
 import { Pace } from "./pace.js";
-import { comparable, problemOf } from "./values.js";
+import { type Change, isPlaced, type Placed, type Properties, type Row } from "./row.js";
+import { problemOf } from "./values.js";
 import { readWkb, writeWkb } from "./wkb.js";
-
-type Properties = Readonly<Record<string, FeatureValue>>;
 
 /** What all features fulfill. */
 const ALL: Condition = { test: () => true, isSpatial: false };
-
-/** A feature as it is kept. It is never changed, only replaced. */
-export interface Row {
-  readonly id: string;
-  /** Its place in the drawing. */
-  readonly order: number;
-  readonly wkb: Uint8Array | undefined;
-  readonly properties: Properties;
-}
-
-interface Placed extends Row {
-  readonly wkb: Uint8Array;
-  readonly box: BoundingBox;
-}
-
-function isPlaced(row: Row): row is Placed {
-  return "box" in row;
-}
-
-/** One change of the rows. Swapped, it undoes itself. */
-export interface Change {
-  readonly before: Row | undefined;
-  readonly after: Row | undefined;
-}
-
-/** The box of a row that has a geometry with positions. */
-export function boxOf(row: Row | undefined): BoundingBox | undefined {
-  return row !== undefined && isPlaced(row) ? row.box : undefined;
-}
 
 export class MemoryLayer {
   readonly name: string;
@@ -221,23 +190,6 @@ export class MemoryLayer {
       }
     }
     return found;
-  }
-
-  /** As Postgres does, `null` is taken as larger than all others. */
-  sort(rows: readonly Row[], sortBy: FeatureQuery["sortBy"] = []): readonly Row[] {
-    const keys = sortBy.map(({ field, descending = false }) => {
-      const type = this.fields.find(({ name }) => name === field)?.type ?? "string";
-      return { field, type, sign: descending ? -1 : 1 };
-    });
-    return rows.toSorted((a, b) => {
-      for (const { field, type, sign } of keys) {
-        const [x, y] = [a, b].map(({ properties }) => comparable(properties[field] ?? null, type));
-        if (x !== y) {
-          return sign * (y === undefined || (x !== undefined && x < y) ? -1 : 1);
-        }
-      }
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
   }
 
   read(row: Row, { fields, geometry = true }: FeatureQuery): MapFeature {

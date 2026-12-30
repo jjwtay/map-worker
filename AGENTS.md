@@ -69,7 +69,7 @@ A package that does nothing yet is `private`. The change that implements it remo
 
 - **All Packages in `packages/*`:** Do not place source packages at the repository root.
 - **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `toolkit`, `features`, the stores for databases of [WFSPLAN.md](WFSPLAN.md), `kml`, `avwx`, `shapefile`, `cap-alerts`, `gpx`, `aixm` and `sld`. No others unless explicitly requested.
-- **Small Files:** Each file holds a single idea or feature, or a small group of related ones.
+- **Small Files:** Each file holds a single idea or feature, or a small group of related ones. At most 250 lines of code, without comments and empty lines, is a goal and no rule: look at it when you clean up, and split a file where it has two ideas, not where it is long.
 - **Public Entry Points:** Re-export all public APIs explicitly from the entry points. No deep imports across packages.
 - **No Circular Dependencies:** Neither within a package nor between packages.
 

@@ -30,7 +30,7 @@ import { importProjections, Web } from "@map-worker/toolkit/loading";
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
 import { Layer } from "./layer.js";
-import type { Shared } from "./loaded-file.js";
+import type { Shared } from "./open-file.js";
 
 type Found = ShapefileContract["info"]["application/geo+json"];
 type Answer = RequestAnswer<ShapefileContract, RequestType<ShapefileContract>>;

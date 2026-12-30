@@ -4,7 +4,7 @@ import { Web } from "@map-worker/toolkit/loading";
 import { afterEach, expect, vi } from "vitest";
 
 import { LoadedFile } from "../src/internal/loaded-file.ts";
-import type { TreeNode } from "../src/internal/tree.ts";
+import type { TreeNode } from "../src/internal/tree-node.ts";
 
 export const kml = (content: string): string =>
   `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${content}</Document></kml>`;

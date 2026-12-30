@@ -135,13 +135,7 @@ function dataTexts(feature: KmlFeature): readonly [string, string | undefined][]
 /** The fields that were found so far, after the first ones. */
 export class Fields {
   readonly #types = new Map<string, Type>();
-  readonly #problem: () => void;
   #added: FeatureField[] = [];
-
-  /** @param problem - Is called for each value that cannot be kept. */
-  constructor(problem: () => void) {
-    this.#problem = problem;
-  }
 
   /** Adds the fields of the schemas in a piece of the file. The type of a field never changes. */
   addSchemas(root: KmlFeature): void {
@@ -154,8 +148,13 @@ export class Fields {
    * The values of a placemark, by the names of their fields.
    *
    * @param times - The times of the positions of a track.
+   * @param onProblem - Is called for each value that cannot be kept.
    */
-  read(feature: KmlFeature, times: unknown): Readonly<Record<string, FeatureValue>> {
+  read(
+    feature: KmlFeature,
+    times: unknown,
+    onProblem: () => void,
+  ): Readonly<Record<string, FeatureValue>> {
     const values: [string, FeatureValue][] = [];
     for (const [name, text] of [...ownTexts(feature, times), ...dataTexts(feature)]) {
       if (text === undefined) {
@@ -164,7 +163,7 @@ export class Fields {
       const type = this.#typeOf(name, "string");
       const value = type === undefined ? undefined : valueOf(text, type);
       if (value === undefined) {
-        this.#problem();
+        onProblem();
       } else {
         values.push([name, value]);
       }
