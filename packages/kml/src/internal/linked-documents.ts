@@ -1,8 +1,8 @@
 /** Loads the documents that links lead to into a file, also again, and takes them away. */
-import type { Web } from "@map-worker/toolkit/loading";
+import { TooLarge } from "@map-worker/toolkit/loading";
 
 import { Archives } from "./archives.js";
-import { readDocument } from "./document-reader.js";
+import { readDocument, type Reading } from "./document-reader.js";
 import { Draft, LiveDocument } from "./document-target.js";
 import type { FileContent } from "./file-content.js";
 import type { Link } from "./link.js";
@@ -13,9 +13,6 @@ import { dropDocuments, replaceDocument } from "./replace-document.js";
 import { allIn } from "./tree-node.js";
 import { KmlTree } from "./tree.js";
 
-/** The most bytes of a linked KML file in an archive, unpacked from it: 1.5 GB. */
-const MAX_KML_BYTES = 1_500_000_000;
-
 interface Hooks {
   /** Is called after each piece that is in the file. */
   readonly onPiece: () => void;
@@ -25,16 +22,12 @@ interface Hooks {
 
 export class LinkedDocuments {
   readonly #content: FileContent;
-  readonly #how: { readonly web: Web; readonly followsLinks: boolean };
+  readonly #how: Reading;
   readonly #hooks: Hooks;
   /** Changes of what is there already are made one after another. */
   #changing: Promise<unknown> = Promise.resolve();
 
-  constructor(
-    content: FileContent,
-    how: { readonly web: Web; readonly followsLinks: boolean },
-    hooks: Hooks,
-  ) {
+  constructor(content: FileContent, how: Reading, hooks: Hooks) {
     this.#content = content;
     this.#how = how;
     this.#hooks = hooks;
@@ -91,7 +84,10 @@ export class LinkedDocuments {
     if (entry === undefined) {
       throw new Error(`The archive has no file "${href}"`);
     }
-    const bytes = await entry.bytes({ maxBytes: MAX_KML_BYTES });
+    const { maxBytes } = this.#how;
+    const bytes = await entry.bytes({ maxBytes }).catch((error: unknown) => {
+      throw error instanceof RangeError ? new TooLarge(maxBytes) : error;
+    });
     const entries = origin.archive?.entries ?? [];
     return {
       data: new Blob([new Uint8Array(bytes)]),

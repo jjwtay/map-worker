@@ -1,5 +1,6 @@
 /** Reads a file in chunks, from the user or from the web, and unpacks it when it is compressed. */
 import type { OpenSource, SourceOptions } from "../loading-types.js";
+import { TooLarge } from "./too-large.js";
 import type { Web } from "./web.js";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -99,7 +100,7 @@ async function* limited(
   for await (const chunk of chunks) {
     bytes += chunk.length;
     if (bytes > maxBytes) {
-      throw new Error(`The file has more than ${maxBytes.toLocaleString("en")} bytes`);
+      throw new TooLarge(maxBytes);
     }
     yield chunk;
   }

@@ -1,7 +1,7 @@
 /** Reads a document, and puts what is in it where it belongs. */
 import type { Web } from "@map-worker/toolkit/loading";
 
-import type { KmlFile } from "../types.js";
+import type { KmlLayer } from "../types.js";
 import { Archives } from "./archives.js";
 import {
   addFolder,
@@ -19,13 +19,20 @@ import type { Origin } from "./origin.js";
 import { type Control, refreshOf } from "./refresh-times.js";
 import type { TreeNode } from "./tree-node.js";
 
-/** What to read, and how. */
-export interface DocumentSource extends Partial<Pick<KmlSink<TreeNode>, "total" | "bytes">> {
-  readonly source: KmlFile;
-  readonly from: Origin;
+/** How to read all documents of a file. */
+export interface Reading {
   readonly web: Web;
   /** Whether links to other files are loaded. */
   readonly followsLinks: boolean;
+  /** The most bytes that each can have. */
+  readonly maxBytes: number;
+}
+
+/** What to read, and how. */
+export interface DocumentSource
+  extends Reading, Partial<Pick<KmlSink<TreeNode>, "total" | "bytes">> {
+  readonly source: KmlLayer;
+  readonly from: Origin;
   readonly signal: AbortSignal;
 }
 
@@ -33,7 +40,7 @@ export interface DocumentSource extends Partial<Pick<KmlSink<TreeNode>, "total" 
 export async function readDocument(
   content: FileContent,
   target: DocumentTarget,
-  { source, from, web, followsLinks, signal, total, bytes }: DocumentSource,
+  { source, from, web, followsLinks, maxBytes, signal, total, bytes }: DocumentSource,
 ): Promise<{ readonly origin: Origin; readonly control: Control }> {
   const { root, part } = target;
   let origin = from;
@@ -98,7 +105,7 @@ export async function readDocument(
       await target.piece(piece);
     },
   };
-  const control = await new KmlReader(sink, web).read(source, signal, {
+  const control = await new KmlReader(sink, { web, maxBytes }).read(source, signal, {
     within: from.archive,
     isAgain: target.isAgain,
   });

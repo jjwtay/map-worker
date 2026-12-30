@@ -25,7 +25,7 @@ import {
   SeenDots,
   shapesAt,
 } from "@map-worker/toolkit/drawing";
-import { importProjections, Web } from "@map-worker/toolkit/loading";
+import { checkAddress, importProjections, Web } from "@map-worker/toolkit/loading";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
@@ -64,9 +64,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
       url === undefined ? undefined : importProjections(url),
     ]);
     this.#shared = { ...this.#shared, web, projections };
-    for (const layer of layers.map((source) => this.#add(source))) {
-      layer.start();
-    }
+    this.#add(layers);
   }
 
   /** The layers, in the order in which they were added. */
@@ -141,7 +139,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
   ): Answer | Promise<Answer> {
     switch (message.type) {
       case "load":
-        return this.#load(message.layer);
+        return this.#add(message.layers, () => this.#host.layersChanged());
       case "remove":
         return this.#remove(message.layer);
       case "styles":
@@ -151,12 +149,19 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
     }
   }
 
-  #add(source: ShapefileLayer): Layer {
+  /** Adds all of the layers and begins to load them, or none and throws. */
+  #add(sources: readonly ShapefileLayer[], changed?: () => void): void {
+    const layers = sources.map((source) => this.#layerOf(source));
+    this.#layers.addAll(layers, changed);
+    for (const layer of layers) {
+      layer.start();
+    }
+  }
+
+  #layerOf(source: ShapefileLayer): Layer {
     const { name } = source;
     for (const { data } of source.levels ?? [source]) {
-      if (typeof data === "string" && !URL.canParse(data)) {
-        throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
-      }
+      checkAddress(data);
     }
     let last = 0;
     const layer: Layer = new Layer(source, this.#shared, (isNew) => {
@@ -171,20 +176,7 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
         this.#host.send({ type: "status", layer: name, status: layer.status });
       }
     });
-    this.#layers.add(layer);
     return layer;
-  }
-
-  #load(source: ShapefileLayer): void {
-    const layer = this.#add(source);
-    try {
-      this.#host.layersChanged();
-    } catch (error) {
-      // Another plugin has a layer with this name.
-      this.#layers.remove(layer.name);
-      throw error;
-    }
-    layer.start();
   }
 
   #remove(name: string): void {

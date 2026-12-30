@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/shapefile. */
-import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, NamedStyle } from "@map-worker/toolkit";
+import type { PluginContract } from "@map-worker/core/plugin";
+import type { FeatureRule, FeatureStyle, FileStatus, NamedStyle } from "@map-worker/toolkit";
 
 /** Where a shapefile is. */
 export interface ShapefileData {
@@ -107,41 +107,20 @@ export interface FoundRecord {
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
-/** How the loading of a layer goes. */
-export type ShapefileStatus =
-  | {
-      readonly type: "loading";
-      /** How much was read. */
-      readonly bytes: number;
-      /** How much there is, when that is known. */
-      readonly total?: number;
-    }
-  | {
-      readonly type: "loaded";
-      /** How long it took. */
-      readonly milliseconds: number;
-      /**
-       * How many shapes there are. For a file that is read in parts, this is the number of its
-       * records. With `levels`, it is that of the file with the most.
-       */
-      readonly shapes: number;
-      /** How many parts of the files could not be read, or had to be repaired, so far. */
-      readonly problems: number;
-      /** How many bytes were read so far. A large file is read further as the map needs it. */
-      readonly read: number;
-      /** The box around all shapes, in degrees. There is none without a shape. */
-      readonly bbox?: BoundingBox;
-      /**
-       * What could be better, for people: the shapes can be somewhat beside their place, or it takes
-       * long to find them.
-       */
-      readonly warnings: readonly string[];
-    }
-  | {
-      readonly type: "failed";
-      /** Why, for people. */
-      readonly message: string;
-    };
+/**
+ * How the loading of a layer goes. Its `features` are the shapes, or the records of a file that is read in
+ * parts. With `levels`, there are as many as in the file with the most. The `problems` are parts that
+ * could not be read, or had to be repaired, so far.
+ */
+export type ShapefileStatus = FileStatus<{
+  /** How many bytes were read so far. A large file is read further as the map needs it. */
+  readonly read: number;
+  /**
+   * What could be better, for people: the shapes can be somewhat beside their place, or it takes
+   * long to find them.
+   */
+  readonly warnings: readonly string[];
+}>;
 
 /** What the plugin and the page say to each other. */
 export interface ShapefileContract extends PluginContract {
@@ -162,8 +141,14 @@ export interface ShapefileContract extends PluginContract {
     | undefined;
   readonly messages: never;
   readonly requests: {
-    /** Adds a layer. It is answered once it is there, and `status` events tell the rest. */
-    readonly load: { readonly message: { readonly layer: ShapefileLayer }; readonly answer: void };
+    /**
+     * Adds all of the layers, or none when one cannot be added, such as for its name. It is answered
+     * once they are there, and `status` events tell the rest.
+     */
+    readonly load: {
+      readonly message: { readonly layers: readonly ShapefileLayer[] };
+      readonly answer: void;
+    };
     /** Takes a layer away, also while it is loading. */
     readonly remove: { readonly message: { readonly layer: string }; readonly answer: void };
     /**

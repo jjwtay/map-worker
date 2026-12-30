@@ -1,10 +1,10 @@
 /** Finds the files of a layer: on a server, in a zip, or among those that the user has chosen. */
-import type { Web } from "@map-worker/toolkit/loading";
+import { TooLarge, type Web } from "@map-worker/toolkit/loading";
 
 import type { ShapefileData } from "../types.js";
 import { Downloads } from "./downloads.js";
 import { entriesOfZip, type Entry, filesOf, fromEntries, sizeOf } from "./entries.js";
-import { type Content, type Files, type FindOptions, TooLarge } from "./file-types.js";
+import type { Content, Files, FindOptions } from "./file-types.js";
 import { fromServer } from "./server-files.js";
 
 /** Files of the user that are not larger than this are read whole, since that is faster later. */

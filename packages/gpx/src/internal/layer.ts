@@ -21,7 +21,7 @@ import {
   type SeenDots,
   visibleWkb,
 } from "@map-worker/toolkit/drawing";
-import { Pace } from "@map-worker/toolkit/loading";
+import { LayerFiles, Pace } from "@map-worker/toolkit/loading";
 import { MemoryStore, type Shape } from "@map-worker/toolkit/store";
 
 import type { GpxFile, GpxFileStatus, GpxLayer, GpxProfile } from "../types.js";
@@ -65,7 +65,7 @@ export class Layer {
   readonly #style: LayerStyle;
   /** Whether the layer says nothing of how it looks, so that its files can. */
   readonly #isPlain: boolean;
-  readonly #files = new Map<string, LoadedFile>();
+  readonly #files: LayerFiles<GpxFile, LoadedFile>;
   readonly #placed = new Map<string, Placed>();
   #nextFile = 0;
   #nextFeature = 0;
@@ -75,6 +75,10 @@ export class Layer {
     this.title = source.title ?? source.name;
     this.store = new MemoryStore([{ name: this.name, fields: FIELDS, features: [] }]);
     this.#source = source;
+    this.#files = new LayerFiles((file: GpxFile) => {
+      this.#nextFile += 1;
+      return new LoadedFile(file, this.#nextFile);
+    }, this.name);
     this.#style = new LayerStyle(source);
     this.#isPlain = source.style === undefined && source.rules === undefined;
   }
@@ -85,7 +89,7 @@ export class Layer {
   }
 
   get files(): readonly GpxFileStatus[] {
-    return Array.from(this.#files.values(), ({ id, status }) => ({ file: id, status }));
+    return Array.from(this.#files, ({ id, status }) => ({ file: id, status }));
   }
 
   get isLoading(): boolean {
@@ -104,22 +108,7 @@ export class Layer {
 
   /** Adds all of the files, or none and throws. They are not read by that. */
   addFiles(sources: readonly GpxFile[]): readonly LoadedFile[] {
-    const names = new Set(this.#files.keys());
-    for (const { id, data } of sources) {
-      if (names.has(id)) {
-        throw new TypeError(`There is a file "${id}" in the layer "${this.name}" already`);
-      }
-      if (typeof data === "string" && !URL.canParse(data)) {
-        throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
-      }
-      names.add(id);
-    }
-    return sources.map((source) => {
-      const file = new LoadedFile(source, this.#nextFile);
-      this.#nextFile += 1;
-      this.#files.set(file.id, file);
-      return file;
-    });
+    return this.#files.add(sources);
   }
 
   /** Adds some of the features of a file. */
@@ -144,16 +133,8 @@ export class Layer {
 
   /** Takes a file away, and gives the box around what it had. */
   async remove(id: string): Promise<BoundingBox | undefined> {
-    const file = this.#files.get(id);
-    if (file === undefined) {
-      throw new MapWorkerError(
-        "PluginFailed",
-        `There is no file "${id}" in the layer "${this.name}"`,
-        this.name,
-      );
-    }
+    const file = this.#files.remove(id);
     file.stop();
-    this.#files.delete(id);
     for (const feature of file.features) {
       this.#placed.delete(feature);
     }
@@ -177,7 +158,7 @@ export class Layer {
   }
 
   stop(): void {
-    for (const file of this.#files.values()) {
+    for (const file of this.#files) {
       file.stop();
     }
   }

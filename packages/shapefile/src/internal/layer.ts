@@ -73,7 +73,7 @@ function combined(all: readonly Loaded[]): Loaded | undefined {
       sum && {
         type: "loaded",
         milliseconds: Math.max(sum.milliseconds, one.milliseconds),
-        shapes: Math.max(sum.shapes, one.shapes),
+        features: Math.max(sum.features, one.features),
         problems: sum.problems + one.problems,
         read: sum.read + one.read,
         warnings: [...new Set([...sum.warnings, ...one.warnings])],
@@ -134,15 +134,18 @@ export class Layer {
     const all = this.#levels.map(({ file }) => file.status);
     const failed = all.findIndex(({ type }) => type === "failed");
     const status = all[failed];
+    const loaded = combined(all.filter((one) => one.type === "loaded"));
     if (status?.type === "failed") {
+      const { message } = status;
       return this.#levels.length === 1
         ? status
-        : { type: "failed", message: `Level ${failed + 1}: ${status.message}` };
+        : {
+            type: "failed",
+            message: `Level ${failed + 1}: ${message}`,
+            features: loaded?.features ?? 0,
+          };
     }
-    return (
-      all.find((one) => one.type === "loading") ??
-      combined(all.filter((one) => one.type === "loaded")) ?? { type: "loading", bytes: 0 }
-    );
+    return all.find((one) => one.type === "loading") ?? loaded ?? { type: "loading", bytes: 0 };
   }
 
   /** Begins to load the file for the furthest scales. The others wait until the map needs them. */

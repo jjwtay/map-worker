@@ -18,11 +18,11 @@ function textOf(status: ShapefileStatus, all: number | undefined): string {
     case "loading":
       return `Loading… ${megabytes(status.bytes)}`;
     case "loaded": {
-      const { shapes, read, problems, warnings } = status;
+      const { features, read, problems, warnings } = status;
       // For files on the computer of the user, it does not matter how much was read.
       const parts = all === undefined ? "" : `, ${megabytes(read)} of ${megabytes(all)} read`;
       return [
-        `${shapes.toLocaleString()} shapes${parts}`,
+        `${features.toLocaleString()} shapes${parts}`,
         ...(problems === 0 ? [] : [`${problems} problems in the files`]),
         ...warnings,
       ].join(". ");

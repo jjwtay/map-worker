@@ -54,7 +54,7 @@ await data.request({ type: "remove", file: "notam-1" });
 const files = await data.request({ type: "status" });
 ```
 
-- **`load`** is answered at once. `message` events say how far each file is: `loading`, `loaded` or `failed`.
+- **`load`** adds all of its files or none, such as when there is one with the same `id`. It is answered at once, and `message` events say how far each file is: `loading`, `loaded` or `failed`.
 - **`show`** hides a file or shows it again. It stays loaded, but its features and its changes are gone meanwhile.
 - **A file can have up to 1 GB,** unpacked. `maxBytes` of `aixm` changes that. A file of that size can need more memory than a browser has.
 - **The files of the FAA cannot be read yet,** those of `aixm5.1.zip`. They have a message of their own around the features.

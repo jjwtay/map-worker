@@ -34,7 +34,8 @@ export type FileDetails = Partial<
 /** A shapefile that is open. */
 export interface OpenedFile {
   readonly source: ShapeSource;
-  readonly shapes: number;
+  /** How many shapes there are, or records when it is read in parts. */
+  readonly features: number;
   readonly bbox: BoundingBox | undefined;
   /** For people. There can be more of them when more was read. */
   readonly warnings: () => readonly string[];
@@ -200,7 +201,7 @@ export async function openFile(
     fields,
     count: file.count,
     kind: kindOf(file.type),
-    shapes: shapes?.count ?? file.count,
+    features: shapes?.count ?? file.count,
     bbox,
     problems,
     table,

@@ -123,16 +123,22 @@ describe("the GPX plugin", () => {
     const { plugin, load, pixels, features } = await start();
     const file = fileOf("monday", across("Lake", 0));
     await load(file);
-    await expect(load(file)).rejects.toThrow(
-      'There is a file "monday" in the layer "rides" already',
-    );
+    await expect(load(file)).rejects.toMatchObject({
+      code: "PluginFailed",
+      message: 'There is a file "monday" already',
+      layer: "rides",
+    });
     await expect(load(fileOf("a", ""), fileOf("a", ""))).rejects.toThrow(/file "a"/);
     const remove = { type: "remove", layer: "rides", file: "monday" } as const;
     expect(await plugin.request(remove)).toBeUndefined();
     expect((await pixels())(50, 50)).toEqual(NOTHING);
     expect(await features.countFeatures({ typeName: "rides" })).toBe(0);
     expect(await plugin.request({ type: "status", layer: "rides" })).toEqual([]);
-    await expect(plugin.request(remove)).rejects.toThrow(/no file "monday"/);
+    await expect(plugin.request(remove)).rejects.toMatchObject({
+      code: "PluginFailed",
+      message: 'There is no file "monday"',
+      layer: "rides",
+    });
     expect(await load(file)).toMatchObject([{ status: { type: "loaded" } }]);
     expect((await pixels())(50, 50)).toEqual(RED);
   });

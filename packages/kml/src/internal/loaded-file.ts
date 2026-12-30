@@ -4,12 +4,13 @@ import type { Look } from "@map-worker/toolkit/drawing";
 import { Web } from "@map-worker/toolkit/loading";
 import type { MemoryStore, Shape } from "@map-worker/toolkit/store";
 
-import type { KmlFile, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
+import type { KmlLayer, KmlNode, KmlNodes, KmlPlace, KmlStatus } from "../types.js";
 import { Activity, boxOfRegions } from "./activity.js";
 import { archiveLookup } from "./archives.js";
 import { readDocument } from "./document-reader.js";
 import { LiveDocument } from "./document-target.js";
 import { Documents } from "./documents.js";
+import type { Reading } from "./document-reader.js";
 import { FileContent } from "./file-content.js";
 import { FileImages } from "./file-images.js";
 import { boxOfNodes, missingImageOf, nodeOf, nodesIn, placeOf } from "./file-nodes.js";
@@ -23,12 +24,24 @@ import type { View } from "./region.js";
 import { allIn, type TreeNode } from "./tree-node.js";
 import type { KmlTree } from "./tree.js";
 
+/** The most bytes that a file can have. */
+const MAX_BYTES = 1_500_000_000;
+
 type OnLinks = (hasEnded: boolean, area?: BoundingBox) => void;
+
+/** How a file is loaded, which is the same for all files of a plugin. */
+export interface LoadOptions {
+  readonly web?: Web;
+  /** What all files share, so that an icon is only loaded once. */
+  readonly images?: Images;
+  readonly followsLinks?: boolean | undefined;
+  readonly maxBytes?: number | undefined;
+}
 
 export class LoadedFile {
   readonly #content: FileContent;
   readonly #links: Links;
-  readonly #how: { readonly web: Web; readonly followsLinks: boolean };
+  readonly #how: Reading;
   readonly #loading = new AbortController();
   #status: KmlStatus = { type: "loading", bytes: 0 };
   #onPiece = (): void => {};
@@ -37,14 +50,17 @@ export class LoadedFile {
   onLook: (area: BoundingBox) => void = () => {};
 
   constructor(
-    readonly source: KmlFile,
-    web = new Web(),
-    images = new Images(),
-    followsLinks = true,
+    readonly source: KmlLayer,
+    {
+      web = new Web(),
+      images = new Images(),
+      followsLinks = true,
+      maxBytes = MAX_BYTES,
+    }: LoadOptions = {},
   ) {
     const { name, title = name, data } = source;
     const { signal } = this.#loading;
-    this.#how = { web, followsLinks };
+    this.#how = { web, followsLinks, maxBytes };
     const documents = new Documents();
     this.#links = new Links({
       load: async (link, stopping) => linked.load(link, stopping),
@@ -89,9 +105,10 @@ export class LoadedFile {
   }
 
   get status(): KmlStatus {
-    // Files that are linked can have problems long after the file itself is loaded.
+    // Files that are linked can come long after the file itself is loaded.
+    const { features, documents } = this.#content;
     return this.#status.type === "loaded"
-      ? { ...this.#status, ...this.#content.documents.problems() }
+      ? { ...this.#status, features: features.count, ...documents.problems() }
       : this.#status;
   }
 
@@ -178,10 +195,11 @@ export class LoadedFile {
       const { archive } = origin;
       this.images.loaded(archive && archiveLookup(archive.path, archive.entries));
       const milliseconds = performance.now() - start;
-      this.#status = { type: "loaded", milliseconds, problems: 0, missingStyles: 0 };
+      const { count: features } = this.#content.features;
+      this.#status = { type: "loaded", milliseconds, features, problems: 0, missingStyles: 0 };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.#status = { type: "failed", message };
+      this.#status = { type: "failed", message, features: this.#content.features.count };
       return;
     }
     this.#links.startShown();

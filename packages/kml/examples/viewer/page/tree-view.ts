@@ -18,14 +18,14 @@ export interface TreeActions {
   readonly open: (node: KmlNodeRef, open: boolean) => void;
   readonly show: (node: KmlNodeRef, shown: boolean) => void;
   readonly select: (node: KmlNodeRef) => void;
-  readonly remove: (file: string) => void;
+  readonly remove: (layer: string) => void;
   /** Saves the file, or stops that. */
-  readonly save: (file: string) => void;
+  readonly save: (layer: string) => void;
   /** How far the saving of a file is. */
-  readonly saving: (file: string) => Progress | undefined;
+  readonly saving: (layer: string) => Progress | undefined;
 }
 
-const keyOf = ({ file, node }: KmlNodeRef): string => `${file}/${node}`;
+const keyOf = ({ layer, node }: KmlNodeRef): string => `${layer}/${node}`;
 
 function statusText(
   { kind, status, shapes, children, image, link }: TreeRow,
@@ -120,8 +120,8 @@ class RowElement {
     this.#toggle.addEventListener("click", () => actions.open(this.#row, this.#row.open !== true));
     this.#check.addEventListener("change", () => actions.show(this.#row, this.#check.checked));
     this.#name.addEventListener("click", () => actions.select(this.#row));
-    this.#save.addEventListener("click", () => actions.save(this.#row.file));
-    this.#remove.addEventListener("click", () => actions.remove(this.#row.file));
+    this.#save.addEventListener("click", () => actions.save(this.#row.layer));
+    this.#remove.addEventListener("click", () => actions.remove(this.#row.layer));
     this.element.append(
       this.#toggle,
       this.#check,
@@ -153,7 +153,7 @@ class RowElement {
     this.#check.indeterminate = shown === "some";
     this.#check.ariaLabel = `Show ${name}`;
     this.#name.textContent = name;
-    const saving = kind === "file" ? this.#actions.saving(row.file) : undefined;
+    const saving = kind === "file" ? this.#actions.saving(row.layer) : undefined;
     this.#status.textContent = statusText(row, saving);
     this.#save.hidden = kind !== "file";
     this.#save.textContent = saving === undefined ? "⤓" : "■";

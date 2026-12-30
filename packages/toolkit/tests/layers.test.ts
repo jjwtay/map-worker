@@ -42,6 +42,32 @@ describe("NamedLayers", () => {
     expect(layers.get("a")).toBe(layer);
   });
 
+  it("adds a list, or none of it when a name is taken, also twice in the list", () => {
+    const layers = new NamedLayers([{ name: "a" }]);
+    layers.addAll([{ name: "b" }, { name: "c" }]);
+    for (const names of [
+      ["d", "a"],
+      ["d", "d"],
+    ]) {
+      expect(() => layers.addAll(names.map((name) => ({ name })))).toThrow(
+        expect.objectContaining({ code: "DuplicateLayer", layer: names[1] }),
+      );
+    }
+    expect([...layers].map(({ name }) => name)).toEqual(["a", "b", "c"]);
+  });
+
+  it("takes a list back when another plugin has one of the names", () => {
+    const layers = new NamedLayers([{ name: "a" }]);
+    const seen: string[][] = [];
+    const refuse = (): void => {
+      seen.push([...layers].map(({ name }) => name));
+      throw new Error("taken");
+    };
+    expect(() => layers.addAll([{ name: "b" }, { name: "c" }], refuse)).toThrow("taken");
+    expect(seen).toEqual([["a", "b", "c"]]);
+    expect([...layers].map(({ name }) => name)).toEqual(["a"]);
+  });
+
   it("takes one away, so that its name is free", () => {
     const layer = { name: "a" };
     const layers = new NamedLayers([layer]);

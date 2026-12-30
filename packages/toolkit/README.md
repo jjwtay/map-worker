@@ -35,7 +35,7 @@ const plugin = {
 };
 ```
 
-- **`NamedLayers`** finds layers by their names. A name that it does not know is the error `LayerNotDefined`, and one that is there already is `DuplicateLayer`, as the core has them.
+- **`NamedLayers`** finds layers by their names. A name that it does not know is the error `LayerNotDefined`, and one that is there already is `DuplicateLayer`, as the core has them. `addAll` adds a list, or none of it when that fails, also when another plugin has one of the names.
 - **`mapLayer`** says that the layer can be drawn in `DRAWABLE_CRSS` and clicked.
 - **`readableFeatures`** gives protocols such as WFS the features of a store, which they cannot change.
 
@@ -264,6 +264,24 @@ redraws.now();
 - **`Redraws`** draws the map again at once for the first change, and then for all that came in the meantime. The time between two redraws doubles from a quarter of a second to a whole one, or to `longestPauseMs`.
 - **`Pace`** lets messages through after each 12 milliseconds of work, so that it can be stopped, and images do not wait for it.
 - **`AtOnce`** runs only so many downloads at the same time.
+
+A plugin whose layers have files keeps them in `LayerFiles`, and says how far each is with a `FileStatus`:
+
+```ts
+import type { FileStatus } from "@map-worker/toolkit";
+import { LayerFiles } from "@map-worker/toolkit/loading";
+
+const files = new LayerFiles((source: TownFile) => new LoadedFile(source), layer.name);
+
+for (const file of files.add(message.files)) {
+  file.load();
+}
+files.remove(message.file).stop();
+```
+
+- **`add`** adds all files or none. It fails when there is one with the same `id`, or when the worker cannot load an address, since it does not know the page. `checkAddress` checks that alone.
+- **`FileStatus`** is `loading`, `loaded` or `failed`, with the bytes, the features, the problems and the box, so that an application can show it for all plugins with the same code. `FileStatus<{ read: number }>` has more of its own when a file is loaded.
+- **`TooLarge`** is the error for a file that has more than its `maxBytes`, which `openSource` throws.
 
 ## Reports that come and go
 

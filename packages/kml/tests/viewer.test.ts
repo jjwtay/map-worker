@@ -58,7 +58,13 @@ function fakeWorker(content: Content) {
   return { ask, given, idOf, more, reorder };
 }
 
-const LOADED = { type: "loaded", milliseconds: 1, problems: 0, missingStyles: 0 } as const;
+const LOADED = {
+  type: "loaded",
+  milliseconds: 1,
+  features: 9,
+  problems: 0,
+  missingStyles: 0,
+} as const;
 
 function start(content: Content) {
   const worker = fakeWorker(content);
@@ -68,7 +74,7 @@ function start(content: Content) {
   const names = async (offset = 0, limit = 100) =>
     (await tree.rows(offset, limit)).rows.map(({ depth, name }) => `${depth}${name}`);
   const setOpen = (name: string, open: boolean) =>
-    tree.setOpen({ file: "f", node: worker.idOf(name) }, open);
+    tree.setOpen({ layer: "f", node: worker.idOf(name) }, open);
   return { ...worker, tree, names, setOpen };
 }
 
@@ -158,7 +164,7 @@ describe("the rows of the tree", () => {
   it("have the last file at the top", async () => {
     const { tree, names } = start(["p"]);
     tree.add("g");
-    expect((await tree.rows(0, 9)).rows.map(({ file, node }) => `${file}${node}`)).toEqual([
+    expect((await tree.rows(0, 9)).rows.map(({ layer, node }) => `${layer}${node}`)).toEqual([
       "g0",
       "g1",
       "f0",

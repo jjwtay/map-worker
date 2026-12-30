@@ -18,7 +18,7 @@ import {
 } from "@map-worker/core/plugin";
 import { mapLayer, NamedLayers, union } from "@map-worker/toolkit/drawing";
 import { Alarm } from "@map-worker/toolkit/live";
-import { AtOnce, Web } from "@map-worker/toolkit/loading";
+import { AtOnce, LayerFiles, Web } from "@map-worker/toolkit/loading";
 import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
 
 import type { AixmContract, AixmFile } from "../types.js";
@@ -56,7 +56,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   readonly #host: PluginHost<AixmContract>;
   readonly #options: AixmContract["options"];
   readonly #layers = new NamedLayers<Layer>();
-  readonly #files = new Map<string, LoadedFile>();
+  readonly #files = new LayerFiles((source: AixmFile) => new LoadedFile(source));
   readonly #archive = new Archive(itemsOf, new Date());
   readonly #queue = new AtOnce(FILES_AT_ONCE);
   readonly #disposed = new AbortController();
@@ -96,7 +96,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   dispose(): void {
     this.#disposed.abort();
     this.#nextChange.clear();
-    for (const file of this.#files.values()) {
+    for (const file of this.#files) {
       file.stop();
     }
   }
@@ -139,25 +139,13 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
       case "date":
         return this.#goTo(message.date);
       case "status":
-        return Array.from(this.#files.values(), ({ status }) => status);
+        return Array.from(this.#files, ({ status }) => status);
     }
   }
 
   /** Adds all of the files, or none and throws. */
   #load(sources: readonly AixmFile[]): void {
-    const names = new Set(this.#files.keys());
-    for (const { id, data } of sources) {
-      if (names.has(id)) {
-        throw new TypeError(`There is a file "${id}" already`);
-      }
-      if (typeof data === "string" && !URL.canParse(data)) {
-        throw new TypeError(`"${data}" is not a complete address, which the worker needs`);
-      }
-      names.add(id);
-    }
-    for (const source of sources) {
-      const file = new LoadedFile(source);
-      this.#files.set(file.id, file);
+    for (const file of this.#files.add(sources)) {
       this.#queue.add(async () => this.#read(file));
     }
   }
@@ -193,15 +181,14 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   }
 
   async #remove(id: string): Promise<void> {
-    const file = this.#fileOf(id);
+    const file = this.#files.remove(id);
     file.stop();
-    this.#files.delete(id);
     this.#archive.remove(file);
     await this.#update();
   }
 
   async #show(id: string, isShown: boolean): Promise<void> {
-    const file = this.#fileOf(id);
+    const file = this.#files.get(id);
     file.isShown = isShown;
     this.#archive.show(file, isShown);
     await this.#update();
@@ -256,14 +243,6 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
       }
     }
     return { features: this.#archive.countOf(file), problems, bbox };
-  }
-
-  #fileOf(id: string): LoadedFile {
-    const file = this.#files.get(id);
-    if (file === undefined) {
-      throw new TypeError(`There is no file "${id}"`);
-    }
-    return file;
   }
 
   #tell(file: LoadedFile): void {

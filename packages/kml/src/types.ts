@@ -1,10 +1,10 @@
 /** Shared public types of @map-worker/kml. */
 import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureStyle, FoundFeatures } from "@map-worker/toolkit";
+import type { FeatureStyle, FileStatus, FoundFeatures } from "@map-worker/toolkit";
 
-/** A KML or KMZ file. It becomes one layer. */
-export interface KmlFile {
-  /** The name of its layer. No two layers in a worker have the same. */
+/** A layer: a KML or KMZ file. */
+export interface KmlLayer {
+  /** What the layer is asked for with. No two layers in a worker have the same. */
   readonly name: string;
   /**
    * The title for people.
@@ -21,36 +21,21 @@ export interface KmlFile {
   readonly bytes?: number;
 }
 
-/** How the loading of a file goes. */
-export type KmlStatus =
-  | {
-      readonly type: "loading";
-      /** How much was read. */
-      readonly bytes: number;
-      /** How much there is, when that is known. */
-      readonly total?: number;
-      /** The box around what the map has so far, in degrees. */
-      readonly bbox?: BoundingBox;
-    }
-  | {
-      readonly type: "loaded";
-      /** How long it took. */
-      readonly milliseconds: number;
-      /** How many parts of the file could not be read. */
-      readonly problems: number;
-      /** How many placemarks link to a style that is not there. */
-      readonly missingStyles: number;
-      /**
-       * The box around all of it, in degrees, with the regions of its network links. What is hidden
-       * only counts when there is nothing else, and a file without anything to draw has none.
-       */
-      readonly bbox?: BoundingBox;
-    }
-  | {
-      readonly type: "failed";
-      /** Why, for people. What was read before that stays on the map. */
-      readonly message: string;
-    };
+/**
+ * How the loading of a layer goes. Its `features` are those that WFS has: one for each kind of geometry
+ * of a placemark, also from the linked files that are loaded. The `bbox` has the regions of the network
+ * links. What is hidden only counts for it when there is nothing else.
+ */
+export type KmlStatus = FileStatus<
+  {
+    /** How many placemarks link to a style that is not there. */
+    readonly missingStyles: number;
+  },
+  {
+    /** The box around what the map has so far, in degrees. */
+    readonly bbox?: BoundingBox;
+  }
+>;
 
 /** A document, folder, placemark or anything else in a file, without what is in it. */
 export interface KmlNode {
@@ -110,10 +95,10 @@ export interface KmlPlace {
   readonly highlight?: FeatureStyle;
 }
 
-/** A node of a file. */
+/** A node of the file of a layer. */
 export interface KmlNodeRef {
-  /** The name of the file. */
-  readonly file: string;
+  /** The name of the layer. */
+  readonly layer: string;
   /** The number of the node. */
   readonly node: number;
 }
@@ -122,23 +107,31 @@ export interface KmlNodeRef {
 export interface KmlContract extends PluginContract {
   readonly options:
     | {
-        readonly files?: readonly KmlFile[];
+        readonly layers?: readonly KmlLayer[];
         /** The address of a proxy, with `{url}` where the link goes. */
         readonly proxy?: string;
         /** Whether the files that network links lead to are loaded. They are without this. */
         readonly networkLinks?: boolean;
         /** The complete URL of a module that downloads, which the worker imports. */
         readonly fetcher?: string;
+        /** The most bytes that a file can have, unpacked. */
+        readonly maxBytes?: number;
       }
     | undefined;
   readonly messages: never;
   readonly requests: {
-    /** Adds a file. It is answered once there is a layer, and `status` events tell the rest. */
-    readonly load: { readonly message: { readonly file: KmlFile }; readonly answer: void };
-    /** Takes a file away, also while it is loading. */
-    readonly remove: { readonly message: { readonly file: string }; readonly answer: void };
-    /** Says how far a file is. */
-    readonly status: { readonly message: { readonly file: string }; readonly answer: KmlStatus };
+    /**
+     * Adds all of the layers, or none when one cannot be added, such as for its name. It is answered
+     * once they are there, and `status` events tell the rest.
+     */
+    readonly load: {
+      readonly message: { readonly layers: readonly KmlLayer[] };
+      readonly answer: void;
+    };
+    /** Takes a layer away, also while it is loading. */
+    readonly remove: { readonly message: { readonly layer: string }; readonly answer: void };
+    /** Says how far a layer is. */
+    readonly status: { readonly message: { readonly layer: string }; readonly answer: KmlStatus };
     /** Gives what is directly in a node, from `offset`, which is 0 without one. */
     readonly nodes: {
       readonly message: KmlNodeRef & { readonly offset?: number; readonly limit: number };
@@ -162,26 +155,26 @@ export interface KmlContract extends PluginContract {
   };
   readonly events:
     | {
-        /** How far a file is: a few times each second while it is loading, and at the end. */
+        /** How far a layer is: a few times each second while it is loading, and at the end. */
         readonly type: "status";
-        readonly file: string;
+        readonly layer: string;
         readonly status: KmlStatus;
       }
     | {
-        /** The `image` of some nodes of a file is another one now. */
+        /** The `image` of some nodes of a layer is another one now. */
         readonly type: "images";
-        readonly file: string;
+        readonly layer: string;
       }
     | {
         /**
-         * The `link` of some nodes of a file is another one now, or there is something else in
-         * them. The `bbox` of the status of the file can be another one, too.
+         * The `link` of some nodes of a layer is another one now, or there is something else in
+         * them. The `features` and the `bbox` of its status can be others, too.
          *
          * When a link was refreshed, nodes that are there again have the same numbers as before. The
          * others are gone, and a request about one of them fails. The features have new ids.
          */
         readonly type: "links";
-        readonly file: string;
+        readonly layer: string;
       };
   readonly info: {
     /** What is at a pixel, the topmost first. The `node` of each is in its properties. */

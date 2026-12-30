@@ -1,6 +1,6 @@
 /** Shared public types of @map-worker/gpx. */
-import type { BoundingBox, PluginContract } from "@map-worker/core/plugin";
-import type { FeatureRule, FeatureStyle, FoundFeatures } from "@map-worker/toolkit";
+import type { PluginContract } from "@map-worker/core/plugin";
+import type { FeatureRule, FeatureStyle, FileStatus, FoundFeatures } from "@map-worker/toolkit";
 
 /** A GPX file, which can be compressed with gzip, as the `.gpx.gz` of some exports. */
 export interface GpxFile {
@@ -45,33 +45,11 @@ export interface GpxLayer {
   readonly rules?: readonly FeatureRule[];
 }
 
-/** How the loading of a file goes. */
-export type GpxStatus =
-  | {
-      readonly type: "loading";
-      /** How much was read. It is 0 while the file waits for others. */
-      readonly bytes: number;
-      /** How much there is, when that is known. */
-      readonly total?: number;
-    }
-  | {
-      readonly type: "loaded";
-      /** How long it took, without the wait for others. */
-      readonly milliseconds: number;
-      /** How many tracks, routes and waypoints it has. */
-      readonly features: number;
-      /** How many parts of the file could not be read, such as a position without a longitude. */
-      readonly problems: number;
-      /** The box around all of it, in degrees. There is none without a position. */
-      readonly bbox?: BoundingBox;
-    }
-  | {
-      readonly type: "failed";
-      /** Why, for people. */
-      readonly message: string;
-      /** How many tracks, routes and waypoints were read before that. They stay on the map. */
-      readonly features: number;
-    };
+/**
+ * How the loading of a file goes. Its `features` are tracks, routes and waypoints, and its `problems`
+ * are parts such as a position without a longitude.
+ */
+export type GpxStatus = FileStatus;
 
 /** How far one of the files of a layer is. */
 export interface GpxFileStatus {

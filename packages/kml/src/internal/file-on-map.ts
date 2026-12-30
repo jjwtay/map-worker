@@ -1,4 +1,4 @@
-/** A file on the map: tells the map what is to be drawn again, and the page what is new. */
+/** A layer on the map: tells the map what is to be drawn again, and the page what is new. */
 import type { BoundingBox, PluginHost, RenderRequest } from "@map-worker/core/plugin";
 import {
   fromDegrees,
@@ -34,6 +34,10 @@ export class FileOnMap {
   constructor(file: LoadedFile, host: PluginHost<KmlContract>) {
     this.file = file;
     this.#host = host;
+  }
+
+  get name(): string {
+    return this.file.name;
   }
 
   /** How far a shape can reach past its geometry, in pixels of the page. */
@@ -113,7 +117,7 @@ export class FileOnMap {
 
   /** Draws an area again, or all of it without one. */
   redraw(area?: BoundingBox): void {
-    const layer = this.file.name;
+    const layer = this.name;
     if (area === undefined) {
       this.#host.invalidate({ layer });
       return;
@@ -125,14 +129,14 @@ export class FileOnMap {
 
   /** Tells the page that the state of an image is another one. */
   sendImages(): void {
-    this.#host.send({ type: "images", file: this.file.name });
+    this.#host.send({ type: "images", layer: this.name });
   }
 
   #sendStatus(): void {
-    this.#host.send({ type: "status", file: this.file.name, status: this.status });
+    this.#host.send({ type: "status", layer: this.name, status: this.status });
   }
 
   #sendLinks(): void {
-    this.#host.send({ type: "links", file: this.file.name });
+    this.#host.send({ type: "links", layer: this.name });
   }
 }
