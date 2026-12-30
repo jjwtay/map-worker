@@ -38,7 +38,8 @@ It began as `@wms-ts/worker`, for WMS alone. XYZ was the test that the core know
 - **One cache, with one limit, for all protocols.** The key has all that changes the image, and the box is rounded to about a hundredth of a pixel for it. So a tile that was drawn for XYZ also answers WMTS.
 - **An application can bring its own cache.** The core makes the keys and drops what is outdated, so no cache can give an old image. When it fails, the map goes on without it.
 - **What the application does with its cache is up to the application.** The core only says what an image is, such as `isAhead`.
-- **When it cannot be known whether an image is outdated, it is dropped.** That is so for an area in another CRS. A change then also drops the images of the layer in the other CRSs.
+- **When it cannot be known whether an image is outdated, it is dropped.** That is so in each CRS for which the plugin gives no area.
+- **The plugin gives the area in each CRS,** as the core cannot convert it without projections. A list says for which CRSs the area is known. A flag that images in all others are still right would be wrong for a cache that an application keeps, with images from before the plugin started.
 - **Each change is one event, at once.** Plugins and applications decide how often they draw again.
 - **An image that changed while it was drawn is not kept,** and requests for the same image share one drawing.
 

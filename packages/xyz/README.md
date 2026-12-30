@@ -49,7 +49,7 @@ Some bundlers put the small file of the server into a `data:` URL. A page whose 
 When a plugin has changed, an event says which tiles to ask for again. It is only about the layers that were added to this client:
 
 ```ts
-client.on("outdated", ({ layer, crs, bbox }) => {});
+client.on("outdated", ({ layer, areas }) => {});
 ```
 
 ## Drawing ahead

@@ -167,7 +167,7 @@ featureInfo: async (request, signal) => {
 ```
 
 - **`view.world.isFirst`** is for what is in both copies, such as a line over 180 degrees. Only the first one that asks for it gets `true`, and draws it. `visibleShape` does that by itself for shapes with `canCrossSeam`.
-- **`OutdatedAreas`** gives the areas for `invalidate` when something has changed, in all copies of the world that were drawn. Call `drawn` with each request, and `of` with the box of the change and how far it reaches in pixels.
+- **`OutdatedAreas`** gives the `areas` for `invalidate` when something has changed, in each system and all copies of the world that were drawn. Call `drawn` with each request and its projection, as `viewOf` gives it, and `of` with the box of the change and how far it reaches in pixels: `host.invalidate({ layer, ...areas.of(box, reach) })`.
 
 ### Shapes with many positions
 

@@ -1,6 +1,6 @@
 /** A layer on the map: tells the map what is to be drawn again, and the page what is new. */
-import type { BoundingBox, PluginHost, RenderRequest } from "@map-worker/core/plugin";
-import { OutdatedAreas, reachOf } from "@map-worker/toolkit/drawing";
+import type { BoundingBox, PluginHost } from "@map-worker/core/plugin";
+import { OutdatedAreas, type ProjectedRequest, reachOf } from "@map-worker/toolkit/drawing";
 import { Redraws } from "@map-worker/toolkit/loading";
 
 import type { KmlContract, KmlStatus } from "../types.js";
@@ -95,10 +95,10 @@ export class FileOnMap {
   }
 
   /** An image is drawn. Gives what is to be called at its end. */
-  drawing(request: RenderRequest): () => void {
-    this.#areas.drawn(request);
+  drawing(view: ProjectedRequest): () => void {
+    this.#areas.drawn(view);
     // The map does not wait for an image that is drawn ahead.
-    return request.isAhead === true ? () => {} : this.#redraws.drawing();
+    return view.isAhead === true ? () => {} : this.#redraws.drawing();
   }
 
   /** Something that was loaded is to be drawn. What a person does is drawn at once instead. */
@@ -108,14 +108,7 @@ export class FileOnMap {
 
   /** Draws an area again, or all of it without one. */
   redraw(area?: BoundingBox): void {
-    const layer = this.name;
-    if (area === undefined) {
-      this.#host.invalidate({ layer });
-      return;
-    }
-    for (const outdated of this.#areas.of(area, this.reach)) {
-      this.#host.invalidate({ layer, ...outdated });
-    }
+    this.#host.invalidate({ layer: this.name, ...(area && this.#areas.of(area, this.reach)) });
   }
 
   /** Tells the page that the state of an image is another one. */

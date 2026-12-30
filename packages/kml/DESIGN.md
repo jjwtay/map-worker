@@ -36,6 +36,15 @@ Each value of `ExtendedData` is a field of its own. Names and types are hard to 
 
 It was tried with [an aerial photo of Google](http://mw1.google.com/mw-earth-vectordb/kml-samples/mv-doqq.kml) that is split into more than 900 files, in Chromium. Going from zoom 12 to 15 loads 141 files and 141 images in 8.1 seconds, and going back to a place that was loaded takes 0.2. On a map of 3840 by 2160 pixels, zoom 16 needs 594 more files, which takes 47 seconds.
 
+## Images on the ground
+
+- **An image is even in degrees,** as KML has it. So it is first drawn on a canvas that is even in degrees, only as far as it can be seen, and from there to the map.
+- **Where north is up, that goes row by row,** since all of a row has the same latitude.
+- **On all other maps it goes pixel by pixel:** each asks where it is on the earth. Drawing the image in small pieces would need them to overlap, which makes darker lines when it is half transparent, as those of radars are.
+- **Only every eighth pixel in each direction asks the projection,** and those between are calculated from them as positions on a ball. That has no jump at 180 degrees and at the poles. Where it is more than a quarter of a pixel off, such as at the edge of the earth, each pixel asks.
+
+An image that fills one of 512 by 512 pixels takes about 28 ms on a map of Europe, and one that fills a part of it 11 at the north pole, in Chromium. In `EPSG:3857` it is about 4.
+
 ## What was measured
 
 The buildings of San Francisco, 177,023 polygons, in Chromium: loading takes 31 seconds. The first view at zoom 16 is there after 0.3 seconds, with 25 images of 14,340 shapes in all, and a move to a new area after 0.03.

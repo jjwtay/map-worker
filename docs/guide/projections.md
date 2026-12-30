@@ -90,6 +90,9 @@ const { image } = await client.getMap({
 });
 ```
 
+When something changes, such as after an edit, `areas` of the event `outdated` has the boxes in each
+system that was drawn. A map takes [those of the system that it shows](/guide/getting-started#in-a-map).
+
 A plugin of your own has its systems in `crs` of each layer. [`MapSystems`](/packages/toolkit#other-coordinate-systems)
 of the toolkit does that with a module such as this one.
 
@@ -122,6 +125,6 @@ await tiles.addLayers(rides, { grids: [webMercatorQuad, arctic] });
   along a pole. The inside is filled.
 - **What shows a direction turns with north:** wind barbs, holdings, localizers, and the icons in KML that
   have a heading. Texts and all other symbols stay upright.
-- **Images on the ground in KML** are only in the right place on maps where north is up.
+- **Images on the ground in KML** are bent to where they belong on every map.
 - **Most projections are only right in a part of the world.** UTM is for one zone and what is
   around it. What goes over the edge of such a map is not cut there.

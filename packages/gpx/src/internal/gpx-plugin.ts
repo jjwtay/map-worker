@@ -205,13 +205,7 @@ export class GpxPlugin implements LayerPlugin<GpxContract> {
   }
 
   #invalidate({ name, reach }: Layer, box: BoundingBox | undefined): void {
-    if (box === undefined) {
-      this.#host.invalidate({ layer: name });
-      return;
-    }
-    for (const area of this.#areas.of(box, reach)) {
-      this.#host.invalidate({ layer: name, ...area });
-    }
+    this.#host.invalidate({ layer: name, ...(box && this.#areas.of(box, reach)) });
   }
 
   #sendStatus({ name }: Layer, { id, status }: LoadedFile): void {

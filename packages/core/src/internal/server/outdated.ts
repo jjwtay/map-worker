@@ -9,24 +9,28 @@ function overlap(a: BoundingBox, b: BoundingBox): boolean {
 }
 
 /**
+ * Whether an area can be in an image. It is taken as such when that cannot be known, which is so when
+ * there is no area in the CRS of the image.
+ */
+function canBeIn({ crs, bbox }: Shown, area: OutdatedArea): boolean {
+  const { areas = area.bbox === undefined ? [] : [{ crs: area.crs ?? crs, bbox: area.bbox }] } =
+    area;
+  const own = areas.filter((one) => one.crs === crs);
+  return own.length === 0 || own.some((one) => overlap(one.bbox, bbox));
+}
+
+/**
  * Whether an image is not right any more. When that cannot be known, it is taken as such: for
  * an area in another CRS, and for the default style, which can be the one that has changed.
  *
  * @param names - The layer of `area`, and those inside of it.
  */
-export function isOutdated(
-  { layers, crs, bbox }: Shown,
-  area: OutdatedArea,
-  names: ReadonlySet<string>,
-): boolean {
+export function isOutdated(shown: Shown, area: OutdatedArea, names: ReadonlySet<string>): boolean {
   return (
-    layers.some(
+    shown.layers.some(
       ({ layer, style }) =>
         names.has(layer) &&
         (area.style === undefined || style === undefined || style === area.style),
-    ) &&
-    (area.bbox === undefined ||
-      (area.crs !== undefined && area.crs !== crs) ||
-      overlap(area.bbox, bbox))
+    ) && canBeIn(shown, area)
   );
 }

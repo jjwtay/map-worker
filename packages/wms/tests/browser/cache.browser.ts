@@ -108,6 +108,35 @@ describe("invalidating", () => {
     ["an area beside the box", { layer: "red", crs: "EPSG:3857", bbox: [200, 0, 300, 9] }, false],
     // It cannot be compared, so it is taken as one that overlaps.
     ["an area in another CRS", { layer: "red", crs: "EPSG:4326", bbox: [200, 0, 300, 9] }, true],
+    [
+      "one of several areas in the box",
+      {
+        layer: "red",
+        areas: [
+          { crs: "EPSG:4326", bbox: [200, 0, 300, 9] },
+          { crs: "EPSG:3857", bbox: [200, 0, 300, 9] },
+          { crs: "EPSG:3857", bbox: [50, 50, 60, 60] },
+        ],
+      },
+      true,
+    ],
+    [
+      "several areas, with none in the box in its own CRS",
+      {
+        layer: "red",
+        areas: [
+          { crs: "EPSG:4326", bbox: [0, 0, 1, 1] },
+          { crs: "EPSG:3857", bbox: [200, 0, 300, 9] },
+        ],
+      },
+      false,
+    ],
+    // Nothing is known about its own.
+    [
+      "areas in other CRSs only",
+      { layer: "red", areas: [{ crs: "EPSG:4326", bbox: [200, 0, 300, 9] }] },
+      true,
+    ],
     ["the style", { layer: "red", style: "day" }, true],
     ["another style", { layer: "red", style: "night" }, false],
   ])("%s", async (_, area, again) => {

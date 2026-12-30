@@ -38,6 +38,7 @@ export type {
 } from "./protocol-types.js";
 export type {
   AnyContract,
+  AreaInCrs,
   BoundingBox,
   DimensionInterval,
   DimensionValue,

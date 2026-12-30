@@ -31,6 +31,7 @@ export type {
 } from "./plugin-types.js";
 export type {
   AnyContract,
+  AreaInCrs,
   BoundingBox,
   DimensionInterval,
   DimensionValue,

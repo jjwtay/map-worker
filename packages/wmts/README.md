@@ -105,7 +105,7 @@ For a grid whose CRS is not of EPSG, say how it is written: `getCapabilities({ c
 
 ```ts
 // Ask for these tiles again.
-client.on("outdated", ({ layer, crs, bbox }) => {});
+client.on("outdated", ({ layer, areas }) => {});
 // There are other layers, styles or grids.
 client.on("capabilities", ({ updateSequence }) => {});
 ```

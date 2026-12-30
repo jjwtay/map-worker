@@ -156,9 +156,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
       const { ids, changed } = await this.#store.edit(edits);
       for (const { layer, bbox } of changed) {
         this.#legends.forget(layer);
-        for (const area of this.#areas.of(bbox, this.#stylesOf(layer).reach)) {
-          this.#host.invalidate({ layer, ...area });
-        }
+        this.#host.invalidate({ layer, ...this.#areas.of(bbox, this.#stylesOf(layer).reach) });
       }
       return { ids };
     },

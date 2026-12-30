@@ -101,7 +101,8 @@ A map library with layers that you draw yourself takes it from here. Three thing
 - **Ask again for what is outdated.** A plugin can say that its images are not right any more:
 
 ```ts
-client.on("outdated", ({ layer, crs, bbox }) => {
-  // Ask again for the tiles of this layer, or only for those in the box when there is one.
+client.on("outdated", ({ layer, areas = [] }) => {
+  const boxes = areas.filter(({ crs }) => crs === "EPSG:3857").map(({ bbox }) => bbox);
+  // Ask again for the tiles of this layer in these boxes, or for all of them when there is no box.
 });
 ```

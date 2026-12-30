@@ -34,12 +34,14 @@ A plugin is loaded once, and its layers are in the protocols that you add them t
 ### Events
 
 ```ts
-worker.on("outdated", ({ layer, crs, bbox }) => {}); // images of any layer are not right any more
+worker.on("outdated", ({ layer, areas }) => {}); // images of any layer are not right any more
 worker.on("message", ({ from, message }) => {}); // a message of any plugin
 worker.on("error", (error) => {}); // a plugin failed outside of a request
 ```
 
 Each gives a function that stops listening. The client of a protocol has an `outdated` event too, only for the layers that it has. That is the one for a map that shows them.
+
+What is outdated is in `areas`, a list of `{ crs, bbox }`. A map takes the boxes in its own CRS from it. Without any of these, all images of the layer are outdated. A plugin that only knows one area can give `crs` and `bbox` in place of `areas`.
 
 ### Messages
 
@@ -131,7 +133,7 @@ export default class SquarePlugin implements LayerPlugin<SquareContract> {
 - **`featureInfo`** says what is at a pixel, for a layer with `queryable: true`, or gives `undefined` when there is nothing. What it gives is up to the plugin, in any format that `infoFormats` has, even one of its own. One that others know, such as `application/geo+json`, lets an application use the layer without knowing the plugin. It has to be something that can be sent from a worker, so no functions.
 - **`legend`** can be there to say what the symbols of a layer mean: a list of images with a `title` each, for the `width`, `height` and `pixelRatio` of the request, and only for what is drawn at its `scaleDenominator` if it has one. Do not put the title in the image, since the page may show it as text.
 - **`features`** is for protocols that ask for the data of a layer and not for images. See [Features](#features).
-- **`host.invalidate`** says that images are not right any more, for a whole layer or for a `bbox`. Images in another CRS than that of the `bbox` are all dropped.
+- **`host.invalidate`** says that images are not right any more, for a whole layer, or for `areas` with a `crs` and a `bbox` each. Images in a CRS that is not in the list are all dropped, since nothing is known about them. With only one area, `crs` and `bbox` can be there without the list.
 - **`host.layersChanged`** says that `layers` gives something else now.
 - **Long draws** should be in chunks, with `await yieldToMessages()` and `signal.throwIfAborted()` between them. The worker cannot do anything else in the meantime.
 
