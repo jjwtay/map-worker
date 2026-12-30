@@ -63,7 +63,7 @@ The 258 countries of Natural Earth at 1:10 million take 55 ms in `EPSG:3857`, 65
 - **What is 256 pixels beside 180 degrees counts as seen,** since symbols and texts reach over it.
 - **Texts are placed without knowing the other side of 180 degrees,** so one can cover another there. They are placed once for each scale, and not for each image.
 - **More than 50 copies are not drawn,** which would only be a mistake in the box.
-- **A change makes the same area outdated in all copies that were drawn.** All images in other systems than `EPSG:3857` are outdated then, wherever they are.
+- **A change makes the same area outdated in all copies that were drawn.** It has a box in each system that was drawn. Images in all others are outdated, and so are those in one that cannot show all of the change, such as the other side of a globe.
 
 ## Stores
 

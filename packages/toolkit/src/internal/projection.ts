@@ -56,6 +56,10 @@ export function projectionOf({
   return projection;
 }
 
+/** How much further to the right the same place is in the next copy of the world, on a map that repeats it. */
+export const worldWidthOf = ({ project }: Projection): number =>
+  project(360, 0)[0] - project(0, 0)[0];
+
 const larger = ([west, south, east, north]: BoundingBox, margin: number): BoundingBox => [
   west - margin,
   south - margin,

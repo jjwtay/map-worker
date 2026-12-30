@@ -15,6 +15,7 @@ export type { PluginHandle } from "./internal/plugin-handle.js";
 export type { Protocol, ProtocolLink } from "./protocol-types.js";
 export type {
   AnyContract,
+  AreaInCrs,
   BoundingBox,
   OutdatedArea,
   PluginContract,

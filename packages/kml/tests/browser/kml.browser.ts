@@ -125,6 +125,26 @@ describe("the KML plugin", () => {
     expect((await click(1, 1)).answers).toEqual([]);
   });
 
+  it("says where a change is on each map that was drawn", async () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { kml: plugin, maps, load, nodes, picture } = await start([], { projections });
+    await load(kmlOf(square("one")));
+    const both = async () => [
+      (await picture(near))(10, 10),
+      (await picture(ARCTIC.bbox, 20, ARCTIC.crs))(10, 10),
+    ];
+    expect(await both()).toEqual([RED, RED]);
+    const outdated = vi.fn();
+    maps.on("outdated", outdated);
+    const [one] = await nodes();
+    await plugin.request({ type: "show", layer: "test", node: one?.node ?? -1, shown: false });
+    expect(await both()).toEqual([NOTHING, NOTHING]);
+    expect(outdated).toHaveBeenCalledExactlyOnceWith({
+      layer: "test",
+      areas: ["EPSG:3857", "EPSG:5041"].map((crs) => ({ crs, bbox: expect.any(Array) })),
+    });
+  });
+
   it("draws a file, hides what is not shown, and finds what is clicked", async () => {
     const { kml: plugin, maps, features, nodes, load, pixel, layers } = await start();
     expect(await load(kmlOf(square("one")))).toMatchObject({

@@ -90,6 +90,9 @@ const { image } = await client.getMap({
 });
 ```
 
+When something changes, such as after an edit, `areas` of the event `outdated` has the boxes in each
+system that was drawn. A map takes [those of the system that it shows](/guide/getting-started#in-a-map).
+
 A plugin of your own has its systems in `crs` of each layer. [`MapSystems`](/packages/toolkit#other-coordinate-systems)
 of the toolkit does that with a module such as this one.
 

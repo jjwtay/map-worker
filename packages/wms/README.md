@@ -56,7 +56,7 @@ await layers.remove(); // out of WMS: the plugin stays in the worker
 
 ```ts
 client.on("capabilities", ({ updateSequence }) => {});
-client.on("outdated", ({ layer, crs, bbox }) => {}); // ask for these images again
+client.on("outdated", ({ layer, areas }) => {}); // ask for these images again
 ```
 
 ## What is at a pixel

@@ -72,11 +72,10 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
   /** Draws a layer: its overlays, then its shapes, and the icons on top. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     const shown = this.#layers.get(request.layer);
-    const end = shown.drawing(request);
+    const view = this.#systems.viewOf(request);
+    const end = shown.drawing(view);
     try {
-      return await drawWorlds(this.#systems.viewOf(request), async (view) =>
-        this.#drawing.draw(shown, view, signal),
-      );
+      return await drawWorlds(view, async (world) => this.#drawing.draw(shown, world, signal));
     } finally {
       end();
     }

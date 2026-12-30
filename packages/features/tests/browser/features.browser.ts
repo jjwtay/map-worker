@@ -1,4 +1,4 @@
-import { MapWorker, type PluginHandle } from "@map-worker/core";
+import { type AreaInCrs, MapWorker, type PluginHandle } from "@map-worker/core";
 import type { EditAnswer, FeatureEdit, Protocol, ProtocolLink } from "@map-worker/core/protocol";
 import {
   type FeatureData,
@@ -383,12 +383,13 @@ describe("an edit", () => {
     const after = await draw(client, "zones");
     expect(after(15, 25)).toEqual(CLEAR);
     expect(after(25, 15)).toEqual(RED);
+    const areas = [{ crs: "EPSG:3857", bbox: expect.any(Array) }];
     expect(outdated.mock.calls.map(([area]) => area)).toEqual([
-      { layer: "zones", crs: "EPSG:3857", bbox: expect.any(Array) },
-      { layer: "zones", crs: "EPSG:3857", bbox: expect.any(Array) },
+      { layer: "zones", areas },
+      { layer: "zones", areas },
     ]);
     // The box of the feature, and some pixels more. One has a tenth of a degree here.
-    const [west, , east] = outdated.mock.calls[1]?.[0].bbox ?? [];
+    const [west, , east] = outdated.mock.calls[1]?.[0].areas[0].bbox ?? [];
     expect(west / DEGREE).toBeLessThan(-0.5);
     expect(west / DEGREE).toBeGreaterThan(-1);
     expect(east / DEGREE).toBeGreaterThan(1.5);
@@ -413,7 +414,43 @@ describe("an edit", () => {
     await edit.send({ type: "delete", layer: "zones", id: "a" });
     expect(await east()).toEqual(CLEAR);
     // Where it is, and once more around the world.
-    expect(outdated).toHaveBeenCalledTimes(2);
+    const areas = [1, 2].map(() => ({ crs: "EPSG:3857", bbox: expect.any(Array) }));
+    expect(outdated).toHaveBeenCalledExactlyOnceWith({ layer: "zones", areas });
+  });
+
+  it("is seen on each map that was drawn, and only that area is outdated there", async () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const worker = new MapWorker();
+    onTestFinished(() => worker.close());
+    const data = collection(box("a", -1, -1, 1, 1));
+    const layers = [{ name: "zones", data, style: flat }];
+    const plugin = await worker.use(features({ url, layers, projections }));
+    const client = await worker.addProtocol(wms());
+    await client.addLayers(plugin);
+    const edit = await worker.addProtocol(editing);
+    await edit.link.addLayers(plugin);
+    const outdated = vi.fn();
+    client.on("outdated", outdated);
+    const middles = async () =>
+      Promise.all(
+        [map("zones"), { ...map("zones"), ...ARCTIC }].map(async (view) =>
+          (await pixels((await client.getMap(view)).image))(20, 20),
+        ),
+      );
+    expect(await middles()).toEqual([RED, RED]);
+    await edit.send({ type: "delete", layer: "zones", id: "a" });
+    expect(await middles()).toEqual([CLEAR, CLEAR]);
+    expect(outdated).toHaveBeenCalledOnce();
+    const areas: readonly AreaInCrs[] = outdated.mock.calls[0]?.[0].areas;
+    expect(areas.map(({ crs }) => crs)).toEqual(["EPSG:3857", "EPSG:5041"]);
+    // Two degrees around the place, with some pixels more, and not the whole map.
+    const [west = 0, south = 0, east = 0, north = 0] = areas[1]?.bbox ?? [];
+    expect((west + east) / 2 / 2e6).toBeCloseTo(1, 1);
+    expect((south + north) / 2 / -10_637_318).toBeCloseTo(1, 1);
+    for (const size of [east - west, north - south]) {
+      expect(size).toBeGreaterThan(400_000);
+      expect(size).toBeLessThan(900_000);
+    }
   });
 
   it("also draws the images beside it again, into which a point reaches", async () => {

@@ -1,7 +1,7 @@
 /** The copies of the world that an image shows, on a map that repeats it to the left and right. */
 import type { Projection } from "../projection-types.js";
 import { contextOf } from "./canvas.js";
-import { projectionOf, toDegrees } from "./projection.js";
+import { projectionOf, toDegrees, worldWidthOf } from "./projection.js";
 import { type DrawingView, resolutionOf } from "./view.js";
 
 const WORLD = 360;
@@ -14,7 +14,7 @@ const MOST_WORLDS = 50;
 function turned(projection: Projection, turns: number): Projection {
   const by = WORLD * turns;
   // Moving longitudes would put -180 degrees on the wrong side of the gap that some maps have there.
-  const width = projection.project(by, 0)[0] - projection.project(0, 0)[0];
+  const width = turns * worldWidthOf(projection);
   return {
     ...projection,
     project: (longitude, latitude) => {

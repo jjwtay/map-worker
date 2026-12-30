@@ -202,6 +202,14 @@ export interface FeatureInfoAnswer<Content> {
   readonly content: Content;
 }
 
+/** A box in one coordinate reference system. */
+export interface AreaInCrs {
+  /** The coordinate reference system of `bbox`. */
+  readonly crs: string;
+  /** The area, as `[west, south, east, north]`. */
+  readonly bbox: BoundingBox;
+}
+
 /** An area of a layer whose images are not right any more. */
 export interface OutdatedArea {
   /** The name of the layer. */
@@ -210,8 +218,16 @@ export interface OutdatedArea {
   readonly style?: string;
   /** The coordinate reference system of `bbox`. */
   readonly crs?: string;
-  /** The area, as `[west, south, east, north]`. Without it, the whole layer. */
+  /**
+   * The area, as `[west, south, east, north]`. Without it, the whole layer. Images in another CRS than
+   * `crs` are all outdated.
+   */
   readonly bbox?: BoundingBox;
+  /**
+   * The area in several CRSs, in place of `crs` and `bbox`. Each can be there more than once. Images in
+   * a CRS that is not there are all outdated.
+   */
+  readonly areas?: readonly AreaInCrs[];
 }
 
 /** The name of a style, and its title for people. */
