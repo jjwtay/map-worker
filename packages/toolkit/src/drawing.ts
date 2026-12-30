@@ -17,6 +17,8 @@ export { areaSymbol } from "./internal/area-symbol.js";
 export { overlaps, pixelBox, union } from "./internal/boxes.js";
 export { contextOf, pixelsOf } from "./internal/canvas.js";
 export { drawLabel, labelSize } from "./internal/label.js";
+export { drawLabels } from "./internal/label-drawing.js";
+export { type LabelSpots, placeLabels } from "./internal/label-layout.js";
 export { labelPlace } from "./internal/label-place.js";
 export {
   checkRules,
@@ -28,6 +30,7 @@ export {
 } from "./internal/layer-style.js";
 export { legendEntries, type SymbolKind } from "./internal/legend.js";
 export { type Look, lookOf, reachOf } from "./internal/look.js";
+export { areaLabel, symbolLabel } from "./internal/map-label.js";
 export { mapLayer } from "./internal/map-layer.js";
 export { NamedLayers } from "./internal/named-layers.js";
 export {
@@ -51,6 +54,7 @@ export { symbolPainter } from "./internal/symbol-painter.js";
 export { type RuledDots, SeenArea, SeenDots, visibleWkb } from "./internal/visible.js";
 export { type DrawingView, resolutionOf } from "./internal/view.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
+export type { LabeledSymbol, LabelRoom, LabelSpot, MapLabel } from "./label-types.js";
 export type { Position, Projection } from "./projection-types.js";
 export type {
   DrawnSymbol,

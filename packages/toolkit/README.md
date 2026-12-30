@@ -214,6 +214,29 @@ painter.show([report]);
 - **The higher `rank` is on top,** and of the same rank the later `time`.
 - **`drawSymbol`** draws one symbol on a canvas, such as for a legend.
 
+### Texts beside symbols
+
+`areaPainter` places the texts of areas on its own. For texts of symbols, or of both together, there are the same three steps: collect all texts of the layer, find their places at a scale, and draw those of an image:
+
+```ts
+import { drawLabels, placeLabels, Scales, symbolLabel } from "@map-worker/toolkit/drawing";
+
+const labels = towns.map(({ id, name, at }) =>
+  // The symbol is 16 by 16 pixels, with its middle at the place.
+  symbolLabel({ id, text: name, color: "#1f2937", at, box: [-8, -8, 8, 8] }),
+);
+const spots = new Scales((scale) => placeLabels(labels, scale));
+
+// After all else, so that the texts are on top.
+drawLabels(context, labels, spots.of(request), request);
+```
+
+- **No text covers another one or a symbol.** It goes to the right of its symbol, to the left, above or below, or else it is left out.
+- **`areaLabel`** makes the text of an area or a line, from its `style` and its `label`.
+- **The one with the lower `order` goes first.** Without an order, the smaller area does, since it has fewer places.
+- **`spots` of a text** are the places where it can go, the best first, in degrees and pixels beside that. You can give others.
+- **Place all texts of the layer,** and not only those in an image, so that images beside each other fit. `Scales` keeps the places for each scale. Call its `clear` when the texts change.
+
 ## Loading files
 
 `Web` downloads files, also from websites that do not allow it from a page. An application gives you the address of a proxy, or the URL of a module of its own whose default export is a `Fetcher`:

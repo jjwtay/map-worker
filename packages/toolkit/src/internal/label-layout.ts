@@ -1,71 +1,88 @@
-/** Chooses which texts are drawn, and where, so that none covers another. */
+/** Chooses which texts are drawn, and where, so that none covers another text or a symbol. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 
-import type { AreaReport, Scale, Size } from "../drawing-types.js";
+import type { Scale } from "../drawing-types.js";
+import type { LabelSpot, MapLabel } from "../label-types.js";
 import type { Position } from "../projection-types.js";
 import { projectionOf } from "./projection.js";
+import { boxAround, TakenRoom } from "./taken-room.js";
 
-/** Where texts go, in degrees, by the ids of their reports. One without room is not there. */
-export type Labels = ReadonlyMap<string, Position>;
+/** Where texts go, by their ids. One without room is not there. */
+export type LabelSpots = ReadonlyMap<string, LabelSpot>;
 
-/** A text, in pixels of the page from the origin of the map. */
-interface Placed extends Size {
-  readonly x: number;
-  readonly y: number;
+/** Most texts are not longer. */
+const CELL = { width: 64, height: 64 };
+
+interface Waiting {
+  readonly label: MapLabel;
+  /** Its area or line, in pixels of the page from the origin of the map. */
+  readonly room: BoundingBox | undefined;
+  readonly order: number;
 }
 
-const scaled = ([west, south, east, north]: BoundingBox, resolution: number): BoundingBox => [
-  west / resolution,
-  south / resolution,
-  east / resolution,
-  north / resolution,
-];
+const areaOf = ([left, top, right, bottom]: BoundingBox): number => (right - left) * (bottom - top);
 
-const covers = (a: Placed, b: Placed): boolean =>
-  Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2;
+const inOrder = (a: Waiting, b: Waiting): number =>
+  a.order - b.order || (a.label.id < b.label.id ? -1 : a.label.id > b.label.id ? 1 : 0);
+
+/** Whether an area has room for its text, which a line does not need across it. */
+function fits({ label: { size, room: owner }, room }: Waiting, text: BoundingBox): boolean {
+  if (room === undefined) {
+    return true;
+  }
+  const [left, top, right, bottom] = room;
+  return owner?.isLine === true
+    ? size.width <= Math.max(right - left, bottom - top)
+    : text[0] >= left && text[2] <= right && text[1] >= top && text[3] <= bottom;
+}
 
 /**
- * Places the texts of **all** reports of a layer at a scale, and not only of those in an image, so
- * that the images beside each other fit. The smallest areas go first, since they have the fewest
- * places.
+ * Places the texts of **all** reports of a layer at a scale, and not only of those in an image, so that
+ * the images beside each other fit.
+ *
+ * @param labels - The texts, from `areaLabel` and `symbolLabel`.
+ * @param scale - The scale of the map.
+ * @returns The places by the ids. One without room is not there.
  */
-export function placeLabels(
-  reports: Iterable<AreaReport>,
-  scale: Scale,
-  sizeOf: (text: string) => Size,
-): Labels {
+export function placeLabels(labels: readonly MapLabel[], scale: Scale): LabelSpots {
   const { project, projectBox } = projectionOf(scale);
   const { resolution } = scale;
-  const waiting = [...reports]
-    .map((report) => {
-      const { box, isLine } = report.label;
-      const [west, south, east, north] = scaled(projectBox(box), resolution);
-      return { report, isLine, west, south, east, north, area: (east - west) * (north - south) };
-    })
-    .toSorted((a, b) => a.area - b.area || (a.report.id < b.report.id ? -1 : 1));
+  const toPixels = (place: Position): Position => {
+    const [x, y] = project(...place);
+    return [x / resolution, -y / resolution];
+  };
+  const roomOf = (box: BoundingBox): BoundingBox => {
+    const [west, south, east, north] = projectBox(box);
+    return [west / resolution, -north / resolution, east / resolution, -south / resolution];
+  };
 
-  const labels = new Map<string, Position>();
-  const placed: Placed[] = [];
-  for (const { report, isLine, west, south, east, north } of waiting) {
-    const { width, height } = sizeOf(report.style.text);
-    const isInside = ({ x, y }: Placed): boolean =>
-      x - width / 2 >= west &&
-      x + width / 2 <= east &&
-      y - height / 2 >= south &&
-      y + height / 2 <= north;
-    if (width === 0 || (isLine && width > Math.max(east - west, north - south))) {
-      continue;
+  const taken = new TakenRoom(CELL);
+  for (const { symbol } of labels) {
+    if (symbol !== undefined) {
+      const [x, y] = toPixels(symbol.at);
+      const [left, top, right, bottom] = symbol.box;
+      taken.add([x + left, y + top, x + right, y + bottom]);
     }
-    for (const place of report.label.places) {
-      const [mapX, mapY] = project(...place);
-      const [x, y] = [mapX / resolution, mapY / resolution];
-      const label = { x, y, width, height };
-      if ((isLine || isInside(label)) && !placed.some((other) => covers(label, other))) {
-        placed.push(label);
-        labels.set(report.id, place);
+  }
+  const waiting = labels
+    .filter(({ text }) => text !== "")
+    .map((label): Waiting => {
+      const room = label.room && roomOf(label.room.box);
+      return { label, room, order: label.order ?? (room === undefined ? 0 : areaOf(room)) };
+    });
+
+  const spots = new Map<string, LabelSpot>();
+  for (const one of waiting.toSorted(inOrder)) {
+    const { label } = one;
+    for (const spot of label.spots) {
+      const [x, y] = toPixels(spot.at);
+      const box = boxAround(x + spot.x, y + spot.y, label.size);
+      if (fits(one, box) && taken.isFree(box)) {
+        taken.add(box);
+        spots.set(label.id, spot);
         break;
       }
     }
   }
-  return labels;
+  return spots;
 }
