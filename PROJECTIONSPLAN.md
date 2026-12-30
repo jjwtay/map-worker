@@ -37,19 +37,20 @@ An application that changes its projection while it runs reads the capabilities,
 
 The first release is tested with these. All others that proj4js can draw work too, with a line in the module:
 
-| System                                                     | What it is                                     | Definition      | Tile grid            |
-| ---------------------------------------------------------- | ---------------------------------------------- | --------------- | -------------------- |
-| `EPSG:3857`, `EPSG:900913`, `EPSG:102100`                  | Web mercator, and its older names              | Built in        | There                |
-| `EPSG:4326`, `CRS:84`                                      | Degrees. Boxes have the longitude first        | Built in        | Of OGC               |
-| `EPSG:3395`                                                | Mercator                                       | In `mapi-proj4` | Of OGC               |
-| `EPSG:3832`                                                | Mercator with the Pacific in the middle        | In `mapi-proj4` | None                 |
-| `EPSG:5041`, `EPSG:5042`                                   | The poles                                      | In proj4js      | Of OGC               |
-| `EPSG:32661`, `EPSG:32761`                                 | The same maps, with other axes in OGC services | In `mapi-proj4` | None                 |
-| `EPSG:3413`, `EPSG:3031`                                   | The poles, as NASA has them                    | In `mapi-proj4` | There, those of NASA |
-| `EPSG:3995`                                                | The Arctic, as EUMETSAT has it                 | In `mapi-proj4` | None                 |
-| `EPSG:32601` to `EPSG:32660`, `EPSG:32701` to `EPSG:32760` | UTM, in and around each zone                   | In proj4js      | Of OGC               |
-| `EPSG:5070`                                                | The USA                                        | In `mapi-proj4` | None                 |
-| `EPSG:3978`, `EPSG:3035`                                   | Canada and Europe                              | In `mapi-proj4` | Of OGC               |
+| System                                    | What it is                                     | Definition      | Tile grid            |
+| ----------------------------------------- | ---------------------------------------------- | --------------- | -------------------- |
+| `EPSG:3857`, `EPSG:900913`, `EPSG:102100` | Web mercator, and its older names              | Built in        | There                |
+| `EPSG:4326`, `CRS:84`                     | Degrees. Boxes have the longitude first        | Built in        | Of OGC               |
+| `EPSG:3395`                               | Mercator                                       | In `mapi-proj4` | Of OGC               |
+| `EPSG:3832`                               | Mercator with the Pacific in the middle        | In `mapi-proj4` | None                 |
+| `EPSG:5041`, `EPSG:5042`                  | The poles                                      | In proj4js      | Of OGC               |
+| `EPSG:32661`, `EPSG:32761`                | The same maps, with other axes in OGC services | In `mapi-proj4` | None                 |
+| `EPSG:3413`, `EPSG:3031`                  | The poles, as NASA has them                    | In `mapi-proj4` | There, those of NASA |
+| `EPSG:3995`                               | The Arctic, as EUMETSAT has it                 | In `mapi-proj4` | None                 |
+| `EPSG:32601` to `EPSG:32660`              | UTM in the north, in and around each zone      | In proj4js      | Of OGC               |
+| `EPSG:32701` to `EPSG:32760`              | UTM in the south                               | In proj4js      | None                 |
+| `EPSG:5070`                               | The USA                                        | In `mapi-proj4` | None                 |
+| `EPSG:3978`, `EPSG:3035`                  | Canada and Europe                              | In `mapi-proj4` | Of OGC               |
 
 ## What was tried
 
@@ -112,7 +113,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 1. **The option, other Mercator maps, and what is past 180°.**
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions.
 3. **Images on the ground in `kml`,** and outdated images by system.
-4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs the definitions and the units of `mapi-proj4`, and the tile grids of `wmts-ts`. `@mapez/geometry` and the edges can come after it.
+4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs [the definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4`, and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts`. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.
 5. **Cutting at the edge,** which finishes all the others.
 6. **A demo with several maps,** such as the poles, with `@mapez/leaflet-proj4`. The guide, and a `DESIGN.md` in place of this plan.
 
