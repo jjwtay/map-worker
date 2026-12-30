@@ -1,6 +1,7 @@
-# map-worker
-
-<img src="docs/public/logo.svg" alt="A map pin in a hard hat, painting a stack of map layers" width="200" />
+<h1 align="center">
+  <!-- One image with its own background: a <picture> follows the color scheme of the system, which can differ from the theme of GitHub. -->
+  <img src="docs/public/logo-banner.svg" alt="map-worker" height="120">
+</h1>
 
 A map server that runs in a web worker. Drawing thousands of shapes does not block the page, and what was drawn once comes from a cache.
 
