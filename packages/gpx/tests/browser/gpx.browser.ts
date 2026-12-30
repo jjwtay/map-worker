@@ -68,11 +68,16 @@ async function start(
     context?.drawImage(image, 0, 0);
     return (x: number, y: number) => [...(context?.getImageData(x, y, 1, 1).data ?? [])];
   };
-  const click = async (i: number, j: number) => {
+  const click = async (
+    i: number,
+    j: number,
+    map: Partial<{ crs: string; bbox: BoundingBox }> = {},
+  ) => {
     const infoFormat = "application/geo+json" as const;
     const { answers } = await maps.getFeatureInfo({
       layers: ["rides"],
       ...view,
+      ...map,
       i,
       j,
       infoFormat,
@@ -84,6 +89,20 @@ async function start(
 }
 
 describe("the GPX plugin", () => {
+  it("draws and finds in the systems of the application", async () => {
+    // To the right of the pole, which is in the middle at 2,000,000 and 2,000,000.
+    const files = [fileOf("ice", track("Ice", segment([90, 75], [90, 89])))];
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { settled, pixels, click } = await start({ files }, { projections });
+    await settled();
+    const map = { crs: "EPSG:5041", bbox: [1e6, 1e6, 3e6, 3e6] } as const;
+    const image = await pixels(map);
+    expect(image(80, 50)).toEqual(RED);
+    expect([image(20, 50), image(80, 20), image(50, 80)]).toEqual([NOTHING, NOTHING, NOTHING]);
+    expect(await click(80, 50, map)).toMatchObject([{ properties: { name: "Ice" } }]);
+    expect(await click(20, 50, map)).toEqual([]);
+  });
+
   it("draws the files of a layer, and finds what is clicked", async () => {
     const { settled, load, pixels, click } = await start({
       files: [fileOf("monday", across("Lake", 0))],

@@ -5,10 +5,10 @@ import {
   type LegendEntry,
   type LegendRequest,
   MapWorkerError,
-  type RenderRequest,
 } from "@map-worker/core/plugin";
 import {
   checkRules,
+  type DrawingView,
   LayerStyle,
   legendEntries,
   type Look,
@@ -174,8 +174,8 @@ export class Layer {
   }
 
   /** How to draw it at the scale of an image. */
-  styleAt(request: RenderRequest): ScaleStyle {
-    return this.#style.at(resolutionOf(request) * projectionOf(request).meters);
+  styleAt(view: DrawingView): ScaleStyle {
+    return this.#style.at(resolutionOf(view) * projectionOf(view).meters);
   }
 
   /**
