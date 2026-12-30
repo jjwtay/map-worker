@@ -1,6 +1,6 @@
 /** One file: reads it, and knows how far it is. */
 import type { BoundingBox } from "@map-worker/core/plugin";
-import { openSource, type Web } from "@map-worker/toolkit/loading";
+import { isZip, openSource, type Web } from "@map-worker/toolkit/loading";
 
 import type { AixmFile, AixmFileStatus, AixmStatus } from "../types.js";
 import { type ReadPiece, readPieces } from "./pieces.js";
@@ -55,7 +55,13 @@ export class LoadedFile {
       const onBytes = (count: number): void => {
         bytes += count;
       };
-      const { total, chunks } = await openSource(this.#data, web, { maxBytes, onBytes, signal });
+      const source = await openSource(this.#data, web, { maxBytes, onBytes, signal });
+      const { total, chunks } = source;
+      if (isZip(source.start)) {
+        // This lets go of the file, which nobody reads.
+        await chunks.return();
+        throw new Error("This is a zip file. Unpack it first, and load the files that are in it");
+      }
       const onProblem = (): void => {
         problems += 1;
       };
