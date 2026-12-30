@@ -1,4 +1,15 @@
-import { nasaArctic, tileGrid, webMercatorQuad } from "@wmts-ts/grid";
+import {
+  canadianNad83Lcc,
+  europeanEtrs89LaeaQuad,
+  nasaArctic,
+  tileGrid,
+  upsAntarcticWgs84Quad,
+  upsArcticWgs84Quad,
+  utmQuad,
+  webMercatorQuad,
+  worldCrs84Quad,
+  worldMercatorWgs84Quad,
+} from "@wmts-ts/grid";
 import { buildCapabilities, layersOf, parseCapabilities, tileGridOf } from "@wmts-ts/parser";
 import type { Capabilities } from "@wmts-ts/wmts100";
 import { domParserAdapter } from "@xmlez/adapter-domparser";
@@ -135,6 +146,41 @@ describe("getCapabilities", () => {
     const grid = tileGridOf(read, nasaArctic.id);
     expect(grid.crs).toBe("EPSG:3413");
     expect(grid.levels[0]?.corner).toEqual([-4194304, 4194304]);
+  });
+
+  it("has the grids of the OGC, and they are the same when a client has read them", async () => {
+    const started = await start();
+    const grids = [
+      worldCrs84Quad,
+      worldMercatorWgs84Quad,
+      upsArcticWgs84Quad,
+      upsAntarcticWgs84Quad,
+      utmQuad(33),
+      europeanEtrs89LaeaQuad,
+      canadianNad83Lcc,
+    ];
+    await add(started, [{ name: "all", crs: grids.map(({ crs }) => crs) }], { grids });
+    const capabilities = await started.client.getCapabilities();
+    const [layer] = layersOf(capabilities);
+    expect(layer?.TileMatrixSetLink.map(({ TileMatrixSet }) => TileMatrixSet)).toEqual(
+      grids.map(({ id }) => id),
+    );
+    const read = parseCapabilities(
+      buildCapabilities(capabilities, domParserAdapter),
+      domParserAdapter,
+    );
+    for (const grid of grids) {
+      const { crs, levels } = tileGridOf(read, grid.id);
+      expect(crs).toBe(grid.crs);
+      expect(levels.map(({ id, size }) => [id, ...size])).toEqual(
+        grid.levels.map(({ id, size }) => [id, ...size]),
+      );
+      for (const [index, { corner, resolution }] of levels.entries()) {
+        // The documents have y first for some of them, and scales in place of resolutions.
+        expect(corner).toEqual(grid.levels[index]?.corner);
+        expect(resolution / (grid.levels[index]?.resolution ?? 0)).toBeCloseTo(1, 9);
+      }
+    }
   });
 
   it("is empty without layers", async () => {

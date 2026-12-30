@@ -94,10 +94,10 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 
 - **`@mapez/geometry`,** without dependencies: the short way over 180°, areas around a pole, and cutting shapes at a meridian or a circle. `avwx-ts` and `cap-alerts-ts` have the same code twice today, and `mapi-proj4` and the toolkit have some of it as well.
 - **The edge of each projection** in `mapi-proj4`: the meridian where the map is cut, or a circle around its middle, from the table above.
-- **The definitions** of [the systems above](#which-systems) that proj4js does not have.
-- **How many meters a unit has.** Many systems of the USA are in feet, and the scale of a map is wrong by a factor of 3.3 without it.
+- **The definitions** of [the systems above](#which-systems) that proj4js does not have. Built, in `mapi-proj4` 0.2.0.
+- **How many meters a unit has.** Many systems of the USA are in feet, and the scale of a map is wrong by a factor of 3.3 without it. Built, in the same version.
 
-**In `wmts-ts`:** the tile grids of OGC for these systems, since WMTS needs one for each. `@wmts-ts/grid` only has web mercator and those of NASA for `EPSG:3413` and `EPSG:3031`. WMS needs none.
+**In `wmts-ts`:** the tile grids of OGC for these systems, since WMTS needs one for each. Built, in `@wmts-ts/grid` 0.5.0. WMS needs none.
 
 ## Decisions
 
@@ -113,7 +113,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 1. **The option, other Mercator maps, and what is past 180°.** Built: [the guide](docs/guide/projections.md) has how it is used, and [the design of the toolkit](packages/toolkit/DESIGN.md#past-180-degrees) why it is so.
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions. Built: [the design of the toolkit](packages/toolkit/DESIGN.md#projections) has why it is so.
 3. **Images on the ground in `kml`,** and outdated images by system. Built: [the design of `kml`](packages/kml/DESIGN.md#images-on-the-ground) and [that of the core](packages/core/DESIGN.md) have why it is so.
-4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs [the definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4`, and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts`. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.
+4. **In the other repositories,** at the same time as the steps before, in sessions there. [The definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4` and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts` are there, and used here. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.
 5. **Cutting at the edge,** which finishes all the others.
 6. **A demo with several maps,** such as the poles, with `@mapez/leaflet-proj4`. The guide, and a `DESIGN.md` in place of this plan.
 

@@ -22,13 +22,14 @@ The module lists the systems, and gives the projection of each:
 import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { Projections } from "@map-worker/toolkit";
 
-/** Those that proj4 does not know by itself. */
+/** Those that need a definition, such as Switzerland. */
 const DEFINITIONS: Readonly<Record<string, string>> = {
-  "EPSG:3395": "+proj=merc +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+  "EPSG:2056":
+    "+proj=somerc +lat_0=46.9524055555556 +lon_0=7.43958333333333 +k_0=1 +x_0=2600000 +y_0=1200000 +ellps=bessel +towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs",
 };
 
 /** The systems that the layers can be drawn in, beside web mercator and degrees. */
-export const crs = ["EPSG:5041", "EPSG:5042", ...Object.keys(DEFINITIONS)];
+export const crs = ["EPSG:3395", "EPSG:5041", "EPSG:5042", ...Object.keys(DEFINITIONS)];
 
 const projections: Projections = (definition) =>
   new Proj4Projection(DEFINITIONS[definition] ?? definition);
@@ -36,9 +37,19 @@ const projections: Projections = (definition) =>
 export default projections;
 ```
 
-- **proj4 knows** `EPSG:5041` and `EPSG:5042` for the poles, and all of UTM, which are `EPSG:32601` to
-  `EPSG:32660` and `EPSG:32701` to `EPSG:32760`. All others need a definition, such as those of
-  [epsg.io](https://epsg.io) for proj4.
+- **These work with their code alone:**
+
+  | System                                                     | What it is                                       |
+  | ---------------------------------------------------------- | ------------------------------------------------ |
+  | `EPSG:3395`, `EPSG:3832`                                   | Mercator, and one with the Pacific in the middle |
+  | `EPSG:5041`, `EPSG:5042`                                   | The poles                                        |
+  | `EPSG:32661`, `EPSG:32761`                                 | The same, with the other order of axes in EPSG   |
+  | `EPSG:3413`, `EPSG:3031`, `EPSG:3995`                      | The poles, as in the maps of NASA and EUMETSAT   |
+  | `EPSG:32601` to `EPSG:32660`, `EPSG:32701` to `EPSG:32760` | UTM in the north and in the south                |
+  | `EPSG:5070`, `EPSG:3978`, `EPSG:3035`                      | The USA, Canada and Europe                       |
+
+- **All others need a definition,** such as those of [epsg.io](https://epsg.io) for proj4. A unit in it
+  that is not a meter, such as feet, is right in the scale of the map too.
 - **A system that the function does not know** is an error with its name when the plugin starts.
 - **`Projections` is also a type of each plugin,** such as `@map-worker/kml`, so you do not have to
   install the toolkit.
@@ -101,19 +112,29 @@ of the toolkit does that with a module such as this one.
 [WMTS](/packages/wmts#grids) needs a grid for each system. A layer is in those whose system it has:
 
 ```ts
-import { tileGrid, webMercatorQuad } from "@wmts-ts/grid";
+import {
+  tileGrid,
+  upsArcticWgs84Quad,
+  webMercatorQuad,
+  worldMercatorWgs84Quad,
+} from "@wmts-ts/grid";
 
-const arctic = tileGrid({
-  id: "Arctic",
-  crs: "EPSG:5041",
-  bounds: [-4_000_000, -4_000_000, 8_000_000, 8_000_000],
+const swiss = tileGrid({
+  id: "Swiss",
+  crs: "EPSG:2056",
+  bounds: [2_420_000, 1_030_000, 2_900_000, 1_350_000],
   tileSize: [256, 256],
   levels: 12,
 });
 
 const tiles = await worker.addProtocol(wmts());
-await tiles.addLayers(rides, { grids: [webMercatorQuad, arctic] });
+await tiles.addLayers(rides, {
+  grids: [webMercatorQuad, worldMercatorWgs84Quad, upsArcticWgs84Quad, swiss],
+});
 ```
+
+[`@wmts-ts/grid`](https://jjwtay.github.io/wmts-ts/packages/grid) has those of OGC for degrees, Mercator, the
+poles, UTM in the north, Europe and Canada. For all others, `tileGrid` makes one.
 
 ## What to know
 

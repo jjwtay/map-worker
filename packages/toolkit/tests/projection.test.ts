@@ -115,6 +115,8 @@ describe("projectionFrom", () => {
   it("has a unit of a meter or a degree, unless something else is said", () => {
     expect(from(ARCTIC).meters).toBe(1);
     expect(from("+proj=longlat +datum=NAD27").meters).toBeCloseTo(111_319.49, 2);
+    // As in many systems of the USA.
+    expect(from("+proj=utm +zone=10 +datum=NAD83 +units=us-ft").meters).toBeCloseTo(0.3048006, 7);
     const given: MapProjection = new Proj4Projection(ARCTIC);
     const inFeet = projectionFrom({
       worldWidth: undefined,
