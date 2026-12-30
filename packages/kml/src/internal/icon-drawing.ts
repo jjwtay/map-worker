@@ -5,7 +5,7 @@ import type { Shape } from "@map-worker/toolkit/store";
 
 import type { Icon } from "./icon.js";
 import type { Picture } from "./images.js";
-import { canvasOf, type Context } from "./overlay-drawing.js";
+import { canvasOf, type Context } from "./canvas.js";
 
 /** How many icons to draw before looking whether anybody still waits for them. */
 const CHUNK = 1000;

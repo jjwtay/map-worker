@@ -7,10 +7,14 @@ import {
   type KmlStatus,
 } from "@map-worker/kml";
 import { strToU8, zipSync } from "fflate";
+import { Proj4Projection } from "@mapez/mapi-proj4";
+import { pixelsOf as placesOf, projectionFrom } from "@map-worker/toolkit/drawing";
 import { wfs } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
 import { xyz } from "@map-worker/xyz";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import module from "./plugins/projections.ts";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
 const here = import.meta.url;
@@ -422,6 +426,10 @@ const gxKml = (content: string): string =>
 const kmzOf = async (content: string): Promise<BlobPart> =>
   new Uint8Array(zipSync({ "doc.kml": strToU8(gxKml(content)), "files/a.png": await quarters() }));
 
+/** Which of the colors is at least half there, also when it is half transparent. */
+const brightest = (color: readonly number[]): readonly boolean[] =>
+  color.slice(0, 3).map((value) => value > 128);
+
 const mercator = (latitude: number): number =>
   6_378_137 * Math.log(Math.tan(Math.PI / 4 + (latitude * Math.PI) / 360));
 
@@ -530,6 +538,122 @@ describe("ground overlays", () => {
     const y = mercator(40);
     const close = await drawn(() => picture([-1, y - 1, 1, y + 1]), [3, 3]);
     expect(close(3, 3)[3]).toBe(255);
+  });
+
+  describe("on maps where north is not up", () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    /** 4,000 kilometers around the north pole, with Greenwich below it. */
+    const arctic: BoundingBox = [-2e6, -2e6, 6e6, 6e6];
+    const translucent = "<color>80ffffff</color>";
+
+    /** Gives the color at a longitude and latitude, once the image is there at the first of them. */
+    async function drawnOn(
+      content: string,
+      first: readonly [number, number],
+      { bbox = arctic, crs = "EPSG:5041", size = 200 } = {},
+    ) {
+      const own = module(crs);
+      if (own === undefined) {
+        throw new Error(`"${crs}" is not known`);
+      }
+      const projection = projectionFrom(own);
+      const view = { crs, projection, bbox, width: size, height: size, pixelRatio: 1 };
+      const toPixel = placesOf(view);
+      const pixelAt = ([longitude, latitude]: readonly [number, number]) => {
+        const [x, y] = toPixel(longitude, latitude);
+        return [Math.floor(x), Math.floor(y)] as const;
+      };
+      const { load, picture } = await start([], { projections });
+      await load(await kmzOf(content));
+      const at = await drawn(() => picture(bbox, size, crs), pixelAt(first));
+      return (longitude: number, latitude: number) => at(...pixelAt([longitude, latitude]));
+    }
+
+    it("puts each part of an image where it belongs", async () => {
+      const at = await drawnOn(overlayOf(box(-60, 60, 60, 80)), [-30, 75]);
+      expect([at(-30, 75), at(30, 75), at(-30, 65), at(30, 65)]).toEqual([RED, GREEN, BLUE, WHITE]);
+      expect([at(-58, 79), at(58, 79), at(-58, 61), at(58, 61)]).toEqual([RED, GREEN, BLUE, WHITE]);
+      // The middle of the lower edge is far below its corners, and that of the upper one as well.
+      expect([at(-2, 61), at(2, 61), at(-2, 79), at(2, 79)]).toEqual([BLUE, WHITE, RED, GREEN]);
+      expect([at(0, 59), at(0, 81), at(62, 70), at(-62, 70), at(180, 70)]).toEqual(
+        Array.from({ length: 5 }, () => NOTHING),
+      );
+    });
+
+    it("is even when it is half transparent, also around the pole and at 180 degrees", async () => {
+      const at = await drawnOn(overlayOf(box(-180, 60, 180, 90), translucent), [10, 80]);
+      const opacities: number[] = [at(0, 90)[3] ?? 0];
+      for (let latitude = 61; latitude < 90; latitude += 1) {
+        for (let longitude = 0; longitude < 360; longitude += longitude < 170 ? 3 : 0.5) {
+          opacities.push(at(longitude, latitude)[3] ?? 0);
+        }
+      }
+      expect(Math.min(...opacities)).toBeGreaterThan(125);
+      expect(Math.max(...opacities)).toBeLessThan(131);
+      expect([at(-90, 80), at(90, 80), at(-90, 65), at(90, 65)].map(brightest)).toEqual(
+        [RED, GREEN, BLUE, WHITE].map(brightest),
+      );
+    });
+
+    it("draws over 180 degrees, turned, and with a color only", async () => {
+      const over = await drawnOn(overlayOf(box(160, 60, -160, 80)), [170, 75]);
+      expect([over(170, 75), over(-170, 75), over(170, 65), over(-170, 65)]).toEqual([
+        RED,
+        GREEN,
+        BLUE,
+        WHITE,
+      ]);
+      expect([over(155, 70), over(-155, 70), over(0, 70)]).toEqual([NOTHING, NOTHING, NOTHING]);
+      // Red goes from the upper left to the lower left. There, 20 degrees of latitude are 58 of longitude.
+      const turned = await drawnOn(overlayOf(box(80, 60, 100, 80, 90)), [75, 72]);
+      expect([turned(75, 72), turned(105, 72), turned(75, 68), turned(105, 68)]).toEqual([
+        GREEN,
+        WHITE,
+        RED,
+        BLUE,
+      ]);
+      const plain = `<GroundOverlay><color>ff0000ff</color>${box(80, 60, 100, 80)}</GroundOverlay>`;
+      const colored = await drawnOn(plain, [90, 70]);
+      expect([colored(82, 62), colored(98, 78), colored(75, 70)]).toEqual([RED, RED, NOTHING]);
+    });
+
+    it("is exact far zoomed in, and on a conic map", async () => {
+      // The upper left corner of the image is in the middle, at 10 cm for each pixel.
+      const [x, y] = projectionFrom(new Proj4Projection("EPSG:5041")).project(80, 80);
+      const step = 2e-5;
+      const close = await drawnOn(overlayOf(box(80, 60, 100, 80)), [80 + step, 80 - step], {
+        bbox: [x - 10, y - 10, x + 10, y + 10],
+      });
+      expect(close(80 + step, 80 - step)).toEqual(RED);
+      expect([close(80 - step, 80 - step), close(80 + step, 80 + step)]).toEqual([
+        NOTHING,
+        NOTHING,
+      ]);
+      // Two pixels on each side of the edge.
+      expect([close(80 + step, 80 - 2e-6), close(80 + step, 80 + 2e-6)]).toEqual([RED, NOTHING]);
+
+      const usa: BoundingBox = [-2.4e6, 2e5, 2.3e6, 3.2e6];
+      const at = await drawnOn(overlayOf(box(-120, 30, -70, 48)), [-110, 45], {
+        bbox: usa,
+        crs: "EPSG:5070",
+      });
+      expect([at(-119, 47), at(-71, 47), at(-119, 31), at(-94, 47.5), at(-94, 30.5)]).toEqual([
+        RED,
+        GREEN,
+        BLUE,
+        GREEN,
+        WHITE,
+      ]);
+      expect([at(-95, 48.8), at(-95, 29.2), at(-122, 40)]).toEqual([NOTHING, NOTHING, NOTHING]);
+    });
+
+    it("has an outline along the parallels when there is no image", async () => {
+      const blocked = overlayOf(box(-60, 60, 60, 80), "", "http://127.0.0.1:9/a.png");
+      const at = await drawnOn(blocked, [30, 60]);
+      const edge = Array.from({ length: 41 }, (_, index) => at(-60 + 3 * index, 60)[3] ?? 0);
+      expect(Math.min(...edge)).toBeGreaterThan(100);
+      expect(at(0, 70)).toEqual(NOTHING);
+    });
   });
 
   it("draws the outline and says why when there is no image, and tries again with a proxy", async () => {

@@ -12,11 +12,12 @@ import {
 } from "@map-worker/toolkit/drawing";
 import type { Shape } from "@map-worker/toolkit/store";
 
+import { canvasOf } from "./canvas.js";
 import type { FileOnMap } from "./file-on-map.js";
 import { drawIcons, iconsAt, type StampAt } from "./icon-drawing.js";
 import { Images } from "./images.js";
 import type { LoadedFile } from "./loaded-file.js";
-import { canvasOf, drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
+import { drawOutline, drawOverlay, OUTLINE_REACH } from "./overlay-drawing.js";
 import type { Overlay } from "./overlay.js";
 import { viewOf } from "./region.js";
 import { Stamps } from "./stamps.js";
