@@ -8,7 +8,8 @@ import { contextOf, pixelsOf } from "./canvas.js";
 import { drawLabel, labelSize } from "./label.js";
 import type { Labels } from "./label-layout.js";
 import { isAreaGeometry } from "./label-place.js";
-import { CLICK_TOLERANCE, type DrawingView } from "./renderer.js";
+import { CLICK_TOLERANCE } from "./renderer.js";
+import type { DrawingView } from "./view.js";
 import { walkWkb } from "./wkb.js";
 
 /** How many areas to draw before looking whether anybody still waits for them. */
@@ -18,7 +19,7 @@ const SEAM = 180;
 
 /** The inside of a report, and its edge, which is not there where only the antimeridian cuts it. */
 function pathsOf({ wkb, report }: DrawnReport<AreaReport>, view: DrawingView) {
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   const [inside, edge] = [new Path2D(), new Path2D()];
   const isCut = report.geometry.type === "MultiPolygon";
   let before = 0;
@@ -26,13 +27,13 @@ function pathsOf({ wkb, report }: DrawnReport<AreaReport>, view: DrawingView) {
     // No report with a style of an area is a point.
     point: () => {},
     begin: (longitude, latitude) => {
-      const [x, y] = [toX(longitude), toY(latitude)];
+      const [x, y] = toPixel(longitude, latitude);
       inside.moveTo(x, y);
       edge.moveTo(x, y);
       before = longitude;
     },
     lineTo: (longitude, latitude) => {
-      const [x, y] = [toX(longitude), toY(latitude)];
+      const [x, y] = toPixel(longitude, latitude);
       inside.lineTo(x, y);
       if (isCut && Math.abs(longitude) === SEAM && longitude === before) {
         edge.moveTo(x, y);
@@ -77,12 +78,11 @@ export async function drawAreas(
     paintArea(context, style, paths, pixelRatio);
   }
   context.setLineDash([]);
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   for (const { report } of reports) {
     const place = labels.get(report.id);
     if (place !== undefined) {
-      const [longitude, latitude] = place;
-      drawLabel(context, report.style, [toX(longitude), toY(latitude)], pixelRatio);
+      drawLabel(context, report.style, toPixel(...place), pixelRatio);
     }
   }
   return context.canvas;

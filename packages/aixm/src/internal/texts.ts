@@ -115,14 +115,15 @@ const byOrder = (a: TextOwner, b: TextOwner): number =>
  */
 export function placeTexts(
   owners: readonly TextOwner[],
-  { crs, resolution }: Scale,
+  scale: Scale,
   sizeOf: (text: string) => Size,
 ): ReadonlyMap<string, TextPlace> {
-  const projection = projectionOf(crs);
-  const toPixels = ([longitude, latitude]: Position): Position => [
-    projection.x(longitude) / resolution,
-    -projection.y(latitude) / resolution,
-  ];
+  const { project, projectBox } = projectionOf(scale);
+  const { resolution } = scale;
+  const toPixels = (place: Position): Position => {
+    const [x, y] = project(...place);
+    return [x / resolution, -y / resolution];
+  };
   const taken = new Taken();
   for (const owner of owners) {
     if ("at" in owner) {
@@ -134,8 +135,9 @@ export function placeTexts(
 
   /** Whether an area has room for its text, which a line does not need across it. */
   const fits = ({ label: { box, isLine } }: AreaOwner, size: Size, text: Box): boolean => {
-    const [left, bottom] = toPixels([box[0], box[1]]);
-    const [right, top] = toPixels([box[2], box[3]]);
+    const [west, south, east, north] = projectBox(box);
+    const [left, right] = [west / resolution, east / resolution];
+    const [top, bottom] = [-north / resolution, -south / resolution];
     return isLine
       ? size.width <= Math.max(right - left, bottom - top)
       : text[0] >= left && text[2] <= right && text[1] >= top && text[3] <= bottom;

@@ -8,7 +8,6 @@ export type {
   LabelPlace,
   Painter,
   Pixel,
-  Position,
   Scale,
   Size,
 } from "./drawing-types.js";
@@ -39,24 +38,20 @@ export {
 export {
   DRAWABLE_CRSS,
   fromDegrees,
-  type Projection,
   projectionOf,
   toDegrees,
   WEB_MERCATOR,
 } from "./internal/projection.js";
-export {
-  CLICK_TOLERANCE,
-  type DrawingView,
-  drawShapes,
-  resolutionOf,
-  shapesAt,
-} from "./internal/renderer.js";
+export { projectionFrom } from "./internal/projection-from.js";
+export { CLICK_TOLERANCE, drawShapes, shapesAt } from "./internal/renderer.js";
 export { Scales } from "./internal/scales.js";
 export type { ShapePositions } from "./internal/shape-positions.js";
 export { drawSymbol } from "./internal/symbol-image.js";
 export { symbolPainter } from "./internal/symbol-painter.js";
 export { type RuledDots, SeenArea, SeenDots, visibleWkb } from "./internal/visible.js";
+export { type DrawingView, resolutionOf } from "./internal/view.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
+export type { Position, Projection } from "./projection-types.js";
 export type {
   DrawnSymbol,
   SymbolMark,

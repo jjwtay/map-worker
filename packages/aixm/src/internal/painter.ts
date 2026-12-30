@@ -70,7 +70,7 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
     };
   };
   const texts = new Scales((scale) => {
-    const meters = scale.resolution * projectionOf(scale.crs).meters;
+    const meters = scale.resolution * projectionOf(scale).meters;
     return {
       isDrawn: isDrawnAt(denominatorOf(meters)),
       places: placeTexts(
@@ -140,14 +140,15 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         points.map(({ report }) => report),
         view,
       );
-      const { toX, toY } = pixelsOf(view);
+      const toPixel = pixelsOf(view);
       const { pixelRatio } = view;
       for (const { report } of [...shapes, ...points]) {
         const place = places.get(report.id);
         if (place !== undefined) {
           const { at, x, y } = place;
           const label = isShape(report) ? report.chart : report;
-          const pixel = [toX(at[0]) + x * pixelRatio, toY(at[1]) + y * pixelRatio] as const;
+          const [left, top] = toPixel(...at);
+          const pixel = [left + x * pixelRatio, top + y * pixelRatio] as const;
           drawLabel(context, label, pixel, pixelRatio);
         }
       }

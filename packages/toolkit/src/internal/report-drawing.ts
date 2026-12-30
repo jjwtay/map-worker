@@ -6,7 +6,8 @@ import type { ReportsToDraw } from "../live-layer-types.js";
 import type { DrawnReport, Report } from "../live-types.js";
 import { pixelBox } from "./boxes.js";
 import { projectionOf, toDegrees } from "./projection.js";
-import { CLICK_TOLERANCE, type DrawingView, resolutionOf } from "./renderer.js";
+import { CLICK_TOLERANCE } from "./renderer.js";
+import { type DrawingView, resolutionOf } from "./view.js";
 
 /** The reports in a box of a map, or that reach into it, and up to `more` pixels of the page from it. */
 async function near<R extends Report>(
@@ -16,7 +17,7 @@ async function near<R extends Report>(
   signal: AbortSignal,
 ): Promise<readonly DrawnReport<R>[]> {
   const margin = (painter.reach() + more) * resolutionOf(view);
-  return reports.drawnIn(toDegrees(projectionOf(view.crs), bbox, margin), signal);
+  return reports.drawnIn(toDegrees(projectionOf(view), bbox, margin), signal);
 }
 
 /**

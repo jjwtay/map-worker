@@ -58,7 +58,7 @@ function levelsOf(layer: ShapefileLayer): readonly ShapefileLevel[] {
 
 /** How many meters a pixel of the page has at the equator. */
 function metersOf(request: RenderRequest): number {
-  return resolutionOf(request) * projectionOf(request.crs).meters;
+  return resolutionOf(request) * projectionOf(request).meters;
 }
 
 /** What several files are together. */

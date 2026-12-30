@@ -311,7 +311,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   /** A box of an image in degrees, with a margin in pixels of the page. */
   #degrees(request: RenderRequest, bbox: BoundingBox, margin: number): BoundingBox {
-    return toDegrees(projectionOf(request.crs), bbox, margin * resolutionOf(request));
+    return toDegrees(projectionOf(request), bbox, margin * resolutionOf(request));
   }
 
   /** The icons that some shapes need, as far as their images are there. */
@@ -419,7 +419,7 @@ export class KmlPlugin implements LayerPlugin<KmlContract> {
 
   #invalidate(file: LoadedFile, box: BoundingBox): void {
     const margin = this.#reach(file) * this.#coarsest;
-    const bbox = fromDegrees(projectionOf(WEB_MERCATOR), box, margin);
+    const bbox = fromDegrees(projectionOf({ crs: WEB_MERCATOR }), box, margin);
     this.#host.invalidate({ layer: file.name, crs: WEB_MERCATOR, bbox });
   }
 

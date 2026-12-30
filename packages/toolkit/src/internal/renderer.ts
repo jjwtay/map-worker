@@ -1,9 +1,10 @@
 /** Draws shapes on a canvas, and finds those at a pixel. It does not know where they are from. */
-import { type RenderRequest, yieldToMessages } from "@map-worker/core/plugin";
+import { yieldToMessages } from "@map-worker/core/plugin";
 
 import type { Shape } from "../store-types.js";
+import { contextOf, pixelsOf } from "./canvas.js";
 import type { Look } from "./look.js";
-import { type Projection, projectionOf } from "./projection.js";
+import type { DrawingView } from "./view.js";
 import { isArea, isPoint, walkWkb } from "./wkb.js";
 
 /** How many shapes to draw before looking whether anybody still waits for them. */
@@ -12,47 +13,21 @@ const CHUNK = 1000;
 export const CLICK_TOLERANCE = 3;
 
 type Path = Pick<CanvasPath, "moveTo" | "lineTo" | "closePath" | "arc">;
-/** What is drawn: the part of a request that says where and how large. */
-export type DrawingView = Pick<RenderRequest, "crs" | "bbox" | "width" | "height" | "pixelRatio">;
-
-/** How many units of the map a pixel of the page has. */
-export function resolutionOf({ bbox, width, height, pixelRatio }: DrawingView): number {
-  const [west, south, east, north] = bbox;
-  return Math.max((east - west) / width, (north - south) / height) * pixelRatio;
-}
 
 /** Makes the function that adds a geometry to a path, in the pixels of an image. */
-function tracer({
-  crs,
-  bbox: [west, south, east, north],
-  width,
-  height,
-}: DrawingView): (path: Path, wkb: Uint8Array, radius: number) => void {
-  const projection: Projection = projectionOf(crs);
-  const [scaleX, scaleY] = [width / (east - west), height / (north - south)];
-  const toX = (longitude: number): number => (projection.x(longitude) - west) * scaleX;
-  const toY = (latitude: number): number => (north - projection.y(latitude)) * scaleY;
+function tracer(view: DrawingView): (path: Path, wkb: Uint8Array, radius: number) => void {
+  const toPixel = pixelsOf(view);
   return (path, wkb, radius) =>
     walkWkb(wkb, {
       point: (longitude, latitude) => {
-        const [x, y] = [toX(longitude), toY(latitude)];
+        const [x, y] = toPixel(longitude, latitude);
         path.moveTo(x + radius, y);
         path.arc(x, y, radius, 0, 2 * Math.PI);
       },
-      begin: (longitude, latitude) => path.moveTo(toX(longitude), toY(latitude)),
-      lineTo: (longitude, latitude) => path.lineTo(toX(longitude), toY(latitude)),
+      begin: (longitude, latitude) => path.moveTo(...toPixel(longitude, latitude)),
+      lineTo: (longitude, latitude) => path.lineTo(...toPixel(longitude, latitude)),
       close: () => path.closePath(),
     });
-}
-
-function contextOf(width: number, height: number): OffscreenCanvasRenderingContext2D {
-  const context = new OffscreenCanvas(width, height).getContext("2d");
-  if (context === null) {
-    throw new Error("the browser gives no canvas to draw on");
-  }
-  context.lineJoin = "round";
-  context.lineCap = "round";
-  return context;
 }
 
 const hasInside = (wkb: Uint8Array): boolean => isArea(wkb) || isPoint(wkb);

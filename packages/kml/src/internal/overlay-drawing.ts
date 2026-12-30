@@ -4,12 +4,7 @@
  * there row by row to where each row belongs.
  */
 import type { BoundingBox } from "@map-worker/core/plugin";
-import {
-  type DrawingView,
-  type Projection,
-  projectionOf,
-  toDegrees,
-} from "@map-worker/toolkit/drawing";
+import { type DrawingView, pixelsOf, projectionOf, toDegrees } from "@map-worker/toolkit/drawing";
 
 import type { Picture } from "./images.js";
 import type { Corner, Overlay } from "./overlay.js";
@@ -45,23 +40,24 @@ interface Part {
 
 const clamp = (value: number, most: number): number => Math.max(0, Math.min(most, value));
 
-function partOf(
-  { bbox, width, height }: DrawingView,
-  { x: projectX, y: projectY, latitude }: Projection,
-  corners: readonly Corner[],
-): Part | undefined {
-  const [west, south, east, north] = bbox;
-  const [scaleX, scaleY] = [width / (east - west), height / (north - south)];
-  const toX = (longitude: number): number => (projectX(longitude) - west) * scaleX;
-  const toY = (degrees: number): number => (north - projectY(degrees)) * scaleY;
-  const all = [corners.map(([x]) => toX(x)), corners.map(([, y]) => toY(y))] as const;
+/** Where an overlay is on a map whose parallels are horizontal lines, as the drawing of rows needs it. */
+function partOf(view: DrawingView, corners: readonly Corner[]): Part | undefined {
+  const { bbox, width, height } = view;
+  const [west, south, , north] = bbox;
+  const { unproject } = projectionOf(view);
+  const toPixel = pixelsOf(view);
+  const toX = (longitude: number): number => toPixel(longitude, 0)[0];
+  const latitudeAt = (row: number): number => {
+    const y = north - (row * (north - south)) / height;
+    return unproject(west, y)?.[1] ?? Math.sign(y) * 90;
+  };
+  const points = corners.map((corner) => toPixel(...corner));
+  const all = [points.map(([x]) => x), points.map(([, y]) => y)] as const;
   const x = clamp(Math.floor(Math.min(...all[0])), width);
   const y = clamp(Math.floor(Math.min(...all[1])), height);
   const columns = clamp(Math.ceil(Math.max(...all[0])), width) - x;
   const rows = clamp(Math.ceil(Math.max(...all[1])), height) - y;
-  return columns <= 0 || rows <= 0
-    ? undefined
-    : { x, y, columns, rows, toX, latitudeAt: (row) => latitude(north - row / scaleY) };
+  return columns <= 0 || rows <= 0 ? undefined : { x, y, columns, rows, toX, latitudeAt };
 }
 
 /** Draws a part of an image so that its corners are at three points: a parallelogram. */
@@ -142,7 +138,7 @@ function drawBetween(
 
 /** The corners in all places of the map where they can be seen: once more around the world. */
 function copiesOf({ corners }: Overlay, view: DrawingView): readonly (readonly Corner[])[] {
-  const [west, , east]: BoundingBox = toDegrees(projectionOf(view.crs), view.bbox, 0);
+  const [west, , east]: BoundingBox = toDegrees(projectionOf(view), view.bbox, 0);
   const x = corners.map(([longitude]) => longitude);
   return [-360, 0, 360]
     .filter((shift) => Math.min(...x) + shift < east && Math.max(...x) + shift > west)
@@ -157,7 +153,7 @@ export function drawOverlay(
   picture: Picture | undefined,
 ): void {
   for (const corners of copiesOf(overlay, view)) {
-    const part = partOf(view, projectionOf(view.crs), corners);
+    const part = partOf(view, corners);
     if (part === undefined) {
       continue;
     }
@@ -198,17 +194,13 @@ export const OUTLINE_REACH = 3;
 
 /** Draws where an overlay is whose image cannot be had. */
 export function drawOutline(context: Context, view: DrawingView, overlay: Overlay): void {
-  const { x: toX, y: toY } = projectionOf(view.crs);
-  const [west, south, east, north] = view.bbox;
-  const { width, height, pixelRatio } = view;
+  const toPixel = pixelsOf(view);
+  const { pixelRatio } = view;
   context.save();
   for (const corners of copiesOf(overlay, view)) {
     context.beginPath();
-    for (const [longitude, latitude] of corners) {
-      context.lineTo(
-        ((toX(longitude) - west) / (east - west)) * width,
-        ((north - toY(latitude)) / (north - south)) * height,
-      );
+    for (const corner of corners) {
+      context.lineTo(...toPixel(...corner));
     }
     context.closePath();
     // The white line under the dashes makes them stand out on any map.

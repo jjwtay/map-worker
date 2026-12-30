@@ -2,7 +2,7 @@
 import type { BoundingBox, FeatureSource } from "@map-worker/core/plugin";
 
 import type { Painter, Pixel } from "./drawing-types.js";
-import type { DrawingView } from "./internal/renderer.js";
+import type { DrawingView } from "./internal/view.js";
 import type { DrawnReport, Report } from "./live-types.js";
 
 /** The reports of a layer, and what draws them. */

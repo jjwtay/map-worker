@@ -25,11 +25,10 @@ import {
   SeenDots,
   shapesAt,
 } from "@map-worker/toolkit/drawing";
-import { Web } from "@map-worker/toolkit/loading";
+import { importProjections, Web } from "@map-worker/toolkit/loading";
 
 import type { ShapefileContract, ShapefileLayer } from "../types.js";
 import { Budget } from "./budget.js";
-import { importProjector } from "./import-projector.js";
 import { Layer } from "./layer.js";
 import type { Shared } from "./loaded-file.js";
 
@@ -59,12 +58,12 @@ export class ShapefilePlugin implements LayerPlugin<ShapefileContract> {
 
   /** Begins to load the layers of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { layers = [], proxy, fetcher, projector: url } = this.#options ?? {};
-    const [web, projector] = await Promise.all([
+    const { layers = [], proxy, fetcher, projections: url } = this.#options ?? {};
+    const [web, projections] = await Promise.all([
       Web.open({ proxy, fetcher }),
-      importProjector(url),
+      url === undefined ? undefined : importProjections(url),
     ]);
-    this.#shared = { ...this.#shared, web, projector };
+    this.#shared = { ...this.#shared, web, projections };
     for (const layer of layers.map((source) => this.#add(source))) {
       layer.start();
     }

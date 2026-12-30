@@ -1,5 +1,8 @@
 /** Chooses which texts are drawn, and where, so that none covers another. */
-import type { AreaReport, Position, Scale, Size } from "../drawing-types.js";
+import type { BoundingBox } from "@map-worker/core/plugin";
+
+import type { AreaReport, Scale, Size } from "../drawing-types.js";
+import type { Position } from "../projection-types.js";
 import { projectionOf } from "./projection.js";
 
 /** Where texts go, in degrees, by the ids of their reports. One without room is not there. */
@@ -11,6 +14,13 @@ interface Placed extends Size {
   readonly y: number;
 }
 
+const scaled = ([west, south, east, north]: BoundingBox, resolution: number): BoundingBox => [
+  west / resolution,
+  south / resolution,
+  east / resolution,
+  north / resolution,
+];
+
 const covers = (a: Placed, b: Placed): boolean =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2;
 
@@ -21,19 +31,15 @@ const covers = (a: Placed, b: Placed): boolean =>
  */
 export function placeLabels(
   reports: Iterable<AreaReport>,
-  { crs, resolution }: Scale,
+  scale: Scale,
   sizeOf: (text: string) => Size,
 ): Labels {
-  const projection = projectionOf(crs);
-  const toPixels = ([longitude, latitude]: Position): Position => [
-    projection.x(longitude) / resolution,
-    projection.y(latitude) / resolution,
-  ];
+  const { project, projectBox } = projectionOf(scale);
+  const { resolution } = scale;
   const waiting = [...reports]
     .map((report) => {
       const { box, isLine } = report.label;
-      const [west, south] = toPixels([box[0], box[1]]);
-      const [east, north] = toPixels([box[2], box[3]]);
+      const [west, south, east, north] = scaled(projectBox(box), resolution);
       return { report, isLine, west, south, east, north, area: (east - west) * (north - south) };
     })
     .toSorted((a, b) => a.area - b.area || (a.report.id < b.report.id ? -1 : 1));
@@ -51,7 +57,8 @@ export function placeLabels(
       continue;
     }
     for (const place of report.label.places) {
-      const [x, y] = toPixels(place);
+      const [mapX, mapY] = project(...place);
+      const [x, y] = [mapX / resolution, mapY / resolution];
       const label = { x, y, width, height };
       if ((isLine || isInside(label)) && !placed.some((other) => covers(label, other))) {
         placed.push(label);

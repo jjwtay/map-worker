@@ -249,7 +249,7 @@ So the goal of 6 seconds is reached in Chromium and just missed in the others. 2
 
 ### Other coordinate systems
 
-The option is `projector`. It was tried with `proj4` 2.23.1 and files of Natural Earth, which were converted before: roads in Albers for North America, provinces in UTM, and Antarctica in polar stereographic. The same shapes were found as in degrees, and Antarctica was the same at 900 places.
+The option was `projector`, with the functions of `proj4`. Since version 0.18.0 it is `projections`, with those of `@mapez/mapi-proj4`, for all layer plugins alike. It was tried with `proj4` 2.23.1 and files of Natural Earth, which were converted before: roads in Albers for North America, provinces in UTM, and Antarctica in polar stereographic. The same shapes were found as in degrees, and Antarctica was the same at 900 places.
 
 - **The box of an image is converted with positions all over it,** not only along its edges, and is made 1% larger for the curves between them.
 - **Only the part where the file is** gets converted, since a projection such as UTM has no useful positions far away. When there are none even so, all shapes are looked at.

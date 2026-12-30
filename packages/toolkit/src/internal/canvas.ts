@@ -1,18 +1,21 @@
 /** What all painters need of a canvas. */
+import type { Position } from "../projection-types.js";
 import { projectionOf } from "./projection.js";
-import type { DrawingView } from "./renderer.js";
+import type { DrawingView } from "./view.js";
 
 export type Context = OffscreenCanvasRenderingContext2D;
 
-/** Gives the functions from degrees to the pixels of an image. */
-export function pixelsOf({ crs, bbox: [west, south, east, north], width, height }: DrawingView): {
-  readonly toX: (longitude: number) => number;
-  readonly toY: (latitude: number) => number;
-} {
-  const projection = projectionOf(crs);
-  return {
-    toX: (longitude) => ((projection.x(longitude) - west) * width) / (east - west),
-    toY: (latitude) => ((north - projection.y(latitude)) * height) / (north - south),
+/** Gives the function from a longitude and latitude to the pixels of an image. */
+export function pixelsOf(view: DrawingView): (longitude: number, latitude: number) => Position {
+  const {
+    bbox: [west, south, east, north],
+    width,
+    height,
+  } = view;
+  const { project } = projectionOf(view);
+  return (longitude, latitude) => {
+    const [x, y] = project(longitude, latitude);
+    return [((x - west) * width) / (east - west), ((north - y) * height) / (north - south)];
   };
 }
 

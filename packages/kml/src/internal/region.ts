@@ -71,7 +71,7 @@ export function isIn({ area }: Region, box: BoundingBox): boolean {
 }
 
 export function viewOf(image: DrawingView): View {
-  const [projection, resolution] = [projectionOf(image.crs), resolutionOf(image)];
+  const [projection, resolution] = [projectionOf(image), resolutionOf(image)];
   return {
     bbox: toDegrees(projection, image.bbox, 0),
     fits: ({ area, least, most }) => {

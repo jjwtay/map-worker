@@ -51,7 +51,7 @@ export function markShapes(
   reports: readonly ShapeReport[],
   view: DrawingView,
 ): void {
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   context.save();
   context.strokeStyle = COLOR;
   context.lineWidth = BAND * view.pixelRatio;
@@ -62,11 +62,12 @@ export function markShapes(
     if (isMarked) {
       context.beginPath();
       for (const line of linesOf(geometry)) {
-        for (const [index, [x = 0, y = 0]] of line.entries()) {
+        for (const [index, [longitude = 0, latitude = 0]] of line.entries()) {
+          const [x, y] = toPixel(longitude, latitude);
           if (index === 0) {
-            context.moveTo(toX(x), toY(y));
+            context.moveTo(x, y);
           } else {
-            context.lineTo(toX(x), toY(y));
+            context.lineTo(x, y);
           }
         }
       }
@@ -82,7 +83,7 @@ export function markSymbols(
   reports: readonly PointReport[],
   view: DrawingView,
 ): void {
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   const { pixelRatio } = view;
   context.save();
   context.strokeStyle = COLOR;
@@ -91,11 +92,12 @@ export function markSymbols(
   for (const report of reports) {
     if (report.isMarked) {
       const [longitude = 0, latitude = 0] = report.geometry.coordinates;
+      const [middleX, middleY] = toPixel(longitude, latitude);
       const { x, y, radius } = ringOf(report);
       context.beginPath();
       context.arc(
-        toX(longitude) + x * pixelRatio,
-        toY(latitude) + y * pixelRatio,
+        middleX + x * pixelRatio,
+        middleY + y * pixelRatio,
         radius * pixelRatio,
         0,
         2 * Math.PI,

@@ -5,13 +5,11 @@ export { shapefile, type ShapefileOptions } from "./internal/shapefile.js";
 export type {
   FoundRecord,
   ShapefileContract,
-  ShapefileConversion,
   ShapefileData,
   ShapefileLayer,
   ShapefileLayerDetails,
   ShapefileLevel,
-  ShapefileProjector,
   ShapefileRequests,
   ShapefileStatus,
 } from "./types.js";
-export type { Fetcher } from "@map-worker/toolkit";
+export type { Fetcher, MapProjection, Projections } from "@map-worker/toolkit";

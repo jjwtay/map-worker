@@ -8,8 +8,8 @@ npm run build && npm run demo:shapefile:build   # writes dist/, which can be in 
 ```
 
 - **`page/`** has the page.
-- **`worker/`** has the files that the worker loads: the plugin, a `projector` with [proj4](https://github.com/proj4js/proj4js) for files in other coordinate systems, and a `fetcher`.
+- **`worker/`** has the files that the worker loads: the plugin, `projections` with `@mapez/mapi-proj4` for files in other coordinate systems, and a `fetcher`.
 - **`public/`** has `economy.sld`, the example of a style, and the indexes of the files, compressed. GitHub has the files without a `.qix`, so the `fetcher` gives these in their place. Files of your own server only need the `.qix` beside them.
 - **`scripts/indexes.ts`** writes those, from the same version of Natural Earth that the map loads: `node packages/shapefile/examples/map/scripts/indexes.ts`. An index only fits its own file, so run it again when `files.ts` has another version.
 
-Natural Earth is in the public domain. The map comes from `@mapez/leaflet-wc`, which is not published. It is in the `vendor/` folder of the demo with KML.
+Natural Earth is in the public domain. The map comes from `@mapez/leaflet-wc`, which is not published. It is in the `vendor/` folder of the demo with KML, and `@mapez/mapi-proj4` in that of the repository.

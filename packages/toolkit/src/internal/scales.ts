@@ -1,5 +1,5 @@
 import type { Scale } from "../drawing-types.js";
-import { type DrawingView, resolutionOf } from "./renderer.js";
+import { type DrawingView, resolutionOf } from "./view.js";
 
 /** For how many scales a layout is kept. */
 const MOST_SCALES = 40;
@@ -15,7 +15,7 @@ export class Scales<T> {
 
   /** Gives what belongs to the scale of a view, and works it out the first time. */
   of(view: DrawingView): T {
-    const { crs } = view;
+    const { crs, projection } = view;
     // The images beside each other can differ in the last digits.
     const resolution = Number(resolutionOf(view).toPrecision(6));
     const key = `${crs} ${resolution}`;
@@ -26,7 +26,7 @@ export class Scales<T> {
     if (this.#kept.size >= MOST_SCALES) {
       this.#kept.clear();
     }
-    const made = this.#make({ crs, resolution });
+    const made = this.#make({ crs, projection, resolution });
     this.#kept.set(key, made);
     return made;
   }

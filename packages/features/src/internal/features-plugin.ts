@@ -145,7 +145,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     count: async (selection, signal) => this.#store.count(selection, signal),
     edit: async (edits) => {
       const { ids, changed } = await this.#store.edit(edits);
-      const projection = projectionOf(WEB_MERCATOR);
+      const projection = projectionOf({ crs: WEB_MERCATOR });
       for (const { layer, bbox } of changed) {
         this.#legends.forget(layer);
         // A line or a point reaches into the images beside it, the furthest in the coarsest one.
@@ -168,9 +168,9 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     { filters, looks }: ScaleStyle,
     signal: AbortSignal,
   ): Promise<readonly Shape[]> {
-    const { layer, crs } = request;
+    const { layer } = request;
     const margin = (farthest(looks) + more) * resolutionOf(request);
-    const box = toDegrees(projectionOf(crs), bbox, margin);
+    const box = toDegrees(projectionOf(request), bbox, margin);
     const [shapes = []] = await (filters === undefined
       ? this.#store.shapes(layer, [box], signal)
       : this.#store.shapes(layer, [box], signal, filters));
@@ -211,8 +211,8 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   }
 
   #styleFor(request: RenderRequest): ScaleStyle {
-    const { layer, style, crs } = request;
-    const { meters } = projectionOf(crs);
+    const { layer, style } = request;
+    const { meters } = projectionOf(request);
     return this.#stylesOf(layer)
       .of(style)
       .at(resolutionOf(request) * meters);

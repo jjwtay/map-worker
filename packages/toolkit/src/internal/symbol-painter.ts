@@ -4,7 +4,7 @@ import type { Size } from "../drawing-types.js";
 import type { DrawnReport } from "../live-types.js";
 import type { SymbolPainter, SymbolReport } from "../symbol-types.js";
 import { contextOf, pixelsOf } from "./canvas.js";
-import type { DrawingView } from "./renderer.js";
+import type { DrawingView } from "./view.js";
 import { Scales } from "./scales.js";
 import { drawSymbol, imageOf } from "./symbol-image.js";
 import { thinned } from "./thinning.js";
@@ -44,14 +44,12 @@ const imageBox = ({ size, anchor }: SymbolReport): Box => ({
 function cornersOf(
   view: DrawingView,
 ): (report: SymbolReport, box: Box) => readonly [left: number, top: number] {
-  const { toX, toY } = pixelsOf(view);
+  const toPixel = pixelsOf(view);
   return ({ geometry: { coordinates } }, { anchor: [x, y] }) => {
     const [longitude = 0, latitude = 0] = coordinates;
+    const [left, top] = toPixel(longitude, latitude);
     // On whole pixels, so that lines are sharp.
-    return [
-      Math.round(toX(longitude) - x * view.pixelRatio),
-      Math.round(toY(latitude) - y * view.pixelRatio),
-    ];
+    return [Math.round(left - x * view.pixelRatio), Math.round(top - y * view.pixelRatio)];
   };
 }
 

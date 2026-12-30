@@ -1,7 +1,7 @@
 /** Everything that a plugin downloads goes through here. */
 import type { Fetcher } from "../fetcher-types.js";
 import type { Wanted, WebOptions } from "../loading-types.js";
-import { importFetcher } from "./import-fetcher.js";
+import { importFetcher } from "./import-function.js";
 import { proxyProblem, throughProxy } from "./proxy-address.js";
 
 type Who = "server" | "proxy" | "fetcher";

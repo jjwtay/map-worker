@@ -96,7 +96,7 @@ const LOOK = lookOf({ fill: "white", stroke: "black" });
 async render(request: RenderRequest, signal: AbortSignal) {
   // A point beside the image can reach into it.
   const margin = reachOf(LOOK) * resolutionOf(request);
-  const box = toDegrees(projectionOf(request.crs), request.bbox, margin);
+  const box = toDegrees(projectionOf(request), request.bbox, margin);
   const [shapes = []] = await store.shapes("towns", [box], signal);
   return drawShapes(shapes, [LOOK], request, signal);
 }
@@ -107,6 +107,26 @@ async render(request: RenderRequest, signal: AbortSignal) {
 - **`LayerStyle`** has the rules of a layer: `at` gives the looks for a scale and the `filters` for the store, and `legend` what `legendEntries` draws. `checkRules` finds mistakes. For features that are not in a store, `propertyTest` of `@map-worker/toolkit/store` tests a filter.
 - **`pixelBox`** gives the box of the pixel of a click, and `foundFeatures` of `@map-worker/toolkit/store` the answer to it: the features with these ids, as GeoJSON.
 - **`walkWkb`** goes through a geometry, to draw something else there, such as an icon.
+
+### Other coordinate systems
+
+`DRAWABLE_CRSS` are web mercator and degrees. All that draws can do others too when the view has its `projection`. `projectionFrom` makes it from one of an application, such as those of `@mapez/mapi-proj4`, which has all that [proj4](https://github.com/proj4js/proj4js) knows:
+
+```ts
+import { Proj4Projection } from "@mapez/mapi-proj4";
+import { drawShapes, lookOf, projectionFrom } from "@map-worker/toolkit/drawing";
+
+// The north pole is in the middle.
+const arctic = projectionFrom(new Proj4Projection("EPSG:5041"));
+
+const view = { ...request, projection: arctic };
+return drawShapes(shapes, [lookOf({ fill: "white" })], view, signal);
+```
+
+- **`projectionOf`** gives the projection of a view: its own, or the one that is built in. `toDegrees` and `fromDegrees` convert boxes with it, whose edges can be curves, so the new box is around all of the old one.
+- **`pixelsOf`** gives the function from a longitude and latitude to the pixel of an image.
+- **`importProjections`** of `@map-worker/toolkit/loading` loads the module of an application, of the type `Projections`.
+- **Lines are straight on the map** between two positions, so give long ones more positions. What goes over the edge of such a map is not cut there yet.
 
 ### Shapes with many positions
 

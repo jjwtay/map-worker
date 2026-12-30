@@ -37,6 +37,7 @@ export default defineConfig({
       "@kml-ts/geojson",
       "@kml-ts/parser",
       "@kml-ts/zip-adapter-fflate",
+      "@mapez/mapi-proj4",
       "@shapefile-ts/geojson",
       "@shapefile-ts/parser",
       "@shapefile-ts/zip-adapter-fflate",

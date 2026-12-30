@@ -14,11 +14,12 @@ const byName = ({ id: a }: SymbolReport, { id: b }: SymbolReport): number =>
  */
 export function thinned(
   reports: Iterable<SymbolReport>,
-  { crs, resolution }: Scale,
+  scale: Scale,
   { width, height }: Size,
   preferred: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  const projection = projectionOf(crs);
+  const { project } = projectionOf(scale);
+  const { resolution } = scale;
   const all = [...reports].toSorted(byName);
   const chosen = new Set<string>();
   /** What is chosen, in cells of the size of a box: only the cells around one can have a neighbor. */
@@ -28,8 +29,8 @@ export function thinned(
     ...all.filter((report) => !preferred.has(report.id)),
   ]) {
     const [longitude = 0, latitude = 0] = geometry.coordinates;
-    const x = projection.x(longitude) / resolution;
-    const y = projection.y(latitude) / resolution;
+    const place = project(longitude, latitude);
+    const [x, y] = [place[0] / resolution, place[1] / resolution];
     const [column, row] = [Math.floor(x / width), Math.floor(y / height)];
     const isCovered = [-1, 0, 1].some((right) =>
       [-1, 0, 1].some((up) =>

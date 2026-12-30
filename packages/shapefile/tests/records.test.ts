@@ -1,5 +1,5 @@
 import type { BoundingBox, FeatureFilter, FeatureQuery } from "@map-worker/core/plugin";
-import { overlaps } from "@map-worker/toolkit/drawing";
+import { overlaps, projectionFrom } from "@map-worker/toolkit/drawing";
 import { PROPERTY_FILTERS } from "@map-worker/toolkit/store";
 import {
   type OpenShapefile,
@@ -67,6 +67,7 @@ function write(convert: (position: number[]) => readonly number[] = (position) =
   return { shp, shx, qix, dbf };
 }
 const plain = write();
+const curved = projectionFrom(sinusoidal);
 
 /** Opens it in parts, and counts what is read. */
 async function inParts(files = plain, conversion?: Conversion) {
@@ -187,7 +188,11 @@ describe.each([
   ["in parts", async () => inParts()],
   [
     "in parts, from another system",
-    async () => inParts(write(sinusoidal.inverse), new Conversion(sinusoidal)),
+    async () =>
+      inParts(
+        write(([x = 0, y = 0]) => curved.project(x, y)),
+        new Conversion(curved),
+      ),
   ],
 ])("the records of a file that is read %s", (_, open) => {
   it.each(Object.entries(QUESTIONS))(

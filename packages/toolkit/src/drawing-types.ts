@@ -1,8 +1,9 @@
 /** Public types of areas with a text, for `@map-worker/toolkit/drawing`. */
 import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
-import type { DrawingView } from "./internal/renderer.js";
+import type { DrawingView } from "./internal/view.js";
 import type { DrawnReport, Report } from "./live-types.js";
+import type { Position } from "./projection-types.js";
 
 /** A size in pixels of the page. */
 export interface Size {
@@ -10,11 +11,8 @@ export interface Size {
   readonly height: number;
 }
 
-/** A place, with x first. */
-export type Position = readonly [x: number, y: number];
-
 /** The scale of a map. */
-export interface Scale extends Pick<DrawingView, "crs"> {
+export interface Scale extends Pick<DrawingView, "crs" | "projection"> {
   /** How many units of the map a pixel of the page has. */
   readonly resolution: number;
 }

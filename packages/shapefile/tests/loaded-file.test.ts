@@ -1,4 +1,5 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
+import type { MapProjection } from "@map-worker/toolkit";
 import { Web } from "@map-worker/toolkit/loading";
 import { wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -61,8 +62,8 @@ async function open(url = "https://a.example/a.shp", more: Partial<Shared> = {})
 }
 
 /** Has no degrees for some positions. */
-const withGap = ([x = 0, y = 0]: readonly number[]): number[] =>
-  x > 50 && x < 50.05 ? [NaN, NaN] : sinusoidal.forward([x, y]);
+const withGap: MapProjection["unproject"] = ({ x, y }) =>
+  x > 50 && x < 50.05 ? undefined : sinusoidal.unproject({ x, y });
 
 describe("a large shapefile on a server", () => {
   it("is opened with a few requests, and says what it is", async () => {
@@ -118,7 +119,7 @@ describe("a large shapefile on a server", () => {
     const files = served(original);
     files["a.prj"] = { bytes: new TextEncoder().encode(projected("Sinusoidal")) };
     const asked = serveRanges(files);
-    const { file, numbers } = await open(undefined, { projector: () => sinusoidal });
+    const { file, numbers } = await open(undefined, { projections: () => sinusoidal });
     expect(await numbers([49.9, 0, 51.1, 1])).toEqual([301, 302, 303]);
     const { length } = asked;
     // Nothing is there, so nothing is read.
@@ -137,7 +138,7 @@ describe("a large shapefile on a server", () => {
     files["a.prj"] = { bytes: new TextEncoder().encode(projected("Sinusoidal")) };
     serveRanges(files);
     const { file, numbers } = await open(undefined, {
-      projector: () => ({ ...sinusoidal, forward: withGap }),
+      projections: () => ({ ...sinusoidal, unproject: withGap }),
     });
     await numbers([49.9, 0, 51.1, 1]);
     expect(file.status).toMatchObject({ warnings: [expect.stringMatching(/converted/)] });
