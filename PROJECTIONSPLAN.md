@@ -104,7 +104,7 @@ Those that are open have what I recommend.
 1. **How an application names the systems: decided.** In one module, for all plugins, as [above](#goal). A new one is one more line there. The core stays without projections. The module is the one that `shapefile` has already for its files. The systems are known when the application starts.
 2. **What a line between two positions is: decided.** Straight in degrees, as GeoJSON defines it, so an edge along a parallel follows it and is a curve on a map of the pole. An area then covers the same places on every map. `EPSG:3857` stays as it is. Straight on the map would cover other places on each, and the shortest way over the earth is wrong for borders along a parallel.
 3. **Shapes at the edge of a projection: decided.** They are cut there, with `@mapez/geometry`, which is the first dependency of the toolkit. The same code is in four places today, and twice it is the same file. The first release does not wait for it, since the edge is seldom seen before a map shows most of the earth.
-4. **Past 180° in `EPSG:3857` and `EPSG:4326`: open.** They get it too. An image over the Pacific then has both sides, where one is empty today.
+4. **Past 180° in `EPSG:3857` and `EPSG:4326`: decided.** They get it too, with the same code. One image over the Pacific then has both sides, where one is empty today. Tiles of Leaflet never reach past 180°, so they stay as they are.
 5. **The outline at 180°: open.** It is left out where files only cut a shape there, on all maps where 180° is not the edge. The areas of `avwx` do that already.
 6. **The first release: decided.** 0.19.0 has all of [the systems above](#which-systems), after the third step. What is cut at the edge of a projection can come in 0.20.0.
 
