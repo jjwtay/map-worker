@@ -1,0 +1,85 @@
+# Design of `@map-worker/toolkit`
+
+Why the toolkit is as it is, and what was measured. [The README](README.md) says how to use it.
+
+## Why it is a package
+
+Seven layer plugins were made in a short time, and their common code was in `@map-worker/features` or there several times. Copies had begun to differ, such as in what a `fetcher` gets. So what a second plugin needs is here, once, and `features` is a plugin like the others.
+
+- **It has no dependencies.** The parsers for each format stay with their plugins.
+- **It knows no protocol,** as the plugins that use it.
+- **It is public,** so that plugins of others have the same.
+
+## Loading
+
+- **A `fetcher` gets every link** but those with `data:` and `blob:`, also those of the website of the page. An application may have reasons to see them all. A `proxy` does not get these, since it is only there for other websites.
+- **A `fetcher` is a module,** since a function cannot be sent to a worker, but a worker can import a file.
+- **What arrives is drawn together:** the first at once, and then after a pause that grows from a quarter of a second to one second, and is at least as long as the drawing took. A view of a photo that is split into KML files needed 141 of them. It was there after 8.1 seconds and 252 images, and without the pause after 22.8 seconds and 2,111 images.
+- **`load` adds all or nothing** in every plugin, and `FileStatus` is the same for all.
+
+## Data that is loaded again
+
+- **`LiveLayers` is an object that a plugin uses, and no base class.** What weather and alerts load is too different to share.
+- **Old data stays when loading fails,** with a status that says since when it is old. Old weather must not look like new weather.
+- **What is over goes away with a timer,** and needs no download.
+
+## Symbols and texts
+
+- **Symbols are plain data:** paths and texts, with their places. No browser can draw SVG in a worker: `createImageBitmap` refused it in Chromium, Firefox and WebKit, and there is no `Image` and no `DOMParser`.
+- **Which symbols and texts are drawn must not depend on the image,** or one at the edge of a tile is in one and not in the tile beside it. So they are chosen once for all of the layer, for each scale.
+- **The order is fixed,** by what is preferred and then by name, so that new data does not show others.
+- **There is one way to place texts:** collect them, find their places, draw. 3,000 texts of areas take 5 ms in Node.js, where the older code took 16.
+
+## Shapes with many positions
+
+`visibleWkb` leaves out what cannot be seen: positions that are less than half a pixel from the one before, and most of what is outside of the image. A large shape is cut into pieces of 128 positions, each with its box, so that not every position has to be looked at.
+
+- **Most of the time goes into the canvas,** so it has to be done before that.
+- **The largest shape that was tried** has Europe, Asia and Africa in one ring of 1,160,926 positions. An image at zoom 14 needs 18,392 of them. Choosing them takes 0.2 ms, and making the pieces about 40, once.
+
+The [measurements of GPX](../gpx/DESIGN.md#drawing) and [of shapefiles](../shapefile/DESIGN.md#drawing) show what it does for whole images.
+
+## Projections
+
+- **One interface for whole positions.** On a map of a pole, x depends on the longitude and the latitude.
+- **`EPSG:3857` and `EPSG:4326` are built in.** All others come from a module of the application, with `@mapez/mapi-proj4`, so that nobody gets proj4js without needing it.
+- **It is tested with every map projection of proj4js,** in 40 definitions: there and back, and that a box has all in it that it should.
+- **A box is converted with positions all over it,** and not only along its edges, since a pole can be inside. It is made 1% larger for the curves between them.
+- **Lines are straight on the map** between two positions, and not in the system of the file.
+
+The layer plugins only offer the two that are built in so far. [The plan](../../PLAN.md) has the others.
+
+## Stores
+
+- **`MemoryStore` is what plugins draw from and WFS asks.** Each store has one owner, and all others go through the core. Two plugins with one store would not know when the other has changed it.
+- **Shapes leave a store as WKB,** for several boxes at once, since that is what drawing needs.
+- **KML was the trial** for files that are read in pieces and get new fields while they load: for 177,023 buildings, the store takes 1.4 seconds, or 2.3 with a field for each value, beside the 29 for reading the file.
+
+### Saving
+
+- **Everything stays in memory,** and IndexedDB is only read at the start. Each group of edits is one transaction there, and an edit is done when it is saved.
+- **One tab at a time.** Two would each have a copy, and not see the edits of the other.
+- **With 100,000 polygons** of 9 points, the first start takes 4.3 seconds in Chromium and 13.4 in Firefox, a later one 2.1 and 1.2. An edit takes 1 ms.
+
+### Spatial conditions
+
+- **They mean what they mean in PostGIS,** which gave the expected answers for the tests. So a database would give the same.
+- **What only touches** intersects, but is not `within`. There is no tolerance.
+- **Which side of a line a point is on is calculated exactly,** with more digits where the usual ones do not say. Otherwise neighbors that touch would sometimes overlap.
+- **Meters are on a sphere.** That is up to 0.5% off, and the ellipsoid would be slower and more code.
+- **No dependency.** JSTS and Turf have these tests, but work with objects and not with WKB.
+
+In a built application, with 100,000 polygons of 12 points, in milliseconds with the message to the worker and back. The area is a star with 50,000 positions:
+
+| Query                                 | Found  | Chromium | Firefox |
+| ------------------------------------- | ------ | -------- | ------- |
+| `intersects`, a circle of 0.1 degrees | 847    | 3        | 3       |
+| `intersects`, a circle of 0.4 degrees | 12,708 | 37       | 54      |
+| `intersects`, the area                | 32,546 | 216      | 338     |
+| `within`, the area                    | 24,885 | 358      | 592     |
+| `contains`, a point                   | 1      | 0.2      | under 1 |
+| `dwithin`, 10 km                      | 1,104  | 5        | 5       |
+
+An image waits about 5 ms in Chromium and 11 in Firefox while a long query runs. With the area, single ones waited up to 40 and 290.
+
+Not measured: WebKit, phones, and features that have many positions themselves.

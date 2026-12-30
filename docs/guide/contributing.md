@@ -5,6 +5,10 @@ in `docs/`. The conventions are in
 [AGENTS.md](https://github.com/jjwtay/map-worker/blob/main/AGENTS.md). In short, changes are
 test-driven, strictly typed, linted with oxlint and formatted with oxfmt.
 
+Why a package is as it is, and what was measured, is in its `DESIGN.md`, such as
+[that of the core](https://github.com/jjwtay/map-worker/blob/main/packages/core/DESIGN.md).
+[PLAN.md](https://github.com/jjwtay/map-worker/blob/main/PLAN.md) has what is still to come.
+
 ## Commands
 
 ```sh

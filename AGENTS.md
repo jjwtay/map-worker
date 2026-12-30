@@ -2,23 +2,25 @@
 
 ## Project Overview
 
-This repository houses `map-worker`: a map server that runs in a web worker, whose layers and protocols are plugins. [PLAN.md](PLAN.md) has what was agreed, and in which order it is built. Read it first.
+This repository houses `map-worker`: a map server that runs in a web worker, whose layers and protocols are plugins. [PLAN.md](PLAN.md) has what is ahead, and in which order it is built. [The design of the core](packages/core/DESIGN.md) has the idea of the whole. Read both first.
 
-- **`@map-worker/core`** (`packages/core`): the worker, with its plugins, drawing, cache and messages. It has no dependencies. [The plan of the first worker](packages/core/PLAN.md) has the reasons for its design.
+- **`@map-worker/core`** (`packages/core`): the worker, with its plugins, drawing, cache and messages. It has no dependencies.
 - **`@map-worker/wms`** (`packages/wms`): WMS on the core. It uses the types of [wms-ts](https://github.com/jjwtay/wms-ts).
 - **`@map-worker/xyz`** (`packages/xyz`): XYZ tiles on the core, with the grids of [wmts-ts](https://github.com/jjwtay/wmts-ts).
 - **`@map-worker/wmts`** (`packages/wmts`): WMTS on the core, with the grids, types and capabilities of wmts-ts.
 - **`@map-worker/view`** (`packages/view`): images of a whole 3D view on the core, for the camera of any globe. It has no dependencies.
 - **`@map-worker/wfs`** (`packages/wfs`): WFS on the core: the features of layers, as typed objects without XML. It has no dependencies.
 - **`@map-worker/toolkit`** (`packages/toolkit`): what the layer plugins have in common: drawing, stores for features, loading files, and data that is loaded again. It has no dependencies.
-- **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features, with the toolkit. [WFSPLAN.md](WFSPLAN.md) has its plan, with WFS and the stores for databases.
-- **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts). [KMLPLAN.md](KMLPLAN.md) has its plan.
-- **`@map-worker/avwx`** (`packages/avwx`): a layer plugin that loads and draws the weather for aviation, with [avwx-ts](https://github.com/jjwtay/avwx-ts). [AVWXPLAN.md](AVWXPLAN.md) has its plan.
-- **`@map-worker/shapefile`** (`packages/shapefile`): a layer plugin that reads and draws shapefiles, with [shapefile-ts](https://github.com/jjwtay/shapefile-ts). [SHAPEFILEPLAN.md](SHAPEFILEPLAN.md) has its plan.
-- **`@map-worker/cap-alerts`** (`packages/cap-alerts`): a layer plugin that loads and draws public alerts, such as weather warnings, with [cap-alerts-ts](https://github.com/jjwtay/cap-alerts-ts). [CAPPLAN.md](CAPPLAN.md) has its plan.
-- **`@map-worker/gpx`** (`packages/gpx`): a layer plugin that reads and draws GPX files, with [gpx-ts](https://github.com/jjwtay/gpx-ts). [GPXPLAN.md](GPXPLAN.md) has its plan.
-- **`@map-worker/aixm`** (`packages/aixm`): a layer plugin that reads aeronautical data in AIXM and draws it as charts do, with [aixm-ts](https://github.com/jjwtay/aixm-ts). [AIXMPLAN.md](AIXMPLAN.md) has its plan.
-- **`@map-worker/sld`** (`packages/sld`): turns map styles in SLD into the styles of layers, on the page, with [sld-ts](https://github.com/jjwtay/sld-ts). [SLDPLAN.md](SLDPLAN.md) has its plan.
+- **`@map-worker/features`** (`packages/features`): a layer plugin that stores, draws and edits vector features, with the toolkit.
+- **`@map-worker/kml`** (`packages/kml`): a layer plugin that reads and draws KML and KMZ files, with [kml-ts](https://github.com/jjwtay/kml-ts).
+- **`@map-worker/avwx`** (`packages/avwx`): a layer plugin that loads and draws the weather for aviation, with [avwx-ts](https://github.com/jjwtay/avwx-ts).
+- **`@map-worker/shapefile`** (`packages/shapefile`): a layer plugin that reads and draws shapefiles, with [shapefile-ts](https://github.com/jjwtay/shapefile-ts).
+- **`@map-worker/cap-alerts`** (`packages/cap-alerts`): a layer plugin that loads and draws public alerts, such as weather warnings, with [cap-alerts-ts](https://github.com/jjwtay/cap-alerts-ts).
+- **`@map-worker/gpx`** (`packages/gpx`): a layer plugin that reads and draws GPX files, with [gpx-ts](https://github.com/jjwtay/gpx-ts).
+- **`@map-worker/aixm`** (`packages/aixm`): a layer plugin that reads aeronautical data in AIXM and draws it as charts do, with [aixm-ts](https://github.com/jjwtay/aixm-ts).
+- **`@map-worker/sld`** (`packages/sld`): turns map styles in SLD into the styles of layers, on the page, with [sld-ts](https://github.com/jjwtay/sld-ts).
+
+Each package has a `README.md`, which says how to use it, and most have a `DESIGN.md`, which says why it is as it is and what was measured. Read that before you change the package. What there is to say about `wms`, `xyz` and `wmts` is in that of the core.
 
 A package that does nothing yet is `private`. The change that implements it removes that, adds it to `docs/scripts/api/packages.ts`, and gives it a page in `docs/packages/`.
 
@@ -63,12 +65,12 @@ A package that does nothing yet is `private`. The change that implements it remo
 ├── examples/shared/          # What the demos share: helpers for the page, styles, and settings for Vite. No package
 ├── docs/                     # The documentation site. `docs/scripts/` writes its API reference
 ├── scripts/                  # Repository tooling, with tests
-├── PLAN.md                   # What was agreed, and the order of the work
+├── PLAN.md                   # What is ahead, and the order of the work
 └── AGENTS.md
 ```
 
 - **All Packages in `packages/*`:** Do not place source packages at the repository root.
-- **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `toolkit`, `features`, the stores for databases of [WFSPLAN.md](WFSPLAN.md), `kml`, `avwx`, `shapefile`, `cap-alerts`, `gpx`, `aixm` and `sld`. No others unless explicitly requested.
+- **Few, Cohesive Packages:** One for the core and one for each protocol. The agreed exceptions are `toolkit`, `features`, the [stores for databases](PLAN.md#on-hold-stores-for-databases), `kml`, `avwx`, `shapefile`, `cap-alerts`, `gpx`, `aixm` and `sld`. No others unless explicitly requested.
 - **Small Files:** Each file holds a single idea or feature, or a small group of related ones. At most 250 lines of code, without comments and empty lines, is a goal and no rule: look at it when you clean up, and split a file where it has two ideas, not where it is long.
 - **Public Entry Points:** Re-export all public APIs explicitly from the entry points. No deep imports across packages.
 - **No Circular Dependencies:** Neither within a package nor between packages.
@@ -99,6 +101,7 @@ Every feature, bug fix, or refactor **must** follow the **Red-Green-Refactor** c
 
 - **Doc Comments on Every Export** of an entry point: `npm run docs:api` fails without one. The API reference comes from them, and `docs/api/` is never edited.
 - **Package Pages Are READMEs.** Guides are in `docs/guide/`. Try the code of a guide in a real application, built and in development, when you change it.
+- **Plans Become Designs:** `PLAN.md` has only what is ahead. A large feature can have a plan of its own while it is built. The change that finishes it puts what was decided, why, and what was measured into the `DESIGN.md` of the package, in short, and deletes the plan.
 - **A New Entry Point** goes into `docs/scripts/api/packages.ts`. A test checks it.
 
 ## Before Every Push
