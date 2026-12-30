@@ -9,7 +9,7 @@ import {
 } from "@kml-ts/parser";
 import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
 import { yieldToMessages } from "@map-worker/core/plugin";
-import { bytesOf, openSource, TooLarge, type Web } from "@map-worker/toolkit/loading";
+import { bytesOf, isZip, openSource, TooLarge, type Web } from "@map-worker/toolkit/loading";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
 import type { KmlLayer } from "../types.js";
@@ -41,11 +41,6 @@ function childrenOf(feature: KmlFeature): readonly KmlFeature[] | undefined {
 /** A folder that goes on in the next piece is there again, as another object with the same name. */
 function goesOn(before: KmlFeature, now: KmlFeature): boolean {
   return before.kind === now.kind && before.name === now.name && before.id === now.id;
-}
-
-/** Whether these are the first bytes of a zip archive. Names can be wrong. */
-function isZip(start: Uint8Array): boolean {
-  return [0x50, 0x4b, 3, 4].every((byte, index) => start[index] === byte);
 }
 
 export class KmlReader<Node> {

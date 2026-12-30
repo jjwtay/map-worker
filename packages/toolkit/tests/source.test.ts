@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 
-import { bytesOf, openSource, Web } from "@map-worker/toolkit/loading";
+import { bytesOf, isZip, openSource, Web } from "@map-worker/toolkit/loading";
+import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TEXT = "<gpx>".repeat(20_000);
@@ -92,5 +93,16 @@ describe("openSource", () => {
     };
     await expect(reading()).rejects.toThrow(/abort/i);
     expect(cancel).toHaveBeenCalled();
+  });
+});
+
+const startOf = async (data: Blob) => (await openSource(data, new Web(), { signal })).start;
+
+describe("isZip", () => {
+  it("knows a zip by its first bytes, and not by its name", async () => {
+    const zip = zipSync({ "a.xml": strToU8("<a/>") }).slice();
+    expect(isZip(await startOf(new File([zip], "a.xml")))).toBe(true);
+    expect(isZip(await startOf(new File(["<a/>"], "a.zip")))).toBe(false);
+    expect(isZip(new Uint8Array([0x50, 0x4b]))).toBe(false);
   });
 });
