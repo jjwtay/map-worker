@@ -5,14 +5,10 @@
 import type { AixmDocument } from "@aixm-ts/parser";
 import { Pace } from "@map-worker/toolkit/loading";
 
-import { type Converted, type Item, type Joined, keyOf, type Member } from "./items.js";
-import { type Piece, reread, textOf } from "./pieces.js";
+import type { Converted, Item } from "./items.js";
+import { type Joined, keyOf, type Member } from "./members.js";
+import { type ArchiveFile, type Piece, reread, textOf } from "./pieces.js";
 import { ALWAYS, overlap } from "./stretch.js";
-
-/** What the archive has to know of a file. */
-export interface ArchiveFile {
-  readonly id: string;
-}
 
 /** Where a member of a feature is. */
 interface Place {

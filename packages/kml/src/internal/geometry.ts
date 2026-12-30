@@ -2,7 +2,7 @@
 import type { toGeoJson } from "@kml-ts/geojson";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
-import type { ShapeKind } from "./looks.js";
+import type { ShapeKind } from "./kml-style.js";
 
 /** A geometry of GeoJSON, also a collection of several. */
 export type Geometry = NonNullable<ReturnType<typeof toGeoJson>["features"][number]["geometry"]>;

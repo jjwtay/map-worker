@@ -1,5 +1,5 @@
 /** The icon of a point: which image it has, and how that is placed. */
-import type { KmlStyle } from "./looks.js";
+import type { KmlStyle } from "./kml-style.js";
 
 type IconStyle = NonNullable<KmlStyle["IconStyle"]>;
 

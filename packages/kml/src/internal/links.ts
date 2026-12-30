@@ -1,52 +1,16 @@
 /** The network links of a file: how far each is, and which are loaded next, or again. */
-import type { KmlNode } from "../types.js";
 import { type Activity, regionFor } from "./activity.js";
 import { Archives } from "./archives.js";
-import type { Origin } from "./origin.js";
+import { addressOf, type Link, newLink, type NewLink } from "./link.js";
+import { LinkPlaces } from "./link-places.js";
+import { LinkQueue } from "./link-queue.js";
 import { NotFollowed } from "./origin.js";
+import { type Control, delayOf } from "./refresh-times.js";
 import { isIn, type View } from "./region.js";
-import { type Control, delayOf, type Refresh } from "./refresh-times.js";
-import { isOn, type TreeNode } from "./tree.js";
+import { isOn, type TreeNode } from "./tree-node.js";
 
-export type LinkState = NonNullable<KmlNode["link"]>;
-
-/** A link as it is in its document. */
-export interface NewLink {
-  readonly href: string;
-  /** The document that has the link. */
-  readonly origin: Origin;
-  readonly refresh: Refresh | undefined;
-}
-
-export interface Link {
-  readonly node: TreeNode;
-  from: NewLink;
-  state: LinkState;
-  control: Control;
-  /** Whether it is to be loaded once more, as soon as it is shown. */
-  isDue: boolean;
-  /** Whether it is loading, or waits for others that are. */
-  isBusy: boolean;
-  timer: ReturnType<typeof setTimeout> | undefined;
-  /** For one with a region: when an image last had it, in milliseconds since 1970. */
-  used: number;
-  /** The same for an image that somebody has asked for, and not one that is drawn ahead. */
-  seen: number;
-  readonly stopping: AbortController;
-}
-
-/** How many are loaded at the same time. */
-const AT_ONCE = 4;
-/** Whether a link is to be loaded before another one: those on the map are, and then the newest. */
-const isBefore = (a: Link, b: Link): boolean =>
-  a.seen === b.seen ? a.used > b.used : a.seen > b.seen;
 /** How many there can be for one file, so that a strange one cannot load without end. */
 const MOST_FILES = 100;
-
-/** How many with a region are kept at the same time. The largest screens need about 700. */
-const MOST_WITH_REGION = 1000;
-/** How long one of them is kept at least after the last image that had it, in milliseconds. */
-const KEPT_FOR = 10_000;
 
 /** What the links need of the file that has them. */
 export interface LinkHooks {
@@ -65,28 +29,17 @@ export interface LinkHooks {
   readonly drop: (links: readonly Link[]) => Promise<void>;
 }
 
-const addressOf = ({ href, origin }: NewLink): string => origin.resolve(href);
-
-/** Whether two links lead to the same file. */
-export function isSame(a: NewLink, b: NewLink): boolean {
-  return addressOf(a) === addressOf(b);
-}
-
 export class Links {
   readonly #links = new Map<TreeNode, Link>();
-  readonly #queue: Link[] = [];
   /** Those that were begun, also when they failed. */
   readonly #begun = new Set<Link>();
-  #running = 0;
-  /** Those with a region that have a place, the first that got one first. */
-  readonly #kept = new Set<Link>();
-  /** Those that an image needs, but for which there is no place. */
-  readonly #left = new Set<Link>();
-  #leftTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #queue = new LinkQueue(async (link, ended) => this.#load(link, ended));
+  readonly #places: LinkPlaces;
   readonly #hooks: LinkHooks;
 
   constructor(hooks: LinkHooks) {
     this.#hooks = hooks;
+    this.#places = new LinkPlaces(hooks.look);
   }
 
   /** All of them, whatever their state. */
@@ -95,18 +48,7 @@ export class Links {
   }
 
   add(node: TreeNode, from: NewLink): void {
-    this.#links.set(node, {
-      node,
-      from,
-      state: { type: "waiting" },
-      control: {},
-      isDue: true,
-      isBusy: false,
-      timer: undefined,
-      used: 0,
-      seen: 0,
-      stopping: new AbortController(),
-    });
+    this.#links.set(node, newLink(node, from));
   }
 
   get(node: TreeNode): Link | undefined {
@@ -131,13 +73,12 @@ export class Links {
       clearTimeout(link.timer);
       this.#links.delete(node);
       this.#begun.delete(link);
-      this.#kept.delete(link);
-      this.#left.delete(link);
+      this.#places.remove(link);
     }
   }
 
   stop(): void {
-    clearTimeout(this.#leftTimer);
+    this.#places.stop();
     for (const node of this.#links.keys()) {
       this.remove(node);
     }
@@ -202,13 +143,10 @@ export class Links {
     const dropped: Link[] = [];
     for (const link of links.filter(({ node, isBusy }) => !isBusy && isOn(node))) {
       if (regionFor(link.node) !== undefined) {
-        if (!this.#kept.has(link) && !this.#makeRoom(dropped)) {
+        if (!this.#places.take(link, dropped)) {
           // It is still to be loaded, so a later image can have it.
-          this.#lookLater(link);
           continue;
         }
-        this.#kept.add(link);
-        this.#left.delete(link);
       } else if (this.#begun.size >= MOST_FILES && !this.#begun.has(link)) {
         const message = `There are ${MOST_FILES} linked files already, which is the most`;
         link.state = { type: "failed", message };
@@ -227,7 +165,7 @@ export class Links {
         link.state = { type: "loading" };
         isOther = true;
       }
-      this.#queue.push(link);
+      this.#queue.add(link);
     }
     if (dropped.length > 0) {
       void this.#drop(dropped);
@@ -235,29 +173,7 @@ export class Links {
     if (isOther) {
       this.#hooks.changed();
     }
-    this.#next();
-  }
-
-  /** Makes a place for one with a region, when there is none. Says whether there is one now. */
-  #makeRoom(dropped: Link[]): boolean {
-    if (this.#kept.size < MOST_WITH_REGION) {
-      return true;
-    }
-    const before = Date.now() - KEPT_FOR;
-    let oldest: Link | undefined;
-    for (const link of this.#kept) {
-      // Of those that are as old, the last goes first, since it can be in one of the others.
-      if (!link.isBusy && link.used <= Math.min(before, oldest?.used ?? before)) {
-        oldest = link;
-      }
-    }
-    if (oldest === undefined) {
-      return false;
-    }
-    this.#kept.delete(oldest);
-    oldest.isBusy = true;
-    dropped.push(oldest);
-    return true;
+    this.#queue.next();
   }
 
   async #drop(links: readonly Link[]): Promise<void> {
@@ -281,47 +197,7 @@ export class Links {
     }
   }
 
-  /** Looks once more after some time, when others may have made place. */
-  #lookLater(link: Link): void {
-    this.#left.add(link);
-    this.#leftTimer ??= setTimeout(() => {
-      this.#leftTimer = undefined;
-      const left = [...this.#left];
-      this.#left.clear();
-      if (left.length > 0) {
-        this.#hooks.look(left);
-      }
-    }, KEPT_FOR);
-  }
-
-  #next(): void {
-    while (this.#running < AT_ONCE) {
-      const link = this.#takeNext();
-      if (link === undefined) {
-        return;
-      }
-      if (!link.stopping.signal.aborted) {
-        this.#running += 1;
-        void this.#run(link);
-      }
-    }
-  }
-
-  /** The map can have moved on, so of those with a region the one that it needed last is first. */
-  #takeNext(): Link | undefined {
-    const next =
-      this.#queue.find(({ node }) => regionFor(node) === undefined) ??
-      this.#queue.reduce<Link | undefined>(
-        (best, link) => (best === undefined || isBefore(link, best) ? link : best),
-        undefined,
-      );
-    if (next !== undefined) {
-      this.#queue.splice(this.#queue.indexOf(next), 1);
-    }
-    return next;
-  }
-
-  async #run(link: Link): Promise<void> {
+  async #load(link: Link, ended: () => void): Promise<void> {
     const { signal } = link.stopping;
     const before = link.state;
     let hasFailed = false;
@@ -340,7 +216,7 @@ export class Links {
         link.from = { ...link.from, refresh: undefined };
       }
     }
-    this.#running -= 1;
+    ended();
     link.isBusy = false;
     if (!signal.aborted) {
       this.#wait(link, hasFailed);
@@ -349,7 +225,6 @@ export class Links {
       this.#hooks.changed(hasFailed && isRefresh ? undefined : link, isRefresh);
       this.startShown();
     }
-    this.#next();
   }
 
   /** Loads a link again after some time, when it is one that refreshes. */

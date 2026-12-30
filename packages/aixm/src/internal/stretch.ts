@@ -1,7 +1,7 @@
 /** From when to when the state of a feature is the same. */
 import { timeSlicesAt } from "@aixm-ts/parser/features";
 
-import type { Member } from "./items.js";
+import type { Member } from "./members.js";
 
 /** From `from` on, and up to but without `until`, in milliseconds. */
 export interface Stretch {

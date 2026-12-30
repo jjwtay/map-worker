@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { allIn, KmlTree } from "../src/internal/tree.ts";
+import { allIn } from "../src/internal/tree-node.ts";
+import { KmlTree } from "../src/internal/tree.ts";
 
 /** A file with the folder `a` (two areas), the folder `b` (a line in `c`), and a point. */
 function example() {

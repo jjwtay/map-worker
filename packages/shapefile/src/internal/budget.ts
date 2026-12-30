@@ -1,9 +1,22 @@
 /** How much of the shapes of large files stays in memory, for all layers together. */
-import type { ShapeCache } from "./shape-cache.js";
+
+/** Something that keeps shapes in memory, and can let go of them one by one. */
+export interface Spender {
+  readonly bytes: number;
+  /** Whether something is being read that relies on what it has. */
+  readonly isBusy: boolean;
+  readonly entries: () => Iterable<{
+    readonly number: number;
+    readonly bytes: number;
+    /** When it was used, as {@link Budget.now} says. */
+    readonly used: number;
+  }>;
+  readonly delete: (number: number) => void;
+}
 
 export class Budget {
   readonly #limit: number;
-  readonly #caches = new Set<ShapeCache>();
+  readonly #caches = new Set<Spender>();
   #clock = 0;
 
   /** @param limit - In bytes. */
@@ -11,11 +24,11 @@ export class Budget {
     this.#limit = limit;
   }
 
-  add(cache: ShapeCache): void {
+  add(cache: Spender): void {
     this.#caches.add(cache);
   }
 
-  delete(cache: ShapeCache): void {
+  delete(cache: Spender): void {
     this.#caches.delete(cache);
   }
 

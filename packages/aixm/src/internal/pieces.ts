@@ -2,7 +2,10 @@
 import { type AixmDocument, parseAixm, parseAixmStream } from "@aixm-ts/parser";
 import { saxAdapter } from "@xmlez/adapter-sax";
 
-import type { ArchiveFile } from "./archive.js";
+/** What the archive has to know of a file. */
+export interface ArchiveFile {
+  readonly id: string;
+}
 
 /** A part of a file, which is a small message. Its text needs far less memory than its objects. */
 export interface Piece {

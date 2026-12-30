@@ -1,11 +1,11 @@
 /** Makes what is drawn and found of a feature: one item for each of its geometries. */
 import { type AixmProperties, toGeoJson } from "@aixm-ts/geojson";
-import type { AixmDocument } from "@aixm-ts/parser";
 import type { ChartFeature } from "@aixm-ts/symbols";
 import type { FeatureGeometry } from "@map-worker/core/plugin";
 
 import { ownersOf } from "./owners.js";
 import { type Fields, valuesOf } from "./fields.js";
+import type { Joined } from "./members.js";
 import { type Stretch, stretchOf } from "./stretch.js";
 import { valueAt } from "./values.js";
 
@@ -26,19 +26,6 @@ export interface Item {
   readonly owners: readonly string[];
 }
 
-export type Member = AixmDocument["message"]["hasMember"][number];
-
-/** The members of one feature, and others that they can have links to. */
-export interface Joined {
-  readonly key: string;
-  /** The names of the files that the members are from, in the same order. */
-  readonly files: readonly string[];
-  /** What the members are read as, and the message around them. */
-  readonly document: AixmDocument;
-  readonly members: readonly Member[];
-  readonly others: readonly Member[];
-}
-
 export interface Converted {
   /** When all of this is the same. */
   readonly stretch: Stretch;
@@ -46,14 +33,6 @@ export interface Converted {
   readonly problems: number;
   /** The ids of geometries that there are links to, and that are not here. */
   readonly missing: readonly string[];
-}
-
-/** The same for all members of a feature, in all files. */
-export function keyOf(member: Member, file: string): string | undefined {
-  const feature = member.AbstractAIXMFeature;
-  return (
-    feature && (feature.identifier?.value.trim().toLowerCase() || `${file}#${feature.id ?? ""}`)
-  );
 }
 
 function linksOf(properties: AixmProperties): ChartFeature | undefined {

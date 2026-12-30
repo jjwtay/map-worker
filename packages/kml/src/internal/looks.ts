@@ -1,11 +1,9 @@
 /** Turns the styles of KML into looks to draw with, and keeps each look once. */
 import { type Look, lookOf } from "@map-worker/toolkit/drawing";
-import { parseColor, type KmlStyleResolver, type RgbaColor } from "@kml-ts/parser";
+import { parseColor, type RgbaColor } from "@kml-ts/parser";
 
 import { type Icon, iconOf } from "./icon.js";
-
-export type KmlStyle = ReturnType<KmlStyleResolver>["style"];
-export type ShapeKind = "area" | "line" | "point";
+import type { KmlStyle, ShapeKind } from "./kml-style.js";
 
 /** How many shades a random color can have, so that there are not as many looks as shapes. */
 const SHADES = 12;

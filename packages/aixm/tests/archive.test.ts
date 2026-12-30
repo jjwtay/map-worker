@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { Archive, type ArchiveFile } from "../src/internal/archive.ts";
+import { Archive } from "../src/internal/archive.ts";
 import { type Item, itemsOf } from "../src/internal/items.ts";
-import { readPieces } from "../src/internal/pieces.ts";
+import { type ArchiveFile, readPieces } from "../src/internal/pieces.ts";
 import {
   airspace,
   as52,

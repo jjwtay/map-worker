@@ -5,7 +5,8 @@ import { wktOfEpsg, writeShapefile } from "@shapefile-ts/parser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Budget } from "../src/internal/budget.ts";
-import { LoadedFile, type Shared } from "../src/internal/loaded-file.ts";
+import { LoadedFile } from "../src/internal/loaded-file.ts";
+import type { Shared } from "../src/internal/open-file.ts";
 import { projected, sinusoidal } from "./projections.ts";
 import { type Served, serveRanges } from "./range-server.ts";
 
