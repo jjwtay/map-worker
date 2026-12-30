@@ -162,6 +162,43 @@ describe("the layers of the plugin", () => {
     }
   });
 
+  it("are drawn on other maps of mercator, once over 180 degrees", async () => {
+    const worker = new MapWorker();
+    onTestFinished(() => worker.close());
+    const projections = new URL("./plugins/mercators.ts", here).href;
+    const data = collection(
+      box("russia", 178, 59.5, 180, 60.5),
+      box("alaska", -180, 59.5, -178, 60.5),
+    );
+    const layers = [{ name: "zones", data, style: { fill: "#ff000080", stroke: "none" } }];
+    const client = await worker.addProtocol(wms());
+    await client.addLayers(await worker.use(features({ url, layers, projections })));
+    // 60 degrees north, which is 37 kilometers further north on the sphere of web mercator.
+    const north = 8_362_698;
+    for (const [crs, middle] of [
+      ["EPSG:3395", 180 * DEGREE],
+      ["EPSG:3395", -180 * DEGREE],
+      ["EPSG:3832", 30 * DEGREE],
+    ] as const) {
+      const [x, y] = [4 * DEGREE, 2 * DEGREE];
+      const bbox = [middle - x, north - y, middle + x, north + y] as const;
+      const view = { ...map("zones"), crs, bbox, width: 80 };
+      const at = await pixels((await client.getMap(view)).image);
+      expect([at(10, 20), at(70, 20)]).toEqual([CLEAR, CLEAR]);
+      // Those 37 kilometers are more than three pixels.
+      expect([at(25, 8), at(25, 32)]).toEqual([CLEAR, CLEAR]);
+      expect([at(25, 12)[3], at(25, 28)[3]]).toEqual([128, 128]);
+      expect([at(25, 20)[3], at(55, 20)[3]]).toEqual([128, 128]);
+      const click = async (i: number) => {
+        const infoFormat = "application/geo+json";
+        const { answers } = await client.getFeatureInfo({ ...view, i, j: 20, infoFormat });
+        return answers.map(({ content }) => content);
+      };
+      expect(await click(25)).toMatchObject([{ features: [{ id: "russia" }] }]);
+      expect(await click(55)).toMatchObject([{ features: [{ id: "alaska" }] }]);
+    }
+  });
+
   it("say their systems in the capabilities, and WMTS has a grid for each", async () => {
     const worker = new MapWorker();
     onTestFinished(() => worker.close());

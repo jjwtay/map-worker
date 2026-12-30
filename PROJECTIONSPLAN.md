@@ -110,7 +110,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 
 ## Order
 
-1. **The option, other Mercator maps, and what is past 180°.**
+1. **The option, other Mercator maps, and what is past 180°.** Built: [the guide](docs/guide/projections.md) has how it is used, and [the design of the toolkit](packages/toolkit/DESIGN.md#past-180-degrees) why it is so.
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions.
 3. **Images on the ground in `kml`,** and outdated images by system.
 4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs [the definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4`, and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts`. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.

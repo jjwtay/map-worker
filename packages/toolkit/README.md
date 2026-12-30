@@ -36,7 +36,7 @@ const plugin = {
 ```
 
 - **`NamedLayers`** finds layers by their names. A name that it does not know is the error `LayerNotDefined`, and one that is there already is `DuplicateLayer`, as the core has them. `addAll` adds a list, or none of it when that fails, also when another plugin has one of the names.
-- **`mapLayer`** says that the layer can be drawn in `DRAWABLE_CRSS` and clicked.
+- **`mapLayer`** says that the layer can be drawn in `DRAWABLE_CRSS` and clicked. `crs` gives it [other systems](#other-coordinate-systems).
 - **`readableFeatures`** gives protocols such as WFS the features of a store, which they cannot change.
 
 ## Stores
@@ -126,7 +126,46 @@ return drawShapes(shapes, [lookOf({ fill: "white" })], view, signal);
 - **`projectionOf`** gives the projection of a view: its own, or the one that is built in. `toDegrees` and `fromDegrees` convert boxes with it, whose edges can be curves, so the new box is around all of the old one.
 - **`pixelsOf`** gives the function from a longitude and latitude to the pixel of an image.
 - **`importProjections`** of `@map-worker/toolkit/loading` loads the module of an application, of the type `Projections`.
+- **`isRepeated`** of a projection says whether its map shows the world again and again, as web mercator does.
 - **Lines are straight on the map** between two positions, so give long ones more positions. What goes over the edge of such a map is not cut there yet.
+
+For a plugin, `MapSystems` does all of this with the option `projections`. It is the URL of [a module of the application](https://jjwtay.github.io/map-worker/guide/projections) that also lists the systems:
+
+```ts
+import { mapLayer, MapSystems } from "@map-worker/toolkit/drawing";
+
+let systems = new MapSystems();
+
+const plugin = {
+  init: async () => {
+    systems = await MapSystems.open(options.projections);
+  },
+  layers: () => [mapLayer({ name: "towns", title: "Towns", crs: systems.names })],
+  render: async (request, signal) => drawTowns(systems.viewOf(request), signal),
+};
+```
+
+- **`open`** fails with the name of a system that the module lists but does not know.
+- **`viewOf`** gives a request together with its `projection`.
+
+### Past 180 degrees
+
+An image of web mercator from 170 to 190 degrees shows the world twice. `drawWorlds` draws each copy, and `idsInWorlds` finds what is at a click in any of them. Mostly there is only one, and then they cost nothing:
+
+```ts
+import { drawWorlds, idsInWorlds } from "@map-worker/toolkit/drawing";
+
+render: async (request, signal) =>
+  drawWorlds(systems.viewOf(request), async (view) => drawTowns(view, signal)),
+featureInfo: async (request, signal) => {
+  const view = systems.viewOf(request);
+  const ids = await idsInWorlds(view, request.featureCount, async (world) => townsAt(world, signal));
+  return foundFeatures(store, "towns", ids);
+},
+```
+
+- **`view.world.isFirst`** is for what is in both copies, such as a line over 180 degrees. Only the first one that asks for it gets `true`, and draws it. `visibleWkb` does that by itself for shapes with `canCrossSeam`.
+- **`OutdatedAreas`** gives the areas for `invalidate` when something has changed, in all copies of the world that were drawn. Call `drawn` with each request, and `of` with the box of the change and how far it reaches in pixels.
 
 ### Shapes with many positions
 
@@ -320,10 +359,14 @@ feed.start();
 `LiveLayers` holds all of these layers, and does what a plugin has to do with them. It is an object that the plugin uses, and not a class to extend:
 
 ```ts
+import { MapSystems } from "@map-worker/toolkit/drawing";
 import { LiveLayers, refreshTime } from "@map-worker/toolkit/live";
 
 const everyMs = refreshTime(options.refreshMinutes ?? 5);
-const layers = new LiveLayers(options.layers.map((source) => new WarningLayer(source, everyMs)));
+const layers = new LiveLayers(
+  options.layers.map((source) => new WarningLayer(source, everyMs)),
+  await MapSystems.open(options.projections),
+);
 layers.start();
 
 const plugin = {
@@ -336,6 +379,7 @@ const plugin = {
 };
 ```
 
+- **The systems** that the layers can be drawn in are the second argument, and can be left out: see [other coordinate systems](#other-coordinate-systems).
 - **What a layer needs for it** is in the type `LiveLayer`: `start`, `stop` and `refresh`, such as those of its `Feed`, and `render`, `idsAt` and its `store`.
 - **`refreshTime`** checks an option in minutes, which has to be 1 at the least.
 

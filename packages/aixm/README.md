@@ -78,6 +78,7 @@ await data.request({ type: "date" }); // Now, and later what is now then.
 ## Layers
 
 - **`types`** are the names of features in AIXM. Without them, a layer has all.
+- **Layers can be drawn** in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 - **`maxScaleDenominators`** says from which scale a type is drawn, such as `{ VerticalStructure: 1_000_000 }`. Without it, airspaces are drawn at every scale, and what is on the ground of an airport only from close.
 - **`colors`** replaces those of the charts, such as `{ lines: "#a21caf" }`.
 - **The symbols are those of Annex 4 of ICAO,** as [`@aixm-ts/symbols`](https://jjwtay.github.io/aixm-ts/guide/symbols) draws them. Types that charts have no symbol for, such as markings on the ground, are not drawn, but WFS has them.

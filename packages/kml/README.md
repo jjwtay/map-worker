@@ -41,7 +41,9 @@ await client.addLayers(storms);
 - Ground overlays, also turned, with four corners, or over the antimeridian.
 - What is hidden in the file is hidden at first, and can be shown.
 
-It does not draw labels, heights, 3D models, tours, and overlays of the screen. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+It does not draw labels, heights, 3D models, tours, and overlays of the screen.
+
+Layers can be drawn in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 
 ## Files
 

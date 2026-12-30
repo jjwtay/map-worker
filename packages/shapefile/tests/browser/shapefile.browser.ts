@@ -63,11 +63,12 @@ async function start(layers: readonly ShapefileLayer[] = [], more: Partial<Shape
     context?.drawImage(image, 0, 0);
     return (x: number, y: number) => [...(context?.getImageData(x, y, 1, 1).data ?? [])];
   };
-  const click = async (i: number, j: number, featureCount = 9) => {
+  const click = async (i: number, j: number, featureCount = 9, other: object = {}) => {
     const infoFormat = "application/geo+json" as const;
     const { answers } = await maps.getFeatureInfo({
       layers: ["test"],
       ...view,
+      ...other,
       i,
       j,
       infoFormat,
@@ -494,6 +495,20 @@ describe("the shapefile plugin", () => {
       message: expect.stringMatching(/Bonne/),
     });
     expect(await click(50, 50)).toEqual([]);
+  });
+
+  it("draws what lies past 180 degrees, on both sides", async () => {
+    const { load, pixels, click } = await start();
+    await load(zipOf([area("a", square(-178, 0, 1)), area("b", square(178, 0, 1))]));
+    // From 175 to 185 degrees, and from there to the other side.
+    for (const west of [175, -185]) {
+      const bbox: BoundingBox = [west, -5, west + 10, 5];
+      const at = await pixels({ bbox });
+      expect([at(30, 50), at(70, 50)]).toEqual([RED, RED]);
+      expect([at(5, 50), at(50, 50), at(95, 50)]).toEqual([NOTHING, NOTHING, NOTHING]);
+      expect(await click(30, 50, 9, { bbox })).toMatchObject([{ properties: { NAME: "b" } }]);
+      expect(await click(70, 50, 9, { bbox })).toMatchObject([{ properties: { NAME: "a" } }]);
+    }
   });
 
   it("draws and finds in the systems of the application", async () => {

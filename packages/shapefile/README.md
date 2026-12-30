@@ -32,7 +32,7 @@ const client = await worker.addProtocol(wms());
 await client.addLayers(roads);
 ```
 
-**Each shapefile is one layer.** It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+**Each shapefile is one layer.** It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 
 ## Files
 
@@ -88,6 +88,9 @@ roads.on("message", ({ layer, status }) => {
 import { Proj4Projection } from "@mapez/mapi-proj4";
 import type { Projections } from "@map-worker/shapefile";
 
+// The systems that maps can have, beside web mercator and degrees. Files can have any.
+export const crs = ["EPSG:5041", "EPSG:5042"];
+
 const projections: Projections = (definition) => new Proj4Projection(definition);
 
 export default projections;
@@ -97,6 +100,7 @@ export default projections;
 shapefile({ url: "/shapefile.js", projections: "/projections.js" });
 ```
 
+- **`crs` is for the maps,** and not for the files. [The guide](https://jjwtay.github.io/map-worker/guide/projections) has more about it. It can be left out.
 - **It has to be a file of its own,** built as the plugin is, with `@mapez/mapi-proj4` in it.
 - **When it gives `undefined`,** it is as if there were none for that file.
 - **For formulas of your own,** give a `MapProjection`: the functions `project` and `unproject`.

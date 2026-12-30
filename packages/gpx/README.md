@@ -36,7 +36,7 @@ await client.addLayers(rides);
 
 - **A layer has any number of files.** To switch files on and off one by one, give each a layer of its own.
 - **GPX 1.0 and 1.1** can be read, also compressed with gzip, as the `.gpx.gz` of some exports.
-- **Layers can be drawn** in `EPSG:3857` and `EPSG:4326`.
+- **Layers can be drawn** in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 
 ## Files
 

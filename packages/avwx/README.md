@@ -38,7 +38,7 @@ await client.addLayers(weather);
 | `pirep`   | The turbulence, wind shear and icing that aircraft reported in the last 90 minutes or so |
 | `metar`   | The latest weather at some 5,000 airports                                                |
 
-`layers` has the names of products, or objects for another name or title: `{ product: "sigmet", name: "hazards", title: "Hazards" }`. It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in `EPSG:3857` and `EPSG:4326`.
+`layers` has the names of products, or objects for another name or title: `{ product: "sigmet", name: "hazards", title: "Hazards" }`. It knows no protocol, so XYZ and WMTS work as well. Layers can be drawn in web mercator and degrees, and with the option `projections` in [all systems that proj4 has](https://jjwtay.github.io/map-worker/guide/projections).
 
 ## Loading
 
