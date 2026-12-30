@@ -1,6 +1,6 @@
 # Plan: all projections
 
-Proposed on December 30, 2026. The [decisions](#decisions) are open and are discussed one by one. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#projections) what is there already.
+Agreed on December 30, 2026, with the [decisions](#decisions) and the [order](#order) below. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#projections) what is there already.
 
 ## Goal
 
@@ -83,6 +83,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 - **The option `projections`,** whose module lists the systems. Each layer has all of them, and so do the capabilities of WMS and WMTS. A system that the module does not know is an error when the plugin starts, with its name.
 - **Lines that bend.** A long line gets positions in between, only as many as can be seen, and none on maps where it stays straight.
 - **Which way north is** at a place on the map. The wind barbs of `avwx`, the holdings and localizers of `aixm` and the icons with a heading in `kml` turn by it. Texts stay upright.
+- **The outline at 180°,** which is left out where a file only cut a shape there. The inside is still filled.
 - **What is past 180°.** The stores are asked for the other side as well, and it is drawn a world further.
 - **Outdated images by system.** A change makes all images in other systems than `EPSG:3857` outdated today. That is right, but draws far too much again.
 
@@ -99,21 +100,19 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 
 ## Decisions
 
-Those that are open have what I recommend.
-
-1. **How an application names the systems: decided.** In one module, for all plugins, as [above](#goal). A new one is one more line there. The core stays without projections. The module is the one that `shapefile` has already for its files. The systems are known when the application starts.
-2. **What a line between two positions is: decided.** Straight in degrees, as GeoJSON defines it, so an edge along a parallel follows it and is a curve on a map of the pole. An area then covers the same places on every map. `EPSG:3857` stays as it is. Straight on the map would cover other places on each, and the shortest way over the earth is wrong for borders along a parallel.
-3. **Shapes at the edge of a projection: decided.** They are cut there, with `@mapez/geometry`, which is the first dependency of the toolkit. The same code is in four places today, and twice it is the same file. The first release does not wait for it, since the edge is seldom seen before a map shows most of the earth.
-4. **Past 180° in `EPSG:3857` and `EPSG:4326`: decided.** They get it too, with the same code. One image over the Pacific then has both sides, where one is empty today. Tiles of Leaflet never reach past 180°, so they stay as they are.
-5. **The outline at 180°: open.** It is left out where files only cut a shape there, on all maps where 180° is not the edge. The areas of `avwx` do that already.
-6. **The first release: decided.** 0.19.0 has all of [the systems above](#which-systems), after the third step. What is cut at the edge of a projection can come in 0.20.0.
+1. **How an application names the systems.** In one module, for all plugins, as [above](#goal). A new one is one more line there. The core stays without projections. The module is the one that `shapefile` has already for its files. The systems are known when the application starts.
+2. **What a line between two positions is.** Straight in degrees, as GeoJSON defines it, so an edge along a parallel follows it and is a curve on a map of the pole. An area then covers the same places on every map. `EPSG:3857` stays as it is. Straight on the map would cover other places on each, and the shortest way over the earth is wrong for borders along a parallel.
+3. **Shapes at the edge of a projection.** They are cut there, with `@mapez/geometry`, which is the first dependency of the toolkit. The same code is in four places today, and twice it is the same file. The first release does not wait for it, since the edge is seldom seen before a map shows most of the earth.
+4. **Past 180° in `EPSG:3857` and `EPSG:4326`.** They get it too, with the same code. One image over the Pacific then has both sides, where one is empty today. Tiles of Leaflet never reach past 180°, so they stay as they are.
+5. **The outline at 180°.** It is left out on all maps where the same shape goes on at the other side, since a file only cut it there. Leaflet repeats the world, so the line goes through Russia in `EPSG:3857` too. A border that ends at 180° stays. Files can have the cut a tiny bit beside it: Natural Earth has -179.99999999999991.
+6. **The first release.** 0.19.0 has all of [the systems above](#which-systems), after the third step. What is cut at the edge of a projection can come in 0.20.0.
 
 ## Order
 
 1. **The option, other Mercator maps, and what is past 180°.**
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions.
 3. **Images on the ground in `kml`,** and outdated images by system.
-4. **`@mapez/geometry`, the edges and the units** in MapEZ, and the tile grids in `wmts-ts`. They can be done at the same time as the steps before, in sessions there.
+4. **In the other repositories,** at the same time as the steps before, in sessions there. The first release needs the definitions and the units of `mapi-proj4`, and the tile grids of `wmts-ts`. `@mapez/geometry` and the edges can come after it.
 5. **Cutting at the edge,** which finishes all the others.
 6. **A demo with several maps,** such as the poles, with `@mapez/leaflet-proj4`. The guide, and a `DESIGN.md` in place of this plan.
 
@@ -122,7 +121,7 @@ Those that are open have what I recommend.
 - **Every projection of proj4js** in the 40 definitions that the toolkit is tested with: each position of a shape is where `mapi-proj4` puts it, and nothing is drawn beyond the edge.
 - **A direction** is right when the wind barb points to where a place in that direction is.
 - **Each plugin** in one map of a pole and one conic map, in Chromium, Firefox and WebKit, with clicks.
-- **The 610 images, clicks and legends of 0.17.0** stay the same, but for those past 180°.
+- **The 610 images, clicks and legends of 0.17.0** stay the same, but for what is past 180° and the outline there.
 - **Time:** the countries in each kind of map, against `EPSG:3857`.
 
 ## Later: adding a system while it runs
