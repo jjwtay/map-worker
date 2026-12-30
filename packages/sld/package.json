@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/sld",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Map styles in SLD for @map-worker/core: turns them into styles for the layers of @map-worker/features and @map-worker/shapefile.",
   "license": "MIT",
   "repository": {
@@ -32,14 +32,14 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@map-worker/toolkit": "^0.17.0",
+    "@map-worker/toolkit": "^0.18.0",
     "@sld-ts/evaluate": "^0.1.0",
     "@sld-ts/parser": "^0.1.0",
     "@xmlez/adapter": "^0.20.0",
     "@xmlez/adapter-sax": "^0.20.0"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.17.0"
+    "@map-worker/core": "^0.18.0"
   },
   "engines": {
     "node": ">=20"

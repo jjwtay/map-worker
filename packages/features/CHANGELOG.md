@@ -1,5 +1,42 @@
 # @map-worker/features
 
+## 0.18.0
+
+### Minor Changes
+
+- 74ab684: All layer plugins load files in the same way now, with `@map-worker/toolkit/loading`, which is new and can be used for plugins of your own.
+
+  - **There is one type `Fetcher`,** in place of `AixmFetcher`, `AvwxFetcher`, `CapAlertsFetcher`, `GpxFetcher`, `KmlFetcher` and `ShapefileFetcher`. Each package exports it.
+  - **A `fetcher` gets every link,** also those of the website of the page, but for `data:` and `blob:`. It also gets the `cache` that the download should use.
+  - **A `proxy` is not used for the website of the page itself.**
+  - **`cap-alerts` loads links that are relative to the feed.** They failed before.
+  - **`kml` unpacks files that are compressed with gzip.**
+  - **For plugins of your own,** `pixelBox`, `union` and `overlaps` of `@map-worker/toolkit/drawing` and `foundFeatures` of `@map-worker/toolkit/store` are new.
+
+- 15d03e9: What layer plugins have in common is now in a package of its own, `@map-worker/toolkit`: drawing, stores for features, and data that is loaded again. It was in `@map-worker/features`, so an import from `@map-worker/features/drawing`, `/store` or `/live` is now one from `@map-worker/toolkit/drawing`, `/store` or `/live`.
+
+  - **`SavedStore`** of `@map-worker/toolkit/store` is new: a store that saves every edit in the browser, for plugins of your own. `deleteSavedStore` deletes what it saved.
+  - **The types for styles,** such as `FeatureStyle` and `FeatureRule`, are in `@map-worker/toolkit`. `@map-worker/features` still has them too.
+
+### Patch Changes
+
+- be4bffe: Drawing goes through one interface for projections, which works for all kinds of maps, also for those with a pole in the middle. The maps look as before: `EPSG:3857` and `EPSG:4326` are still what the layer plugins offer.
+
+  - **`projections` of `shapefile()`** replaces `projector`. Its module gives projections, such as those of `@mapez/mapi-proj4`, in place of the functions of `proj4`: `(definition) => new Proj4Projection(definition)`. The types `Projections` and `MapProjection` replace `ShapefileProjector` and `ShapefileConversion`.
+  - **A position at exactly 180 degrees stays on its side** in files that are converted. It was moved to -180 before.
+  - **For plugins of your own,** `projectionFrom` of `@map-worker/toolkit/drawing` makes a projection for the new `projection` of a `DrawingView`, and all painters draw with it. `importProjections` of `@map-worker/toolkit/loading` loads the module of an application.
+  - **`Projection` has `project` and `unproject`** for whole positions, and `projectBox` and `unprojectBox`, in place of functions for x and y alone. `projectionOf` takes a view in place of a CRS, and `pixelsOf` gives one function for both coordinates.
+
+- Updated dependencies [74ab684]
+- Updated dependencies [7c6c624]
+- Updated dependencies [f31a52a]
+- Updated dependencies [be4bffe]
+- Updated dependencies [47de4f6]
+- Updated dependencies [23f98d8]
+- Updated dependencies [15d03e9]
+  - @map-worker/toolkit@0.18.0
+  - @map-worker/core@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes

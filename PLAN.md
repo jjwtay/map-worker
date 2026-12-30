@@ -4,13 +4,7 @@ What is ahead, and in which order. What is built is in the `README.md` of each p
 
 Smaller things are in [the issues](https://github.com/jjwtay/map-worker/issues).
 
-## Version 0.18.0
-
-Seven layer plugins were made in a short time, and nobody uses the packages yet. So what was there several times is put together, and what did not fit is changed. All of it is built: the package `@map-worker/toolkit`, one interface for projections, one way to place texts, and the same API in all layer plugins. `.changeset/` has the changes for applications.
-
-What is left is the release. `@map-worker/toolkit` is new on npm.
-
-## Then, in this order
+## The order
 
 ### 1. All projections of proj4js
 
