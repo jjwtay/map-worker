@@ -16,6 +16,15 @@ export interface FeaturesOptions {
    * @defaultValue None: edits are gone when the worker ends.
    */
   readonly persist?: string;
+  /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
 }
 
 /** The layer with a URL that the worker, whose own base is another one, can load. */
@@ -45,10 +54,17 @@ export function features({
   url,
   layers,
   persist,
+  projections,
 }: FeaturesOptions): ClientPlugin<PluginHandle<FeaturesContract>> {
   return async (worker) =>
     worker.addPlugin<FeaturesContract>({
       url,
-      options: { layers: layers.map(forWorker), ...(persist !== undefined && { persist }) },
+      options: {
+        layers: layers.map(forWorker),
+        ...(persist !== undefined && { persist }),
+        ...(projections !== undefined && {
+          projections: new URL(projections, document.baseURI).href,
+        }),
+      },
     });
 }

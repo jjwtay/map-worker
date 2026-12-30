@@ -1,9 +1,10 @@
 /** Draws a file, and finds what is at a pixel: its overlays, then its shapes, and icons on top. */
-import type { BoundingBox, InfoRequest, PluginImage, RenderRequest } from "@map-worker/core/plugin";
+import type { BoundingBox, InfoRequest, PluginImage } from "@map-worker/core/plugin";
 import {
   CLICK_TOLERANCE,
   drawShapes,
   pixelBox,
+  type ProjectedRequest,
   projectionOf,
   resolutionOf,
   shapesAt,
@@ -40,7 +41,7 @@ function split(
 }
 
 /** A box of an image in degrees, with a margin in pixels of the page. */
-const degreesOf = (request: RenderRequest, bbox: BoundingBox, margin: number): BoundingBox =>
+const degreesOf = (request: ProjectedRequest, bbox: BoundingBox, margin: number): BoundingBox =>
   toDegrees(projectionOf(request), bbox, margin * resolutionOf(request));
 
 /** An image that is there now is to be drawn, in an area or anywhere. */
@@ -54,7 +55,11 @@ export class FileDrawing {
   readonly images = new Images();
   readonly #stamps = new Stamps(this.images);
 
-  async draw(shown: FileOnMap, request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
+  async draw(
+    shown: FileOnMap,
+    request: ProjectedRequest,
+    signal: AbortSignal,
+  ): Promise<PluginImage> {
     const { file, reach } = shown;
     const { bbox, pixelRatio } = request;
     const view = viewOf(request);
@@ -80,7 +85,7 @@ export class FileDrawing {
   /** The ids of the features at a pixel, the topmost first. */
   async idsAt(
     shown: FileOnMap,
-    request: InfoRequest<"application/geo+json">,
+    request: InfoRequest<"application/geo+json"> & ProjectedRequest,
     signal: AbortSignal,
   ): Promise<readonly string[]> {
     const { file, reach } = shown;
@@ -102,7 +107,7 @@ export class FileDrawing {
     shapes: PluginImage,
     shown: FileOnMap,
     overlays: readonly Overlay[],
-    request: RenderRequest,
+    request: ProjectedRequest,
     signal: AbortSignal,
   ): Promise<OffscreenCanvas> {
     const { file } = shown;

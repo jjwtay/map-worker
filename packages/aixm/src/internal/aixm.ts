@@ -40,6 +40,15 @@ export interface AixmOptions {
    */
   readonly fetcher?: string | URL;
   /**
+   * The URL of a module of yours whose default export is of the type `Projections`, to draw in other
+   * coordinate systems than web mercator and degrees. Its export `crs` lists them, such as
+   * `["EPSG:5041"]`. The worker imports it, so it has to be a file of its own. Here, it can be
+   * relative to the page.
+   *
+   * @defaultValue None.
+   */
+  readonly projections?: string | URL;
+  /**
    * The most bytes that a file can have, unpacked. One with more fails.
    *
    * @defaultValue `1_000_000_000`
@@ -84,6 +93,7 @@ export function aixm({
   date,
   proxy,
   fetcher,
+  projections,
   maxBytes,
 }: AixmOptions): ClientPlugin<PluginHandle<AixmContract>> {
   return async (worker) =>
@@ -95,6 +105,9 @@ export function aixm({
         ...(date !== undefined && { date }),
         ...(proxy !== undefined && { proxy }),
         ...(fetcher !== undefined && { fetcher: new URL(fetcher, document.baseURI).href }),
+        ...(projections !== undefined && {
+          projections: new URL(projections, document.baseURI).href,
+        }),
         ...(maxBytes !== undefined && { maxBytes }),
       },
     });

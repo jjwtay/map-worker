@@ -16,7 +16,7 @@ import {
   type RequestType,
   yieldToMessages,
 } from "@map-worker/core/plugin";
-import { mapLayer, NamedLayers, union } from "@map-worker/toolkit/drawing";
+import { mapLayer, MapSystems, NamedLayers, union } from "@map-worker/toolkit/drawing";
 import { Alarm } from "@map-worker/toolkit/live";
 import { AtOnce, LayerFiles, Web } from "@map-worker/toolkit/loading";
 import { foundFeatures, readableFeatures } from "@map-worker/toolkit/store";
@@ -64,6 +64,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   /** The moment that is shown. Without one, it is now, also later. */
   #date: Date | undefined;
   #web = new Web();
+  #systems = new MapSystems();
   /** The update that has not begun, which all share that ask for one. */
   #next: Promise<void> | undefined;
   /** Is done when no update is running. It never rejects. */
@@ -82,14 +83,18 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** Begins to load the files of the options. The plugin does not wait for them. */
   async init(): Promise<void> {
-    const { files = [], proxy, fetcher } = this.#options;
-    this.#web = await Web.open({ proxy, fetcher });
+    const { files = [], proxy, fetcher, projections } = this.#options;
+    [this.#web, this.#systems] = await Promise.all([
+      Web.open({ proxy, fetcher }),
+      MapSystems.open(projections),
+    ]);
     this.#load(files);
   }
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
-    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title }));
+    const { names: crs } = this.#systems;
+    return Array.from(this.#layers, ({ name, title }) => mapLayer({ name, title, crs }));
   }
 
   /** Stops all that is still loading. */
@@ -103,7 +108,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
 
   /** Draws a layer, as far as it is loaded. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    return this.#layers.get(request.layer).render(request, signal);
+    return this.#layers.get(request.layer).render(this.#systems.viewOf(request), signal);
   }
 
   /** Says what the symbols and lines of a layer mean. */
@@ -118,7 +123,7 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   ): Promise<Found | undefined> {
     const { i, j, featureCount: count } = request;
     const layer = this.#layers.get(request.layer);
-    const ids = await layer.idsAt(request, { i, j, count }, signal);
+    const ids = await layer.idsAt(this.#systems.viewOf(request), { i, j, count }, signal);
     return foundFeatures(layer.store, { layer: layer.name, ids, geometry: false }, signal);
   }
 

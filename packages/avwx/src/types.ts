@@ -93,6 +93,8 @@ export interface AvwxWorkerOptions {
   readonly proxy?: string;
   /** The complete URL of a module whose default export is a `Fetcher`. */
   readonly fetcher?: string;
+  /** The complete URL of a module for other coordinate systems, which the worker imports. */
+  readonly projections?: string;
   /** The complete URL of a server that has the files in place of the Aviation Weather Center. */
   readonly base?: string;
   readonly refreshMinutes?: number;

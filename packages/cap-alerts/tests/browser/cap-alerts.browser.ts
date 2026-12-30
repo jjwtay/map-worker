@@ -11,6 +11,11 @@ const ORANGE = [239, 108, 0, 255];
 const BLUE = [30, 136, 229, 255];
 const NOTHING = [0, 0, 0, 0];
 
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 4_400_000, -10_637_318 - 4_400_000, 2e6 + 4_400_000, -10_637_318 + 4_400_000],
+} as const;
 /** The options for a layer with shapes. */
 const withShapes = (shapes: Readonly<Record<string, string>>): Partial<CapAlertsOptions> => ({
   fetcher: plugin("fetcher"),
@@ -69,6 +74,27 @@ describe("alerts", () => {
     expect(at(200, 100)).toEqual(ORANGE);
     expect(at(50, 50)).toEqual(NOTHING);
     expect((await picture([70, -20, 110, 20]))(200, 200)).toEqual(NOTHING);
+  });
+
+  it("are drawn and found in the systems of the application", async () => {
+    const { maps, settled } = await start({
+      fetcher: plugin("fetcher"),
+      projections: plugin("projections"),
+    });
+    await settled();
+    const view = { layers: ["alerts"], ...ARCTIC, width: 400, height: 400 };
+    const { image } = await maps.getMap(view);
+    const context = new OffscreenCanvas(400, 400).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    const opacity = (x: number, y: number) => context?.getImageData(x, y, 1, 1).data[3];
+    expect(opacity(250, 170)).toBeGreaterThan(0);
+    expect(opacity(20, 20)).toBe(0);
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(250, 170)).answers[0]?.content).toMatchObject({
+      features: [{ properties: { event: "Storm" } }],
+    });
+    expect((await click(20, 20)).answers).toEqual([]);
   });
 
   it("are found at a pixel, the topmost first, and with WFS also without a shape", async () => {

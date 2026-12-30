@@ -19,6 +19,11 @@ const CLEAR = [0, 0, 0, 0];
 /** Meters in web mercator for one degree of longitude. */
 const DEGREE = 20037508.342789244 / 180;
 
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 440_000, -10_637_318 - 440_000, 2e6 + 440_000, -10_637_318 + 440_000],
+} as const;
 interface Started {
   readonly worker: MapWorker;
   readonly client: WmsClient;
@@ -103,6 +108,24 @@ describe("the layers of the plugin", () => {
     expect(at(27, 27)).toEqual(RED);
     expect(at(20, 20)).toEqual(CLEAR);
     expect(at(5, 5)).toEqual(CLEAR);
+  });
+
+  it("are drawn and found in the systems of the application", async () => {
+    const worker = new MapWorker();
+    onTestFinished(() => worker.close());
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const data = collection(box("a", -1, -1, 1, 1));
+    const layers = [{ name: "zones", data, style: flat }];
+    const client = await worker.addProtocol(wms());
+    await client.addLayers(await worker.use(features({ url, layers, projections })));
+    const view = { ...map("zones"), ...ARCTIC };
+    const at = await pixels((await client.getMap(view)).image);
+    expect(at(20, 20)).toEqual(RED);
+    expect(at(3, 3)).toEqual(CLEAR);
+    const click = async (i: number, j: number) =>
+      client.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(20, 20)).answers[0]?.content).toMatchObject({ features: [{ id: "a" }] });
+    expect((await click(3, 3)).answers).toEqual([]);
   });
 
   it("have north at the top, and stretch as web mercator does", async () => {

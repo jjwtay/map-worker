@@ -12,6 +12,7 @@ import type {
   RequestMessage,
   RequestType,
 } from "@map-worker/core/plugin";
+import { MapSystems } from "@map-worker/toolkit/drawing";
 import { LiveLayers, refreshTime } from "@map-worker/toolkit/live";
 import { Web } from "@map-worker/toolkit/loading";
 import { readableFeatures } from "@map-worker/toolkit/store";
@@ -37,9 +38,12 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
 
   /** Begins to load the alerts, and does not wait for them. */
   async init(): Promise<void> {
-    const { layers, proxy, fetcher, refreshMinutes = 2 } = this.#options;
+    const { layers, proxy, fetcher, projections, refreshMinutes = 2 } = this.#options;
     const everyMs = refreshTime(refreshMinutes);
-    const web = await Web.open({ proxy, fetcher });
+    const [web, systems] = await Promise.all([
+      Web.open({ proxy, fetcher }),
+      MapSystems.open(projections),
+    ]);
     this.#layers = new LiveLayers(
       layers.map((layer) => {
         const { name } = layer;
@@ -52,6 +56,7 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
           onStatus: (status) => this.#host.send({ type: "status", layer: name, status }),
         });
       }),
+      systems,
     );
     this.#layers.start();
   }

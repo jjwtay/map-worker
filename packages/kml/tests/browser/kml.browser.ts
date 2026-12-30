@@ -86,6 +86,11 @@ const house = (name: string, floors: number): string =>
 const kmlOf = (content: string): string => `<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
   <Style id="red"><PolyStyle><color>ff0000ff</color></PolyStyle></Style>${content}</Document></kml>`;
 
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 440_000, -10_637_318 - 440_000, 2e6 + 440_000, -10_637_318 + 440_000],
+} as const;
 const near: BoundingBox = [-DEGREE, -DEGREE, DEGREE, DEGREE];
 const RED = [255, 0, 0, 255];
 const GREEN = [0, 255, 0, 255];
@@ -100,6 +105,22 @@ const linkFrom = (name: string, least: number): string =>
       </Region><Link><href>${name}.kml</href></Link></NetworkLink>`;
 
 describe("the KML plugin", () => {
+  it("draws and finds in the systems of the application", async () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { maps, load, picture, layers } = await start([], { projections });
+    await load(kmlOf(square("one")));
+    const at = await picture(ARCTIC.bbox, 20, ARCTIC.crs);
+    expect(at(10, 10)).toEqual(RED);
+    expect(at(1, 1)).toEqual(NOTHING);
+    const view = { ...ARCTIC, layers: layers(), width: 20, height: 20 };
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(10, 10)).answers[0]?.content).toMatchObject({
+      features: [{ properties: { name: "one" } }],
+    });
+    expect((await click(1, 1)).answers).toEqual([]);
+  });
+
   it("draws a file, hides what is not shown, and finds what is clicked", async () => {
     const { kml: plugin, maps, features, nodes, load, pixel, layers } = await start();
     expect(await load(kmlOf(square("one")))).toMatchObject({

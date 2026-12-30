@@ -8,4 +8,4 @@ export type {
   CapAlertsStatus,
   CapAlertsWorkerOptions,
 } from "./types.js";
-export type { Fetcher } from "@map-worker/toolkit";
+export type { Fetcher, MapProjection, Projections } from "@map-worker/toolkit";

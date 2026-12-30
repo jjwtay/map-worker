@@ -9,6 +9,11 @@ const here = import.meta.url;
 const plugin = (name: string) => new URL(`./plugins/${name}.ts`, here).href;
 const NOTHING = [0, 0, 0, 0];
 
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 4_400_000, -10_637_318 - 4_400_000, 2e6 + 4_400_000, -10_637_318 + 4_400_000],
+} as const;
 async function start(more: Partial<AvwxOptions> = { fetcher: plugin("fetcher") }) {
   const worker = new MapWorker();
   onTestFinished(() => worker.close());
@@ -73,6 +78,25 @@ describe("SIGMETs", () => {
     expect(whites(image)).toBeGreaterThan(20);
     // There is no room for a text.
     expect(whites(await picture([-180, -180, 180, 180]))).toBe(0);
+  });
+
+  it("are drawn and found in the systems of the application", async () => {
+    const { maps, settled } = await start({
+      fetcher: plugin("fetcher"),
+      projections: plugin("projections"),
+    });
+    await settled();
+    const view = { layers: ["sigmet"], ...ARCTIC, width: 200, height: 200 };
+    const { image } = await maps.getMap(view);
+    const context = new OffscreenCanvas(200, 200).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    const drawn = context?.getImageData(0, 0, 200, 200) ?? new ImageData(200, 200);
+    expect(at(drawn, 70, 70)[3]).toBeGreaterThan(40);
+    expect(at(drawn, 10, 10)).toEqual(NOTHING);
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(70, 70)).answers).toHaveLength(1);
+    expect((await click(10, 10)).answers).toEqual([]);
   });
 
   it("have a dotted edge while they are still to begin", async () => {

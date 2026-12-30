@@ -1,4 +1,6 @@
 /** The coordinate systems that a plugin can draw in: what is built in, and those of the application. */
+import type { RenderRequest } from "@map-worker/core/plugin";
+
 import type { Projection, Projections } from "../projection-types.js";
 import { importSystems } from "./import-function.js";
 import { DRAWABLE_CRSS, projectionOf } from "./projection.js";
@@ -11,6 +13,9 @@ export interface MapSystemsOptions {
   /** The systems that the layers can be drawn in, such as `EPSG:5041`. */
   readonly crs?: readonly string[];
 }
+
+/** A request together with its projection, as `viewOf` of {@link MapSystems} gives it. */
+export type ProjectedRequest = RenderRequest & { readonly projection: Projection };
 
 function projectionFor(crs: string, projections: Projections): Projection {
   let given: ReturnType<Projections>;

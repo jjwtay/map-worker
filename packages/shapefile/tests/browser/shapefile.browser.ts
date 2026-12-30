@@ -23,6 +23,11 @@ const DEGREE = 20037508.342789244 / 180;
 const NEAR: BoundingBox = [-10, -10, 10, 10];
 const RED = [255, 0, 0, 255];
 const NOTHING = [0, 0, 0, 0];
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 2_200_000, -10_637_318 - 2_200_000, 2e6 + 2_200_000, -10_637_318 + 2_200_000],
+} as const;
 type Found = ShapefileContract["info"]["application/geo+json"];
 const style = { fill: "#f00", stroke: "none" } as const;
 
@@ -489,6 +494,22 @@ describe("the shapefile plugin", () => {
       message: expect.stringMatching(/Bonne/),
     });
     expect(await click(50, 50)).toEqual([]);
+  });
+
+  it("draws and finds in the systems of the application", async () => {
+    const projections = new URL("./plugins/projections.ts", here).href;
+    const { load, pixels, maps } = await start([], { projections });
+    await load(zipOf([area("a", square(0, 0, 5))]));
+    const at = await pixels(ARCTIC);
+    expect(at(50, 50)).toEqual(RED);
+    expect(at(5, 5)).toEqual(NOTHING);
+    const view = { layers: ["test"], ...ARCTIC, width: 100, height: 100 };
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    expect((await click(50, 50)).answers[0]?.content).toMatchObject({
+      features: [{ properties: { NAME: "a" } }],
+    });
+    expect((await click(5, 5)).answers).toEqual([]);
   });
 
   it("says when the module for other systems is not there", async () => {

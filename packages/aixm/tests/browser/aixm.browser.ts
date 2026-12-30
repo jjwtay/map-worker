@@ -32,6 +32,11 @@ const here = import.meta.url;
 const plugin = (name: string) => new URL(`./plugins/${name}.ts`, here).href;
 /** 20 pixels for each degree, with 0 and 0 at the pixel 200. */
 const NEAR: BoundingBox = [-10, -10, 10, 10];
+/** The map of the north pole, around the longitude and latitude 0, where north is up. */
+const ARCTIC = {
+  crs: "EPSG:5041",
+  bbox: [2e6 - 2_200_000, -10_637_318 - 2_200_000, 2e6 + 2_200_000, -10_637_318 + 2_200_000],
+} as const;
 /** That is far away for points. */
 const maxScaleDenominators = { Navaid: Infinity, DesignatedPoint: Infinity };
 type Found = AixmContract["info"]["application/geo+json"];
@@ -130,6 +135,29 @@ function orangeIn(image: ImageData, [left, top, right, bottom]: BoundingBox = [0
 }
 
 describe("the AIXM plugin", () => {
+  it("draws and finds in the systems of the application", async () => {
+    const { maps, settled } = await start({
+      files: [fileOf("a", airspace({ id: 1, designator: "D1" }))],
+      projections: plugin("projections"),
+    });
+    await settled();
+    const view = { layers: ["all"], ...ARCTIC, width: 400, height: 400 };
+    const { image } = await maps.getMap(view);
+    const context = new OffscreenCanvas(400, 400).getContext("2d");
+    context?.drawImage(image, 0, 0);
+    const drawn = context?.getImageData(0, 0, 400, 400) ?? new ImageData(400, 400);
+    // The edges of the airspace are at 5 degrees, which is about 100 pixels.
+    expect(drawnIn(drawn, [90, 150, 110, 250])).toBeGreaterThan(50);
+    expect(drawnIn(drawn, [0, 0, 60, 400])).toBe(0);
+    const click = async (i: number, j: number) =>
+      maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
+    // It has no filling, so it is found at its edge.
+    expect((await click(100, 200)).answers[0]?.content).toMatchObject({
+      features: [{ properties: { designator: "D1" } }],
+    });
+    expect((await click(20, 20)).answers).toEqual([]);
+  });
+
   it("draws a navaid with its text, and finds it", async () => {
     const { settled, imageOf, click } = await start({
       files: [fileOf("a", navaid(1, "KAV", [0, 0]))],

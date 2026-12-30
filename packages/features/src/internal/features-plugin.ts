@@ -19,7 +19,9 @@ import {
   fromDegrees,
   LayerStyles,
   mapLayer,
+  MapSystems,
   pixelBox,
+  type ProjectedRequest,
   projectionOf,
   resolutionOf,
   type ScaleStyle,
@@ -59,6 +61,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
   /** The latest request for other styles. The next one waits for it, so that the last one counts. */
   #restyling: Promise<void> = Promise.resolve();
   #store: FeatureStore = new MemoryStore([]);
+  #systems = new MapSystems();
   #legends = new Legends(this.#store);
   /** The most units of web mercator that a pixel had in any image. */
   #coarsest = 0;
@@ -71,7 +74,8 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** Loads the data of all layers, or what was saved of them. */
   async init(): Promise<void> {
-    const { layers, persist } = this.#options;
+    const { layers, persist, projections } = this.#options;
+    this.#systems = await MapSystems.open(projections);
     this.#store =
       persist === undefined
         ? new MemoryStore(await Promise.all(layers.map(readLayer)))
@@ -104,19 +108,21 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** The layers, in the order of the options. */
   layers(): readonly MapLayer[] {
+    const { names: crs } = this.#systems;
     return this.#options.layers.map(({ name, title = name }) =>
-      mapLayer({ name, title, styles: this.#stylesOf(name).names }),
+      mapLayer({ name, title, crs, styles: this.#stylesOf(name).names }),
     );
   }
 
   /** Draws the features of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
-    const style = this.#styleFor(request);
+    const view = this.#systems.viewOf(request);
+    const style = this.#styleFor(view);
     if (request.crs === WEB_MERCATOR) {
       this.#coarsest = Math.max(this.#coarsest, resolutionOf(request));
     }
-    const shapes = await this.#shapes(request, request.bbox, 0, style, signal);
-    return drawShapes(shapes, style.looks, request, signal);
+    const shapes = await this.#shapes(view, view.bbox, 0, style, signal);
+    return drawShapes(shapes, style.looks, view, signal);
   }
 
   /** Gives the features at a pixel. */
@@ -125,9 +131,10 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     signal: AbortSignal,
   ): Promise<Found | undefined> {
     const { layer, i, j, featureCount: count } = request;
-    const style = this.#styleFor(request);
-    const near = await this.#shapes(request, pixelBox(request), CLICK_TOLERANCE, style, signal);
-    const ids = shapesAt(near, style.looks, request, { i, j, count });
+    const view = this.#systems.viewOf(request);
+    const style = this.#styleFor(view);
+    const near = await this.#shapes(view, pixelBox(view), CLICK_TOLERANCE, style, signal);
+    const ids = shapesAt(near, style.looks, view, { i, j, count });
     return foundFeatures(this.#store, { layer, ids }, signal);
   }
 
@@ -162,7 +169,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
 
   /** The shapes that can be seen in a box of a map, or that are up to `more` pixels from it. */
   async #shapes(
-    request: RenderRequest,
+    request: ProjectedRequest,
     bbox: RenderRequest["bbox"],
     more: number,
     { filters, looks }: ScaleStyle,
@@ -210,7 +217,7 @@ export class FeaturesPlugin implements LayerPlugin<FeaturesContract> {
     return this.#styles.get(layer) ?? new LayerStyles({});
   }
 
-  #styleFor(request: RenderRequest): ScaleStyle {
+  #styleFor(request: ProjectedRequest): ScaleStyle {
     const { layer, style } = request;
     const { meters } = projectionOf(request);
     return this.#stylesOf(layer)

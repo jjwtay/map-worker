@@ -56,7 +56,12 @@ export interface FeatureLayer {
 
 /** What the plugin and the page say to each other. */
 export interface FeaturesContract extends PluginContract {
-  readonly options: { readonly layers: readonly FeatureLayer[]; readonly persist?: string };
+  readonly options: {
+    readonly layers: readonly FeatureLayer[];
+    readonly persist?: string;
+    /** The complete URL of a module for other coordinate systems, which the worker imports. */
+    readonly projections?: string;
+  };
   readonly messages: never;
   readonly requests: {
     /**
