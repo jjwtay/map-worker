@@ -62,6 +62,16 @@ describe("readMetars", () => {
     expect(west?.properties["label"]).toContain("270°");
   });
 
+  it("leaves out weather that is not in the text, and counts it as a problem", async () => {
+    const metars = [
+      { station: "NZSP", text: "GRID29013KT", weather: "GR" },
+      { station: "EHAM", text: "27015KT GR", weather: "GR" },
+    ];
+    const { reports, problems } = await readMetars(metarXml(metars), signal, {});
+    expect(reports.map(({ properties }) => properties["weather"])).toEqual([undefined, "GR"]);
+    expect(problems).toBe(1);
+  });
+
   it("ends each two hours after it was seen", async () => {
     const [report] = await read([{ age: 30 }]);
     expect(((report?.endsAt ?? 0) - Date.now()) / 60_000).toBeCloseTo(90, 0);

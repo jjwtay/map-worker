@@ -37,11 +37,11 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@gpx-ts/extensions": "^0.3.0",
-    "@gpx-ts/parser": "^0.3.0",
-    "@gpx-ts/stats": "^0.3.0",
+    "@gpx-ts/extensions": "^0.4.0",
+    "@gpx-ts/parser": "^0.4.0",
+    "@gpx-ts/stats": "^0.4.0",
     "@map-worker/toolkit": "^0.18.0",
-    "@xmlez/adapter-sax": "^0.20.0"
+    "@xmlez/adapter-sax": "^0.22.0"
   },
   "peerDependencies": {
     "@map-worker/core": "^0.18.0"

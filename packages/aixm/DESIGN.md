@@ -39,7 +39,7 @@ The 78 examples of NOTAMs for Donlon could all be read. All but two change a fea
 
 ## Not tried yet
 
-**No file of a real country can be read yet.** Those of the FAA have a message of their own around the features: see [the issue](https://github.com/jjwtay/map-worker/issues/96).
+**The files of a real country in a browser, and on a map.** Those of the FAA can be read since `aixm-ts` 0.8. In Node.js all four were read without a problem: 7,589 features with the weather stations, 24,490 with the navaids, 35,134 with the airways, and 307,505 with the airports, which took less than a minute. The 15,875 segments of the airways have no line, for which `toGeoJson` has the option `segmentLines`. What is left is in [the issue](https://github.com/jjwtay/map-worker/issues/96).
 
 ## Left out
 

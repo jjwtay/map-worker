@@ -6,6 +6,7 @@ import { type ArchiveFile, readPieces } from "../src/internal/pieces.ts";
 import {
   airspace,
   as52,
+  asFaa,
   curveOf,
   edged,
   memberOf,
@@ -157,6 +158,15 @@ describe("the archive", () => {
       messageOf(navaid(2, "B", [3, 4])),
     );
     expect(reader.names).toEqual(["A", "B"]);
+  });
+
+  it("reads the message of the FAA, whose features have no UUID", async () => {
+    const reader = await readAll(asFaa(messageOf(navaid(1, "A", [1, 2]), navaid(2, "B", [3, 4]))));
+    expect(reader.names).toEqual(["A", "B"]);
+    expect([...reader.archive.items()].map(({ fields }) => fields.identifier)).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it("has one item for each geometry, and one for a feature without any", async () => {

@@ -37,11 +37,11 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@aixm-ts/geojson": "^0.7.0",
-    "@aixm-ts/parser": "^0.7.0",
-    "@aixm-ts/symbols": "^0.7.0",
+    "@aixm-ts/geojson": "^0.8.1",
+    "@aixm-ts/parser": "^0.8.1",
+    "@aixm-ts/symbols": "^0.8.1",
     "@map-worker/toolkit": "^0.18.0",
-    "@xmlez/adapter-sax": "^0.20.0"
+    "@xmlez/adapter-sax": "^0.22.0"
   },
   "peerDependencies": {
     "@map-worker/core": "^0.18.0"
