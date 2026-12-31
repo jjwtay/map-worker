@@ -33,10 +33,10 @@
   },
   "dependencies": {
     "@map-worker/toolkit": "^0.18.0",
-    "@sld-ts/evaluate": "^0.1.0",
-    "@sld-ts/parser": "^0.1.0",
-    "@xmlez/adapter": "^0.20.0",
-    "@xmlez/adapter-sax": "^0.20.0"
+    "@sld-ts/evaluate": "^0.1.1",
+    "@sld-ts/parser": "^0.1.1",
+    "@xmlez/adapter": "^0.22.0",
+    "@xmlez/adapter-sax": "^0.22.0"
   },
   "peerDependencies": {
     "@map-worker/core": "^0.18.0"

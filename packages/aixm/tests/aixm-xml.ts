@@ -52,6 +52,18 @@ export function messageOf(...members: readonly string[]): string {
 /** The same message in AIXM 5.2. */
 export const as52 = (xml: string): string => xml.replaceAll("schema/5.1.1", "schema/5.2");
 
+/** The same message as the FAA writes it, in AIXM 5.1 and without UUIDs. */
+export const asFaa = (xml: string): string =>
+  xml
+    .replaceAll("schema/5.1.1", "schema/5.1")
+    .replace(
+      'xmlns:m="http://www.aixm.aero/schema/5.1/message"',
+      'xmlns:m="http://www.faa.gov/aixm5.1"',
+    )
+    .replaceAll("m:AIXMBasicMessage", "m:SubscriberFile")
+    .replaceAll("m:hasMember", "m:Member")
+    .replaceAll(/<gml:identifier.*?<\/gml:identifier>/g, "");
+
 type Place = readonly [longitude: number, latitude: number];
 const turned = ([longitude, latitude]: Place): string => `${latitude} ${longitude}`;
 

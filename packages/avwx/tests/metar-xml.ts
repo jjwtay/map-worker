@@ -8,6 +8,10 @@ export interface TestMetar {
   readonly temperature?: number;
   /** Where the wind comes from, in degrees. */
   readonly wind?: number;
+  /** What comes after the station in the text of the report. */
+  readonly text?: string;
+  /** The codes that the Aviation Weather Center finds in it. */
+  readonly weather?: string;
 }
 
 const MINUTE = 60_000;
@@ -20,12 +24,16 @@ function metar({
   age = 10,
   temperature = 10,
   wind = 270,
+  text,
+  weather,
 }: TestMetar): string {
-  return `<METAR><raw_text>METAR ${station}</raw_text><station_id>${station}</station_id>
+  const raw = ["METAR", station, ...(text === undefined ? [] : [text])].join(" ");
+  const codes = weather === undefined ? "" : `<wx_string>${weather}</wx_string>`;
+  return `<METAR><raw_text>${raw}</raw_text><station_id>${station}</station_id>
     <observation_time>${new Date(NOW - age * MINUTE).toISOString()}</observation_time>
     <latitude>${y}</latitude><longitude>${x}</longitude><temp_c>${temperature}</temp_c>
     <wind_dir_degrees>${wind}</wind_dir_degrees><wind_speed_kt>15</wind_speed_kt>
-    <visibility_statute_mi>10+</visibility_statute_mi><altim_in_hg>30.02</altim_in_hg>
+    <visibility_statute_mi>10+</visibility_statute_mi><altim_in_hg>30.02</altim_in_hg>${codes}
     <sky_condition sky_cover="OVC" cloud_base_ft_agl="800"/><flight_category>IFR</flight_category>
     <metar_type>METAR</metar_type></METAR>`;
 }
