@@ -1,5 +1,16 @@
 # @map-worker/wmts
 
+## 0.19.0
+
+### Minor Changes
+
+- d7e55d0: Update `@wmts-ts/grid` to 0.6.1, which has the grids of OGC for degrees, Mercator, the poles, UTM, Europe and Canada. An application that uses them needs that version too.
+
+### Patch Changes
+
+- Updated dependencies [a627972]
+  - @map-worker/core@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes

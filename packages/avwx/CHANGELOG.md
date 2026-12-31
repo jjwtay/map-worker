@@ -1,5 +1,29 @@
 # @map-worker/avwx
 
+## 0.19.0
+
+### Minor Changes
+
+- 84af566: Draw layers in other coordinate systems, such as those of the poles, with the option `projections` of every layer plugin. It is a module of yours that lists them, with the projections of `@mapez/mapi-proj4`. Layers can also be drawn in `CRS:84`, `EPSG:900913` and `EPSG:102100`.
+
+  Maps that repeat the world, such as web mercator, show what lies past 180 degrees, so that an image over the Pacific has both sides of it.
+
+- 9f2863c: Draw maps where north is not up as they should be, such as those of the poles. Lines follow the parallels there. Wind barbs, holdings, localizers and the icons in KML with a heading turn with north.
+
+  An area that a file cut at 180 degrees, such as Russia, has no outline there any more, and none along a pole. This is on all maps, also in web mercator.
+
+  For plugins of your own, `visibleShape` of `@map-worker/toolkit/drawing` takes the place of `visibleWkb`. It gives what `drawShapes` needs of a shape: use `{ id, rule, ...seen }` in place of `{ id, rule, wkb }`. `pixelsAlong` and `northOf` are new, and `symbol` of a `SymbolReport` is called with where north is.
+
+### Patch Changes
+
+- 52f9d60: Use avwx-ts 0.6 and xmlez 0.22. The Aviation Weather Center finds weather inside of other words, such as hail (`GR`) in `GRID29013KT`, which gave hail at the South Pole. Weather that is not in the text of a report is left out now, and counts as one of the `problems` in the status.
+- Updated dependencies [ddba108]
+- Updated dependencies [84af566]
+- Updated dependencies [9f2863c]
+- Updated dependencies [a627972]
+  - @map-worker/toolkit@0.19.0
+  - @map-worker/core@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes

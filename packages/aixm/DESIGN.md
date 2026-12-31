@@ -37,9 +37,20 @@ The 78 examples of NOTAMs for Donlon could all be read. All but two change a fea
 - **Each type has the scale from which it is shown.** Otherwise all 5,102 features are on top of each other.
 - **Slanted lines along the edge of an area need its whole ring,** or they do not meet between two images. For the 46 areas of Donlon that took 27 ms at zoom 10 and 3,678 at zoom 17. So `edgePath` of `aixm-ts` got the box that can be seen: it leaves out what is outside, but counts from the beginning of the ring.
 
-## Not tried yet
+## The files of the FAA
 
-**The files of a real country in a browser, and on a map.** Those of the FAA can be read since `aixm-ts` 0.8. In Node.js all four were read without a problem: 7,589 features with the weather stations, 24,490 with the navaids, 35,134 with the airways, and 307,505 with the airports, which took less than a minute. The 15,875 segments of the airways have no line, for which `toGeoJson` has the option `segmentLines`. What is left is in [the issue](https://github.com/jjwtay/map-worker/issues/96).
+They are the first of a real country. All four of `aixm5.1.zip` were loaded in the demo, in the three browsers at the same time, and only the airports in Chromium alone:
+
+| File             | Features | Chromium | Firefox | WebKit  |
+| ---------------- | -------- | -------- | ------- | ------- |
+| Weather stations | 7,589    | 1.6 s    | 2.6 s   | 2.6 s   |
+| Navaids          | 24,490   | 6.8 s    | 11.5 s  | 10.1 s  |
+| Airways          | 35,134   | 8.8 s    | 15.9 s  | 13.6 s  |
+| Airports, 722 MB | 307,505  | 47.5 s   | 111.5 s | 111.9 s |
+
+- **The airports need 2.8 to 3 GB of memory,** for all of the browser. The page was never blocked for more than 64 ms, with any of the files.
+- **3,251 glide paths of the airports have an empty position** in the file. They are there without a place, and count as `problems`.
+- **What is left** is in [the issue](https://github.com/jjwtay/map-worker/issues/96). The 15,875 segments of the airways have no line, for which `toGeoJson` has the option `segmentLines`. The airways repeat their points, such as `FALLZ` four times, and without a UUID nothing says that they are the same, so each has its label. `aixm-ts` has no symbol for weather stations.
 
 ## Left out
 
