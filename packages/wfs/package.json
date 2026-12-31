@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/wfs",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "WFS for @map-worker/core: the features of a map in a web worker, by box, condition and page, and edits.",
   "license": "MIT",
   "repository": {
@@ -37,7 +37,7 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.18.0"
+    "@map-worker/core": "^0.19.0"
   },
   "engines": {
     "node": ">=20"

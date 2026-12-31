@@ -1,5 +1,13 @@
 # @map-worker/wms
 
+## 0.19.0
+
+### Patch Changes
+
+- d300abb: `@map-worker/wms` uses the types of wms-ts 0.20. An application that also has a newer `@wms-ts/parser` or `@wms-ts/request` no longer gets a second copy of the types, which differed: capabilities can have `GetStyles` since 0.18. No code has to change.
+- Updated dependencies [a627972]
+  - @map-worker/core@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes
