@@ -1,5 +1,12 @@
 # @map-worker/wfs
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [52cd27c]
+  - @map-worker/core@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes

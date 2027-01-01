@@ -1,6 +1,6 @@
 {
   "name": "@map-worker/cap-alerts",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Public alerts for @map-worker/core: a layer plugin that loads, draws and finds alerts of the Common Alerting Protocol (CAP) in a web worker.",
   "license": "MIT",
   "repository": {
@@ -42,7 +42,7 @@
     "@cap-alerts-ts/lifecycle": "^0.1.0",
     "@cap-alerts-ts/parser": "^0.1.0",
     "@cap-alerts-ts/symbols": "^0.1.0",
-    "@map-worker/toolkit": "^0.19.0",
+    "@map-worker/toolkit": "^0.20.0",
     "@xmlez/adapter-sax": "^0.22.0"
   },
   "devDependencies": {
@@ -50,7 +50,7 @@
     "@shapefile-ts/zip-adapter-fflate": "^0.10.1"
   },
   "peerDependencies": {
-    "@map-worker/core": "^0.19.0"
+    "@map-worker/core": "^0.20.0"
   },
   "engines": {
     "node": ">=20"

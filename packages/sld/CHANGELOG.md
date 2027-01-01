@@ -1,5 +1,14 @@
 # @map-worker/sld
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [fdd6007]
+- Updated dependencies [52cd27c]
+  - @map-worker/toolkit@0.20.0
+  - @map-worker/core@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes
