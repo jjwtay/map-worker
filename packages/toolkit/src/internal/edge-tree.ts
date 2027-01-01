@@ -1,7 +1,7 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 
 import { overlaps } from "./boxes.js";
-import { boxOfEdge, type Edge, type Position } from "./edges.js";
+import { boxOfEdge, distance, type Edge, type Position } from "./edges.js";
 
 /** How many edges or smaller branches a branch has. */
 const SIZE = 8;
@@ -84,6 +84,30 @@ function isOdd({ box, edges, branches, ends }: Branch, ray: Ray): boolean {
   return odd;
 }
 
+/** How far a position is from a box, and 0 inside of it. */
+const distanceToBox = ({ x, y }: Position, [west, south, east, north]: BoundingBox): number =>
+  Math.hypot(Math.max(west - x, 0, x - east), Math.max(south - y, 0, y - north));
+
+/** The distance to the nearest edge of a branch, or the one that is known when that is less. */
+function nearest({ edges, branches }: Branch, position: Position, known: number): number {
+  const { x, y } = position;
+  let least = known;
+  for (const { ax, ay, bx, by } of edges) {
+    least = Math.min(least, distance(x, y, ax, ay, bx, by));
+  }
+  // The nearest branch first, since most of the others are then too far away to be looked at.
+  const inOrder = branches
+    .map((branch) => ({ branch, far: distanceToBox(position, branch.box) }))
+    .toSorted((a, b) => a.far - b.far);
+  for (const { branch, far } of inOrder) {
+    if (far >= least) {
+      break;
+    }
+    least = nearest(branch, position, least);
+  }
+  return least;
+}
+
 /** Finds the edges near a box. Those that follow each other are near each other, so they share one. */
 export class EdgeTree {
   readonly #root: Branch;
@@ -117,6 +141,11 @@ export class EdgeTree {
    */
   some(box: BoundingBox, test: (edge: Edge) => boolean): boolean {
     return has(this.#root, box, test);
+  }
+
+  /** How far a position is from the nearest edge. Without any edge, that is infinite. */
+  distanceTo(position: Position): number {
+    return nearest(this.#root, position, Infinity);
   }
 
   /** Whether a line to the east crosses an odd number of edges, so that it begins inside of them. */

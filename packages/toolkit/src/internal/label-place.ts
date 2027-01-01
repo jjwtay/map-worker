@@ -3,6 +3,8 @@ import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
 
 import type { LabelPlace } from "../drawing-types.js";
 import type { Position } from "../projection-types.js";
+import { EdgeTree } from "./edge-tree.js";
+import type { Edge } from "./edges.js";
 
 type Line = readonly Position[];
 
@@ -31,28 +33,21 @@ function boxOf(line: Line): BoundingBox {
 const sizeOf = ([west, south, east, north]: BoundingBox): number => (east - west) * (north - south);
 
 /** Each two positions of a line that follow each other. */
-const edgesOf = (line: Line): readonly (readonly [Position, Position])[] =>
-  line.flatMap((from, index) => {
-    const to = line[index + 1];
-    return to === undefined ? [] : [[from, to] as const];
+const edgesOf = (line: Line): readonly Edge[] =>
+  line.slice(1).map(([bx, by], index) => {
+    const [ax, ay] = line[index] ?? [bx, by];
+    return { ax, ay, bx, by };
   });
-
-function distance([x, y]: Position, [[ax, ay], [bx, by]]: readonly [Position, Position]): number {
-  const [dx, dy] = [bx - ax, by - ay];
-  const length = dx * dx + dy * dy;
-  const share = length === 0 ? 0 : ((x - ax) * dx + (y - ay) * dy) / length;
-  const near = Math.max(0, Math.min(1, share));
-  return Math.hypot(x - ax - near * dx, y - ay - near * dy);
-}
 
 /** Places inside on some lines, the one that is the furthest from every edge first. */
 function insideOf(ring: Line, [, south, , north]: BoundingBox): readonly Position[] {
   const edges = edgesOf(ring);
+  const tree = new EdgeTree(edges);
   const places = Array.from({ length: ROWS }, (_, row) => {
     const y = south + ((north - south) * (row + 0.5)) / ROWS;
     const crossings = edges
-      .filter(([[, from], [, to]]) => from > y !== to > y)
-      .map(([[ax, ay], [bx, by]]) => ax + ((y - ay) / (by - ay)) * (bx - ax))
+      .filter(({ ay, by }) => ay > y !== by > y)
+      .map(({ ax, ay, bx, by }) => ax + ((y - ay) / (by - ay)) * (bx - ax))
       .toSorted((a, b) => a - b);
     return crossings.flatMap((x, index): Position[] => {
       const next = crossings[index + 1];
@@ -62,7 +57,7 @@ function insideOf(ring: Line, [, south, , north]: BoundingBox): readonly Positio
     });
   }).flat();
   return places
-    .map((place) => ({ place, room: Math.min(...edges.map((edge) => distance(place, edge))) }))
+    .map((place) => ({ place, room: tree.distanceTo({ x: place[0], y: place[1] }) }))
     .toSorted((one, other) => other.room - one.room)
     .map(({ place }) => place);
 }
@@ -70,9 +65,9 @@ function insideOf(ring: Line, [, south, , north]: BoundingBox): readonly Positio
 /** The place after a share of the length of a line. */
 function placeOn(line: Line, share: number): Position {
   const edges = edgesOf(line);
-  const lengths = edges.map(([[ax, ay], [bx, by]]) => Math.hypot(bx - ax, by - ay));
+  const lengths = edges.map(({ ax, ay, bx, by }) => Math.hypot(bx - ax, by - ay));
   let left = lengths.reduce((sum, length) => sum + length, 0) * share;
-  for (const [index, [[ax, ay], [bx, by]]] of edges.entries()) {
+  for (const [index, { ax, ay, bx, by }] of edges.entries()) {
     const length = lengths[index] ?? 0;
     if (length > 0 && left <= length) {
       const part = left / length;

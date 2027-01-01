@@ -1,6 +1,7 @@
 /** Follows lines over an image. They are straight in degrees, and so they are curves on some maps. */
 import type { Position } from "../projection-types.js";
 import { pixelsOf } from "./canvas.js";
+import { distance } from "./edges.js";
 import { projectionOf } from "./projection.js";
 import type { DrawingView } from "./view.js";
 
@@ -24,15 +25,6 @@ export interface Pen {
   readonly begin: (longitude: number, latitude: number) => Position;
   /** Goes on in a line. It visits the pixel of its new end, and before that others where it bends. */
   readonly lineTo: (longitude: number, latitude: number, visit: Visit) => void;
-}
-
-/** How far a place is from the nearest one of an edge. */
-function distance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-  const [dx, dy] = [bx - ax, by - ay];
-  const length = dx * dx + dy * dy;
-  const share = length === 0 ? 0 : ((x - ax) * dx + (y - ay) * dy) / length;
-  const near = Math.max(0, Math.min(1, share));
-  return Math.hypot(x - ax - near * dx, y - ay - near * dy);
 }
 
 /** For maps on which a line in degrees can be a curve. */

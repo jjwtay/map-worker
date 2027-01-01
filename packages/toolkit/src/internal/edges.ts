@@ -62,6 +62,22 @@ export function boxOfEdge({ ax, ay, bx, by }: Edge): BoundingBox {
   return [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)];
 }
 
+/** How far a position is from the nearest one of an edge. */
+export function distance(
+  x: number,
+  y: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const length = dx * dx + dy * dy;
+  const share = length === 0 ? 0 : ((x - ax) * dx + (y - ay) * dy) / length;
+  const near = Math.max(0, Math.min(1, share));
+  return Math.hypot(x - ax - near * dx, y - ay - near * dy);
+}
+
 /** Whether both are on the same side of the edge, and not on its line. */
 function isBeside({ ax, ay, bx, by }: Edge, other: Edge): boolean {
   const a = sideOf(ax, ay, bx, by, other.ax, other.ay);
