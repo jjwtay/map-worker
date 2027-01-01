@@ -3,6 +3,8 @@
  * shape can go on where the longitudes of a map jump from 180 to -180. Without this, it would have
  * lines through the whole map there.
  */
+import { aroundPoles, unwrapRings } from "@mapez/geometry";
+
 import type { ShapePositions } from "./shape-positions.js";
 
 type Ring = readonly (readonly [x: number, y: number])[];
@@ -19,63 +21,32 @@ function hasJump({ positions, parts }: ShapePositions): boolean {
   return false;
 }
 
-/** The same without jumps, so its longitudes can go beyond 180. */
-function unrolled(ring: Ring): Ring {
-  let turns = 0;
-  let last: number | undefined;
-  return ring.map(([x, y]) => {
-    if (last !== undefined && isJump(last, x)) {
-      turns += x < last ? 360 : -360;
-    }
-    last = x;
-    return [x + turns, y];
-  });
-}
+const positionsOf = (all: Float64Array): Ring =>
+  Array.from({ length: all.length / 2 }, (_, at) => [all[2 * at] ?? 0, all[2 * at + 1] ?? 0]);
 
-/**
- * A ring around a pole, with that inside. It is cut at 180 degrees, at the edge of the map, and goes
- * along that to the pole.
- */
-function withPole(ring: Ring): Ring {
-  const pole = ring.reduce((sum, [, y]) => sum + y, 0) < 0 ? -90 : 90;
-  let cut = 0;
-  let latitude = -pole;
-  // It is cut where it is nearest to the pole, so that it does not cross the way there.
-  for (const [index, [x, y]] of ring.entries()) {
-    const [nextX, nextY] = ring[index + 1] ?? [x, y];
-    if (isJump(x, nextX)) {
-      const [before, after] = [180 - Math.abs(x), 180 - Math.abs(nextX)];
-      const crossing = y + ((nextY - y) * before) / (before + after || 1);
-      if (Math.abs(pole - crossing) <= Math.abs(pole - latitude)) {
-        [cut, latitude] = [index, crossing];
-      }
-    }
+const shifted = (ring: Ring, by: number): Ring => ring.map(([x, y]) => [x + by, y]);
+
+/** The same without jumps, so its longitudes can go beyond 180. One around a pole has that inside. */
+function unrolled(part: Ring, isArea: boolean): Ring {
+  const ringEnds = [part.length];
+  const lngLats = unwrapRings({ lngLats: part.flat(), ringEnds });
+  const around = isArea ? aroundPoles({ lngLats, ringEnds }) : undefined;
+  if (around === undefined) {
+    return positionsOf(lngLats);
   }
-  // The last position is the first again.
-  const open = unrolled([...ring.slice(cut + 1, -1), ...ring.slice(0, cut + 1)]);
-  const isEastwards = (open.at(-1)?.[0] ?? 0) > (open[0]?.[0] ?? 0);
-  const [start, end] = isEastwards ? [-180, 180] : [180, -180];
-  return [
-    [start, latitude],
-    ...open,
-    [end, latitude],
-    [end, pole],
-    [start, pole],
-    [start, latitude],
-  ];
+  // It is as wide as the map, and can be beside it.
+  const ring = positionsOf(around.lngLats);
+  const west = ring.reduce((least, [x]) => Math.min(least, x), Infinity);
+  return shifted(ring, -360 * Math.round((west + 180) / 360));
 }
 
 /** A ring or line, and again on the other side of the map when it goes beyond an edge. */
 function placed(part: Ring, isArea: boolean): readonly Ring[] {
-  let whole = unrolled(part);
-  if (isArea && isJump(whole[0]?.[0] ?? 0, whole.at(-1)?.[0] ?? 0)) {
-    whole = withPole(part);
-  }
-  const shifted = (by: number): Ring => whole.map(([x, y]) => [x + by, y]);
+  const whole = unrolled(part, isArea);
   return [
     whole,
-    ...(whole.some(([x]) => x > 180) ? [shifted(-360)] : []),
-    ...(whole.some(([x]) => x < -180) ? [shifted(360)] : []),
+    ...(whole.some(([x]) => x > 180) ? [shifted(whole, -360)] : []),
+    ...(whole.some(([x]) => x < -180) ? [shifted(whole, 360)] : []),
   ];
 }
 

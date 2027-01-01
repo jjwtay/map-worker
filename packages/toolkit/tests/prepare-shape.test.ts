@@ -109,8 +109,8 @@ describe("shapes at 180 degrees", () => {
       }
       // The seam is at the edge of the map, where no outline can be seen.
       const straight = [...shape.positions].filter((_, at) => at % 2 === 0);
-      expect(Math.min(...straight)).toBe(-180);
-      expect(Math.max(...straight)).toBe(180);
+      expect(Math.min(...straight)).toBeCloseTo(-180, 8);
+      expect(Math.max(...straight)).toBeCloseTo(180, 8);
     }
     const around = acrossSeam(rings(coast.flat(), lake.flat()), true);
     expect(isInside(around, 50, -80)).toBe(true);
