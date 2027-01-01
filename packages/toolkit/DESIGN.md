@@ -29,6 +29,7 @@ Seven layer plugins were made in a short time, and their common code was in `@ma
 - **Which symbols and texts are drawn must not depend on the image,** or one at the edge of a tile is in one and not in the tile beside it. So they are chosen once for all of the layer, for each scale.
 - **The order is fixed,** by what is preferred and then by name, so that new data does not show others.
 - **There is one way to place texts:** collect them, find their places, draw. 3,000 texts of areas take 5 ms in Node.js, where the older code took 16.
+- **The text of an area goes where the nearest edge is the furthest away,** of up to some hundred places that are tried. The tree of edges for spatial conditions finds that edge. For the 258 countries of Natural Earth at 1:10 million this takes 0.18 seconds in Node.js, where looking at every edge took 1.9. A simpler outline was as fast, but moved the texts.
 - **Texts as data come from the places that are drawn,** so the two cannot differ. They are looked for in all texts of the layer and not in its features, since a text can be far from the middle of its area. That takes 2 ms for 3,000 texts of symbols, and 38 ms for 60,000.
 - **Places that cover a symbol are not in the data,** as an application only sees the symbols as a part of the image.
 

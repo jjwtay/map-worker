@@ -78,3 +78,51 @@ describe("labelPlace", () => {
     expect(places[0]).toEqual([10, 10]);
   });
 });
+
+type Place = readonly [number, number];
+
+/** The distance to the nearest edge, without anything that makes it faster. */
+function roomAt([x, y]: Place, outline: readonly Place[]): number {
+  const distances = outline.slice(1).map(([bx, by], index) => {
+    const [ax, ay] = outline[index] ?? [0, 0];
+    const [dx, dy] = [bx - ax, by - ay];
+    const length = dx * dx + dy * dy;
+    const share = length === 0 ? 0 : ((x - ax) * dx + (y - ay) * dy) / length;
+    const near = Math.max(0, Math.min(1, share));
+    return Math.hypot(x - ax - near * dx, y - ay - near * dy);
+  });
+  return Math.min(...distances);
+}
+
+/** An outline around 0 whose distance from it is up to the angle. */
+const around = (count: number, radiusAt: (angle: number) => number): readonly Place[] =>
+  Array.from({ length: count + 1 }, (_, index): Place => {
+    const angle = ((index % count) / count) * 2 * Math.PI;
+    return [radiusAt(angle) * Math.cos(angle), radiusAt(angle) * Math.sin(angle)];
+  });
+
+describe("labelPlace for an area with many positions", () => {
+  it.each([
+    ["a circle, where many places have the same room", around(720, () => 10)],
+    ["a star", around(2000, (angle) => 6 + 4 * Math.cos(9 * angle))],
+    ["a coast", around(5000, (angle) => 10 + Math.sin(7 * angle) + 0.4 * Math.sin(401 * angle))],
+    ["positions that are there twice", around(300, () => 10).flatMap((place) => [place, place])],
+    ["one that is just a bit more than a piece", around(66, () => 10)],
+  ])("has the places with the most room first, in %s", (_, outline) => {
+    const { places } = labelPlace({ type: "Polygon", coordinates: [outline] });
+    expect(places.length).toBeGreaterThan(40);
+    const rooms = places.map((place) => roomAt(place, outline));
+    // Exactly, since a text would move when two places with the same room change their order.
+    expect(rooms).toEqual(rooms.toSorted((a, b) => b - a));
+    const [[x, y] = [0, 0]] = places;
+    expect(Math.hypot(x, y)).toBeLessThan(11);
+  });
+
+  it("has places in an outline with very many positions, such as that of a detailed coast", () => {
+    const outline = around(200_000, (angle) => 10 + Math.sin(7 * angle));
+    const { places, isLine } = labelPlace({ type: "Polygon", coordinates: [outline] });
+    expect(isLine).toBe(false);
+    const [[x, y] = [Number.NaN, Number.NaN]] = places;
+    expect(Math.hypot(x, y)).toBeLessThan(3);
+  });
+});

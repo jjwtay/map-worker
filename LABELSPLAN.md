@@ -1,6 +1,6 @@
 # Plan: labels
 
-Proposed on December 31, 2026. Decisions 1 to 4 are made, and the first two steps of the [order](#order) are built. The others are open, each with what is recommended. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#symbols-and-texts) what is there already.
+Proposed on December 31, 2026. Decisions 1 to 4 are made, and the first three steps of the [order](#order) are built. The others are open, each with what is recommended. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#symbols-and-texts) what is there already.
 
 ## Goal
 
@@ -60,8 +60,7 @@ Without `labels: false` and without `label`, all maps look as before.
 | Only what its neighbors allow, in 4 steps | 47 to 99%, or 3%     | Yes                                                                                                  |
 
 - **Placing is cheap:** 60,000 texts take 40 ms at once in Node.js, for each scale.
-- **The place for the text of a large shape is not.** For the 258 countries of Natural Earth at 1:10 million it takes 2.8 seconds, 0.5 of them for Russia. The code was made for warnings, which have few positions.
-- **With a simpler outline it is ten times faster.** Without positions that are closer together than 1/200 of the size of the shape, it takes 0.29 seconds. No best place was outside of its country, and each had at least 94% of the room of the exact one.
+- **The place for the text of a large shape was not.** For the 258 countries of Natural Earth at 1:10 million it took 1.9 seconds, 0.3 of them for Russia. Step 3 made that 0.18 seconds, with exactly the same places.
 - **What styles ask for:** of the 69 styles of GeoServer that `sld` was tried with, 16 have labels. 14 give a color, 10 a font, 7 of these bold, and 5 a light edge. 8 say on which side of a place the text goes, 3 follow a line, 2 are wrapped and 1 is turned. None has several fields in one text. 13 of the 16 miss nothing else in `sld`.
 
 Not measured: how long a browser takes to measure the size of many texts, and reading the table of a large shapefile for them.
@@ -86,7 +85,7 @@ Recommended are those in bold. **1 to 4 are agreed and built,** and [the design 
 
 1. **Built: images without texts,** with `labels: false` in the core, the protocols, and the three plugins that have texts.
 2. **Built: `getLabels`,** in the same places. Applications with their own way to place texts need nothing more, so this can be released.
-3. **Places in large shapes,** with a simpler outline.
+3. **Built: places in large shapes.** A simpler outline, as planned at first, was not needed: a search for the nearest edge is as fast and moves no text.
 4. **`label` in `features`,** with the squares and the margin of `invalidate`.
 5. **`label` in `shapefile`,** which also has to read the table for it.
 6. **`sld`,** a guide, and a demo with names on the map. What was decided goes into the `DESIGN.md` files, and this plan is deleted.
