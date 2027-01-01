@@ -1,3 +1,6 @@
+import type { BoundingBox } from "@map-worker/core/plugin";
+import { projectionFrom } from "@map-worker/toolkit/drawing";
+import { Proj4Projection } from "@mapez/mapi-proj4";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadedFile } from "../src/internal/loaded-file.ts";
@@ -378,5 +381,51 @@ describe("many links with regions", () => {
     file.loadIn(view(0));
     await vi.waitFor(() => expect(asked).toHaveLength(2));
     file.stop();
+  });
+});
+
+describe("the size of a region on a map that ends", () => {
+  const METERS = 6_500_000;
+  /** The earth from space, in 256 pixels, and 13,000 kilometers around the middle of a UTM zone. */
+  const maps = {
+    globe: ["+proj=ortho +lat_0=0 +lon_0=0 +datum=WGS84", 0],
+    zone: ["EPSG:32633", 500_000],
+  } as const;
+  const sizeOn = (map: keyof typeof maps, area: BoundingBox): number => {
+    const [definition, x] = maps[map];
+    const { fits } = viewOf({
+      crs: "",
+      projection: projectionFrom(new Proj4Projection(definition)),
+      bbox: [x - METERS, -METERS, x + METERS, METERS],
+      width: 256,
+      height: 256,
+      pixelRatio: 1,
+    });
+    // The largest size from which it is active.
+    return Array.from({ length: 1000 }, (_, least) => least).findLast((least) =>
+      fits({ area, least, most: Infinity }),
+    )!;
+  };
+
+  it("is nothing beyond the edge, so that no link there is loaded", () => {
+    for (const map of ["globe", "zone"] as const) {
+      for (const size of [1, 10]) {
+        expect(sizeOn(map, [170, 10, 170 + size, 10 + size])).toBe(0);
+      }
+    }
+  });
+
+  it("is that of what can be seen at the edge", () => {
+    // From 80 to 90 degrees, a globe has only 2 of its 256 pixels.
+    expect(sizeOn("globe", [80, 0, 100, 10])).toBeGreaterThan(4);
+    expect(sizeOn("globe", [80, 0, 100, 10])).toBeLessThan(10);
+  });
+
+  it("is that of the map for all of the earth, and as before away from the edge", () => {
+    expect(sizeOn("globe", [-180, -90, 180, 90])).toBeGreaterThan(245);
+    expect(sizeOn("globe", [-180, -90, 180, 90])).toBeLessThan(256);
+    // 10 degrees are 1,100 kilometers, or 22 pixels.
+    expect(sizeOn("globe", [0, 0, 10, 10])).toBeGreaterThan(20);
+    expect(sizeOn("globe", [0, 0, 10, 10])).toBeLessThan(24);
   });
 });

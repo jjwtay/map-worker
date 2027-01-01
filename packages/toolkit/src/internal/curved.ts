@@ -36,15 +36,21 @@ function boxAfter(
   return [box[0] - x, box[1] - y, box[2] + x, box[3] + y];
 }
 
-/**
- * Makes a projection from how it goes there and back, whose boxes are found by trying.
- *
- * @param worldsOf - In which copies of the world a box begins and ends, on a map that repeats it. The one
- * with Greenwich at its own place is 0.
- */
+/** What is known of a map, for {@link curved}. */
+interface Extent {
+  /**
+   * In which copies of the world a box begins and ends, on a map that repeats it. The one with Greenwich
+   * at its own place is 0.
+   */
+  readonly worldsOf?: (box: BoundingBox) => readonly [first: number, last: number];
+  /** All of the map in degrees and in its units, when it ends at a circle. */
+  readonly limits?: () => { readonly degrees: BoundingBox; readonly map: BoundingBox } | undefined;
+}
+
+/** Makes a projection from how it goes there and back, whose boxes are found by trying. */
 export function curved(
   { project, unproject, meters }: Pick<Projection, "project" | "unproject" | "meters">,
-  worldsOf: ((box: BoundingBox) => readonly [first: number, last: number]) | undefined,
+  { worldsOf, limits }: Extent,
 ): Projection {
   /** Whether the line at 180 degrees, where the longitudes begin again, goes through a box. */
   const hasSeam = (box: BoundingBox, south: number, north: number): boolean =>
@@ -64,20 +70,20 @@ export function curved(
 
   const unprojectBox = (box: BoundingBox): BoundingBox => {
     const [first, last] = worldsOf?.(box) ?? [0, 0];
-    const world: BoundingBox = [360 * first - 180, -90, 360 * last + 180, 90];
+    const world = limits?.()?.degrees ?? ([360 * first - 180, -90, 360 * last + 180, 90] as const);
     const found = boxAfter(box, unproject) ?? world;
     const inWorld: BoundingBox = [
       Math.max(found[0], world[0]),
-      Math.max(found[1], -90),
+      Math.max(found[1], world[1]),
       Math.min(found[2], world[2]),
-      Math.min(found[3], 90),
+      Math.min(found[3], world[3]),
     ];
     return worldsOf === undefined ? aroundPoles(inWorld, box) : inWorld;
   };
   return {
     project,
     unproject,
-    projectBox: (box) => boxAfter(box, project) ?? EVERYWHERE,
+    projectBox: (box) => boxAfter(box, project) ?? limits?.()?.map ?? EVERYWHERE,
     unprojectBox,
     isCylindrical: false,
     isRepeated: worldsOf !== undefined,

@@ -145,7 +145,10 @@ export function symbolPainter(room?: Size): SymbolPainter {
           signal.throwIfAborted();
         }
         const corner = cornerOf(report, imageBox(report));
-        images.draw(context, report, corner, northAt(report), view.pixelRatio);
+        // Beyond the edge of a map there is no place.
+        if (corner.every(Number.isFinite)) {
+          images.draw(context, report, corner, northAt(report), view.pixelRatio);
+        }
       }
       return context.canvas;
     },

@@ -1,6 +1,6 @@
 /** Marks what is temporary, in a color that charts do not have. */
 import type { FeatureGeometry, LegendRequest } from "@map-worker/core/plugin";
-import { contextOf, type DrawingView, pixelsAlong, pixelsOf } from "@map-worker/toolkit/drawing";
+import { contextOf, type DrawingView, partsAlong, pixelsOf } from "@map-worker/toolkit/drawing";
 
 import type { PointReport, ShapeReport } from "./reports.js";
 
@@ -51,7 +51,7 @@ export function markShapes(
   reports: readonly ShapeReport[],
   view: DrawingView,
 ): void {
-  const along = pixelsAlong(view);
+  const partsOf = partsAlong(view);
   context.save();
   context.strokeStyle = COLOR;
   context.lineWidth = BAND * view.pixelRatio;
@@ -61,8 +61,8 @@ export function markShapes(
   for (const { geometry, isMarked } of reports) {
     if (isMarked) {
       context.beginPath();
-      for (const line of linesOf(geometry)) {
-        for (const [index, [x, y]] of along(line).entries()) {
+      for (const part of linesOf(geometry).flatMap((line) => partsOf(line))) {
+        for (const [index, [x, y]] of part.entries()) {
           if (index === 0) {
             context.moveTo(x, y);
           } else {

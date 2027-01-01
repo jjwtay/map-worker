@@ -7,6 +7,7 @@ import { paintArea } from "./area-paint.js";
 import { type Context, contextOf } from "./canvas.js";
 import { labelSize } from "./label.js";
 import { isAreaGeometry } from "./label-place.js";
+import { partsOnMap } from "./on-map.js";
 import { outlinesOf } from "./outline.js";
 import { penOf } from "./pen.js";
 import { CLICK_TOLERANCE } from "./renderer.js";
@@ -15,14 +16,20 @@ import { walkWkb } from "./wkb.js";
 
 /** How many areas to draw before looking whether anybody still waits for them. */
 const CHUNK = 200;
-/** Makes the function that gives the inside of a report, and its edge. */
+
+/** Makes the function that gives the inside of a report, and its edge, as far as they are on the map. */
 function pathsOf(view: DrawingView) {
   const pen = penOf(view);
   const outlineIn = outlinesOf(view);
-  return ({ wkb }: DrawnReport<AreaReport>): { readonly inside: Path2D; readonly edge: Path2D } => {
+  const onMap = partsOnMap(view);
+  return (report: DrawnReport<AreaReport>): { readonly inside: Path2D; readonly edge: Path2D } => {
     const inside = new Path2D();
     const visit = (x: number, y: number): void => inside.lineTo(x, y);
-    walkWkb(wkb, {
+    const part = onMap(report);
+    if (part === undefined) {
+      return { inside, edge: inside };
+    }
+    walkWkb(part.wkb, {
       // No report with a style of an area is a point.
       point: () => {},
       begin: (longitude, latitude) => inside.moveTo(...pen.begin(longitude, latitude)),
@@ -30,7 +37,7 @@ function pathsOf(view: DrawingView) {
       // Rings end where they began, and the round ends of the lines join them.
       close: () => {},
     });
-    return { inside, edge: outlineIn({ wkb }) ?? inside };
+    return { inside, edge: outlineIn(part) ?? inside };
   };
 }
 

@@ -148,4 +148,9 @@ poles, UTM in the north, Europe and Canada. For all others, `tileGrid` makes one
   have a heading. Texts and all other symbols stay upright.
 - **Images on the ground in KML** are bent to where they belong on every map.
 - **Most projections are only right in a part of the world.** UTM is for one zone and what is
-  around it. What goes over the edge of such a map is not cut there.
+  around it, and a map of the earth from space shows half of it. Lines and areas are cut where such a
+  map ends, without an outline there, and nothing is drawn or found beyond it. `edge` of a
+  `Proj4Projection` says where that is: at a meridian, or at a circle around the middle.
+- **A map of all of the earth with moved poles,** `+proj=ob_tran`, shows only about half of it, since
+  it is torn along a line that is no meridian and no circle. Maps of a region are not affected.
+- **For a projection of your own,** give it an `edge` too if it has one. Without it, nothing is cut.

@@ -1,7 +1,7 @@
 /** Finds out from the `.prj` where the positions of a file are. */
 import type { BoundingBox } from "@map-worker/core/plugin";
 import { type Crs, parseWkt, type Project, readCrs, type WktNode } from "@shapefile-ts/parser";
-import type { Projections } from "@map-worker/toolkit";
+import type { MapProjection, Projections } from "@map-worker/toolkit";
 import {
   type Projection,
   projectionFrom,
@@ -52,6 +52,22 @@ function read(prj: string): { readonly crs: Crs; readonly meridian: number } {
   }
 }
 
+/**
+ * The projection of a file. It has no edge, since a file can have places that a map in the same system
+ * does not show.
+ */
+function projectionOfFile(given: MapProjection): Projection {
+  // An application can also give what is no projection, which is an error.
+  projectionFrom(given);
+  const { worldWidth, metersPerUnit } = given;
+  return projectionFrom({
+    worldWidth,
+    ...(metersPerUnit !== undefined && { metersPerUnit }),
+    project: (place) => given.project(place),
+    unproject: (point) => given.unproject(point),
+  });
+}
+
 /** Asks the function of the application. */
 function askFor(
   prj: string,
@@ -60,7 +76,7 @@ function askFor(
 ): Projection | undefined {
   try {
     const found = projections?.(prj);
-    return found && projectionFrom(found);
+    return found && projectionOfFile(found);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`The projections failed for the coordinate system "${name}": ${reason}`, {

@@ -278,8 +278,16 @@ describe("a map with room beside the earth", () => {
   });
 
   it("looks everywhere for a box that it cannot show", () => {
-    const globe = from("+proj=ortho +lat_0=0 +lon_0=0 +datum=WGS84");
+    // One of an application, which does not say where its map ends.
+    const given = new Proj4Projection("+proj=ortho +lat_0=0 +lon_0=0 +datum=WGS84");
+    const globe = projectionFrom({
+      worldWidth: undefined,
+      project: (place) => given.project(place),
+      unproject: (point) => given.unproject(point),
+    });
+    expect(globe.edge).toBeUndefined();
     expect(globe.project(180, 0).every(Number.isFinite)).toBe(false);
     expect(fromDegrees(globe, [80, -10, 100, 10], 0)).toEqual(EVERYWHERE);
+    expect(toDegrees(globe, [6e6, 6e6, 7e6, 7e6], 0)).toEqual(WORLD);
   });
 });

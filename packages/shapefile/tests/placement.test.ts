@@ -67,6 +67,19 @@ describe("where the positions of a file are", () => {
     expect(placementOf(geographic("Unknown"), projections)).toHaveProperty("warning");
   });
 
+  it("is also there beyond the edge that a map in the same system has", () => {
+    // Shapes are not drawn as far north on a map of the south pole, but a file has the numbers.
+    const system = new Proj4Projection("EPSG:3031");
+    expect(system.edge).toMatchObject({ type: "circle", radius: 159 });
+    const { x, y } = system.project({ lat: 75, lng: 20 });
+    const { project, within } = placementOf(projected("Antarctic"), () => system);
+    const [longitude = 0, latitude = 0] = project?.(x, y) ?? [];
+    expect(longitude).toBeCloseTo(20, 6);
+    expect(latitude).toBeCloseTo(75, 6);
+    const [, , , north = 0] = within?.([x - 1000, y - 1000, x + 1000, y + 1000]).bbox ?? [];
+    expect(north).toBeGreaterThan(74.9);
+  });
+
   it("comes from MapEZ for all that proj4js knows", () => {
     const utm = placementOf(wktOfEpsg(32632), mapez);
     const [x = 0, y = 0] = utm.project?.(500_000, 5_000_000) ?? [];

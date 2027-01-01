@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { canvasOf } from "../../src/internal/canvas.ts";
 import { drawCurved } from "../../src/internal/curved-overlay.ts";
+import { drawOutline } from "../../src/internal/overlay-drawing.ts";
 import type { Corner, Corners } from "../../src/internal/overlay.ts";
 
 const SIZE = 256;
@@ -88,7 +89,7 @@ describe("an image on a map where north is not up", () => {
     ["+proj=gnom +lat_0=60 +lon_0=10", 7e6],
     ["+proj=utm +zone=33", 9e6, [5e5, 6e6]],
     ["+proj=tmerc +lat_0=0 +lon_0=20", 9e6, [0, 5e6]],
-    ["+proj=ob_tran +o_proj=moll +o_lat_p=45 +o_lon_p=-90 +lon_0=0", 18.2e6],
+    ["+proj=ob_tran +o_proj=moll +o_lat_p=45 +o_lon_p=0 +lon_0=60", 18.2e6],
   ] as const)(
     "is where it belongs with %s",
     (definition, reach, middle?: readonly [number, number]) => {
@@ -130,5 +131,27 @@ describe("an image on a map where north is not up", () => {
     expect(opacityAt(128, 128)).toBe(255);
     expect(opacityAt(128 + 80, 128)).toBe(255);
     expect([opacityAt(128 + 95, 128), opacityAt(5, 5)]).toEqual([0, 0]);
+  });
+});
+
+describe("the outline of an image that cannot be had", () => {
+  it("ends at the horizon, and goes on where the area comes back", () => {
+    const view = viewOf("+proj=ortho +lat_0=0 +lon_0=0", 6.5e6);
+    const context = canvasOf(SIZE, SIZE);
+    drawOutline(context, view, {
+      node: 0,
+      corners: boxOf(20, -40, 160, 40),
+      bbox: [20, -40, 160, 40],
+      href: "a.png",
+      color: "red",
+      opacity: 1,
+      order: 0,
+    });
+    const { data } = context.getImageData(0, 0, SIZE, SIZE);
+    const isDrawn = (x: number, y: number): boolean => (data[4 * (SIZE * y + x) + 3] ?? 0) > 100;
+    // The parallels of 40 degrees are 81 pixels from the middle, and the meridian of 20 degrees 43.
+    expect([isDrawn(190, 47), isDrawn(190, 209), isDrawn(171, 128)]).toEqual([true, true, true]);
+    const columns = Array.from({ length: SIZE - 180 }, (_, index) => 180 + index);
+    expect(columns.filter((x) => isDrawn(x, 128))).toEqual([]);
   });
 });

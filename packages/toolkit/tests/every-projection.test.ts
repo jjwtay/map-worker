@@ -3,9 +3,11 @@ import type { BoundingBox } from "@map-worker/core/plugin";
 import {
   fromDegrees,
   northOf,
+  partsAlong,
   pixelsAlong,
   pixelsOf,
   type Position,
+  type Projection,
   projectionFrom,
   SeenArea,
   toDegrees,
@@ -90,6 +92,62 @@ function distanceTo(line: readonly Position[], [x, y]: Position): number {
   }
   return nearest;
 }
+
+/** Whether a place is inside of some rings, counted together. */
+function isIn(rings: readonly (readonly Position[])[], [x, y]: Position): boolean {
+  let isInRing = false;
+  for (const ring of rings) {
+    for (const [index, [bx, by]] of ring.entries()) {
+      const [ax, ay] = ring[index - 1] ?? ring.at(-1) ?? [bx, by];
+      if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) {
+        isInRing = !isInRing;
+      }
+    }
+  }
+  return isInRing;
+}
+
+/** Where a map ends, as something to choose places from: also a bit beyond a circle. */
+interface Around {
+  readonly middle: Position;
+  readonly radius: number;
+}
+
+function aroundOf(edge: Projection["edge"], area: BoundingBox): Around {
+  return edge?.type === "circle"
+    ? { middle: [edge.center.lng, edge.center.lat], radius: edge.radius }
+    : { middle: [(area[0] + area[2]) / 2, (area[1] + area[3]) / 2], radius: 170 };
+}
+
+/** A place on a map or a bit beyond its edge, with a longitude that can be past 180. */
+function placeAround(next: () => number, { middle: [x, y], radius }: Around): Position {
+  const radians = Math.PI / 180;
+  const [far, angle] = [Math.min(179, 1.1 * radius * next()) * radians, 2 * Math.PI * next()];
+  const [up, along] = [Math.sin(y * radians), Math.cos(y * radians)];
+  const latitude = Math.asin(up * Math.cos(far) + along * Math.sin(far) * Math.cos(angle));
+  const beside = Math.atan2(
+    Math.sin(angle) * Math.sin(far) * along,
+    Math.cos(far) - up * Math.sin(latitude),
+  );
+  return [x + beside / radians, latitude / radians];
+}
+
+/** A ring with many corners, which are at different distances from a place in the middle. */
+function star(next: () => number, around: Around): readonly Position[] {
+  const [x, y] = placeAround(next, around);
+  const size = Math.min(60, around.radius) * (0.2 + 0.8 * next());
+  const wide = Math.min(110, size / Math.max(0.1, Math.cos((y * Math.PI) / 180)));
+  const corners = Array.from({ length: 24 }, (_, index): Position => {
+    const [angle, share] = [(index * Math.PI) / 12, 0.4 + 0.6 * next()];
+    const latitude = y + size * share * Math.sin(angle);
+    return [x + wide * share * Math.cos(angle), Math.max(-89.5, Math.min(89.5, latitude))];
+  });
+  return [...corners, ...corners.slice(0, 1)];
+}
+
+/** The same place with the longitudes of the turns before and after. */
+const inTurns = ([x, y]: Position): readonly Position[] =>
+  [-720, -360, 0, 360, 720].map((turn) => [x + turn, y]);
 
 describe.each(Object.entries(ALL))("%s", (definition, area) => {
   const text = definition.includes("+ellps") || definition.includes("+R") ? "" : " +datum=WGS84";
@@ -218,5 +276,50 @@ describe.each(Object.entries(ALL))("%s", (definition, area) => {
     }
     expect(largest).toBeLessThan(0.75);
     expect(largest).toBeGreaterThan(0.1);
+  });
+
+  it.skipIf(projection.edge === undefined)("ends areas and lines at its edge", () => {
+    const around = aroundOf(projection.edge, area);
+    // All of a round map, so that everything that is wrong is in the image. The others are endless.
+    const bbox: BoundingBox =
+      projection.edge?.type === "circle"
+        ? fromDegrees(projection, [-180, -90, 180, 90], 0)
+        : [-2e7, -2e7, 2e7, 2e7];
+    const view = { crs: "", projection, bbox, width: 1000, height: 1000, pixelRatio: 1 };
+    const toPixel = pixelsOf(view);
+    const wrong: unknown[] = [];
+    let [seen, inside, cut] = [0, 0, 0];
+    for (let round = 0; round < 25; round += 1) {
+      const ring = star(next, around);
+      const parts = partsAlong(view)(ring, { isRing: true });
+      const lines = partsAlong(view)(ring);
+      cut += Number(ring.some((place) => !projection.project(...place).every(Number.isFinite)));
+      for (const pixel of [...parts, ...lines].flat()) {
+        if (!pixel.every(Number.isFinite)) {
+          wrong.push({ ring, pixel });
+        }
+      }
+      for (let index = 0; index < 200; index += 1) {
+        const place = placeAround(next, around);
+        const pixel = toPixel(...place);
+        // Not where a border is. The straight parts between two positions are a bit beside it.
+        const isNear =
+          inTurns(place).some((turned) => distanceTo(ring, turned) < around.radius / 100) ||
+          parts.some((part) => distanceTo(part, pixel) < 3);
+        if (isInside(pixel, [0, 0, 1000, 1000]) && !isNear) {
+          const isExpected = inTurns(place).some((turned) => isIn([ring], turned));
+          seen += 1;
+          inside += Number(isExpected);
+          if (isIn(parts, pixel) !== isExpected) {
+            wrong.push({ round, place, pixel, isExpected });
+          }
+        }
+      }
+    }
+    expect(wrong.slice(0, 3)).toEqual([]);
+    expect(seen).toBeGreaterThan(500);
+    expect(inside).toBeGreaterThan(100);
+    // Beside a meridian, places are on the map too.
+    expect(cut).toBeGreaterThan(projection.edge?.type === "circle" ? 0 : -1);
   });
 });

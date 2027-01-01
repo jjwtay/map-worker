@@ -37,7 +37,7 @@ describe("the packages", () => {
     // The core knows no protocol.
     expect(importsOf("@map-worker/core")).toEqual([]);
     // Nor does what the plugins share, nor the features.
-    expect(importsOf("@map-worker/toolkit")).toEqual(["@map-worker/core"]);
+    expect(importsOf("@map-worker/toolkit")).toEqual(["@map-worker/core", "@mapez/geometry"]);
     expect(importsOf("@map-worker/features")).toEqual(["@map-worker/core", "@map-worker/toolkit"]);
     expect(importsOf("@map-worker/kml")).toEqual([
       "@kml-ts/geojson",

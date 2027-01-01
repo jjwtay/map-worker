@@ -137,7 +137,12 @@ function shapeImage(style: ChartStyle, isLine: boolean, request: LegendRequest):
   const inside = new Path2D();
   inside.rect(inset, inset, width - 2 * inset, height - 2 * inset);
   paintArea(context, drawn, { inside, edge: inside, isArea: true }, pixelRatio);
-  drawEdge(context, [[ring]], style, request);
+  drawEdge(
+    context,
+    [{ inside: [ring], borders: [{ pixels: ring, isHole: false }] }],
+    style,
+    request,
+  );
   return context.canvas;
 }
 

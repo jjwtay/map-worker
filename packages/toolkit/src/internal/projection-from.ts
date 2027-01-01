@@ -1,6 +1,7 @@
 import type { MapProjection, Position, Projection } from "../projection-types.js";
 import { curved } from "./curved.js";
 import { cylindrical, HIGHEST, METERS_PER_DEGREE } from "./cylindrical.js";
+import { singleMap } from "./single-map.js";
 
 /** What rounding does to an x at the edge of the world, as a part of its width. */
 const ROUNDING = 1e-9;
@@ -64,10 +65,15 @@ function repeated({
     };
     return cylindrical({ project, unproject: straight, meters });
   }
-  return curved({ project, unproject, meters }, ([west, , east]) => [
-    Math.floor((west - greenwich) / worldWidth + 0.5 + ROUNDING),
-    Math.ceil((east - greenwich) / worldWidth - 0.5 - ROUNDING),
-  ]);
+  return curved(
+    { project, unproject, meters },
+    {
+      worldsOf: ([west, , east]) => [
+        Math.floor((west - greenwich) / worldWidth + 0.5 + ROUNDING),
+        Math.ceil((east - greenwich) / worldWidth - 0.5 - ROUNDING),
+      ],
+    },
+  );
 }
 
 const isProjection = (given: Partial<MapProjection>): boolean =>
@@ -99,6 +105,6 @@ export function projectionFrom(given: MapProjection): Projection {
     return place && [place.lng, place.lat];
   };
   return worldWidth === undefined
-    ? curved({ project: placeOf, unproject: positionOf, meters }, undefined)
+    ? singleMap({ project: placeOf, unproject: positionOf, meters }, () => given.edge)
     : repeated({ placeOf, positionOf, worldWidth, meters });
 }
