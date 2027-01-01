@@ -114,7 +114,7 @@ All seven layer plugins drew 17 more maps, with nothing changed but the list of 
 2. **Maps where north is not up:** lines that bend, the outline at 180°, and directions. Built: [the design of the toolkit](packages/toolkit/DESIGN.md#projections) has why it is so.
 3. **Images on the ground in `kml`,** and outdated images by system. Built: [the design of `kml`](packages/kml/DESIGN.md#images-on-the-ground) and [that of the core](packages/core/DESIGN.md) have why it is so.
 4. **In the other repositories,** at the same time as the steps before, in sessions there. [The definitions and the units](https://github.com/jjwtay/MapEZ/issues/36) of `mapi-proj4` and [the tile grids](https://github.com/jjwtay/wmts-ts/issues/15) of `wmts-ts` are there, and used here. [`@mapez/geometry` and the edges](https://github.com/jjwtay/MapEZ/issues/37) can come after it.
-5. **Cutting at the edge,** which finishes all the others.
+5. **Cutting at the edge,** which finishes all the others. Built: [the design of the toolkit](packages/toolkit/DESIGN.md#the-edge-of-a-map) has why it is so.
 6. **A demo with several maps,** such as the poles, with `@mapez/leaflet-proj4`. The guide, and a `DESIGN.md` in place of this plan.
 
 ## Tests

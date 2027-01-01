@@ -1,3 +1,4 @@
+import { projectionFrom } from "@map-worker/toolkit/drawing";
 import { describe, expect, it } from "vitest";
 
 import { thinned } from "../src/internal/thinning.ts";
@@ -24,6 +25,20 @@ describe("thinned", () => {
   it("takes those that are preferred first", () => {
     const reports = [symbolOf({ id: "A" }), symbolOf({ id: "Z", at: [1, 0] })];
     expect(thinned(reports, scale(0.1), SIZE, new Set(["Z"]))).toEqual(new Set(["Z"]));
+  });
+
+  it("leaves out what is beyond the edge of the map, which takes no room", () => {
+    // Half of the earth, with Greenwich in the middle.
+    const edge = { type: "circle", center: { lng: 0, lat: 0 }, radius: 90 } as const;
+    const projection = projectionFrom({
+      worldWidth: undefined,
+      edge,
+      project: ({ lat, lng }) => ({ x: lng, y: lat }),
+      unproject: ({ x, y }) => ({ lat: y, lng: x }),
+    });
+    const reports = [symbolOf({ id: "A", at: [170, 0] }), symbolOf({ id: "B", at: [10, 0] })];
+    const chosen = thinned(reports, { crs: "", projection, resolution: 0.1 }, SIZE, NONE);
+    expect(chosen).toEqual(new Set(["B"]));
   });
 
   it("never leaves two that cover each other, nor a gap where one has room", () => {

@@ -54,6 +54,7 @@ An image of 256 by 256 pixels of the full shores in memory, in milliseconds:
 
 - **A file that cannot be converted fails,** with the name of its system. It is never drawn in the wrong place.
 - **`projections` is a module of the application,** so that nobody gets proj4js without needing it.
+- **The system of a file has no edge,** unlike that of a map. A file has its numbers, also where a map in the same system would show nothing.
 - **Only the part where the file is gets converted,** since a projection such as UTM has no useful positions far away.
 - **Shapes that cross 180 degrees are drawn on both sides,** and those around a pole are closed along the edge of the map. Without it there are lines through the whole map.
 

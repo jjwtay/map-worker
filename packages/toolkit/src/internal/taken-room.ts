@@ -24,8 +24,11 @@ export class TakenRoom {
     }
   }
 
-  /** Whether nothing is in a box. What only touches it is not in it. */
+  /** Whether nothing is in a box. What only touches it is not in it. What is not on the map has no room. */
   isFree(box: BoundingBox): boolean {
+    if (!box.every(Number.isFinite)) {
+      return false;
+    }
     const [left, top, right, bottom] = box;
     return this.#keysOf(box).every((key) =>
       (this.#cells.get(key) ?? []).every(
@@ -34,7 +37,11 @@ export class TakenRoom {
     );
   }
 
-  #keysOf([left, top, right, bottom]: BoundingBox): readonly string[] {
+  #keysOf(box: BoundingBox): readonly string[] {
+    if (!box.every(Number.isFinite)) {
+      return [];
+    }
+    const [left, top, right, bottom] = box;
     const { width, height } = this.#cell;
     const keys: string[] = [];
     for (let column = Math.floor(left / width); column <= Math.floor(right / width); column += 1) {

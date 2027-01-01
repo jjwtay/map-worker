@@ -7,7 +7,7 @@
 import type { BoundingBox } from "@map-worker/core/plugin";
 import {
   type DrawingView,
-  pixelsAlong,
+  partsAlong,
   pixelsOf,
   projectionOf,
   toDegrees,
@@ -123,6 +123,12 @@ export function drawOverlay(
   }
 }
 
+/** Whether a line ends where it began. One that goes over the edge of a map does not. */
+function isClosed(line: readonly Point[]): boolean {
+  const [[x, y] = [0, 0], [endX, endY] = [0, 0]] = [line[0], line.at(-1)];
+  return x === endX && y === endY;
+}
+
 /** How far the outline reaches out of the area, in pixels of the page. */
 export const OUTLINE_REACH = 3;
 
@@ -131,15 +137,19 @@ export function drawOutline(context: Context, view: DrawingView, overlay: Overla
   if (isDrawnBefore(overlay, view)) {
     return;
   }
-  const along = pixelsAlong(view);
+  const partsOf = partsAlong(view);
   const { pixelRatio } = view;
   context.save();
   for (const corners of copiesOf(overlay, view)) {
     context.beginPath();
-    for (const pixel of along([...corners, ...corners.slice(0, 1)])) {
-      context.lineTo(...pixel);
+    for (const part of partsOf([...corners, ...corners.slice(0, 1)])) {
+      for (const [index, pixel] of part.entries()) {
+        context[index === 0 ? "moveTo" : "lineTo"](...pixel);
+      }
+      if (isClosed(part)) {
+        context.closePath();
+      }
     }
-    context.closePath();
     // The white line under the dashes makes them stand out on any map.
     for (const [color, lineWidth, dash] of [
       ["#ffffffcc", 4, []],

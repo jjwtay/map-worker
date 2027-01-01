@@ -127,9 +127,10 @@ return drawShapes(shapes, [lookOf({ fill: "white" })], view, signal);
 - **`pixelsOf`** gives the function from a longitude and latitude to the pixel of an image.
 - **`importProjections`** of `@map-worker/toolkit/loading` loads the module of an application, of the type `Projections`.
 - **`isRepeated`** of a projection says whether its map shows the world again and again, as web mercator does.
-- **Lines are straight in degrees** between two positions, so one along a parallel follows it, and is a curve on a map of a pole. `drawShapes` and the painters do that by themselves. For what you draw yourself, **`pixelsAlong`** gives the function from a line to its pixels, with more positions where it bends.
+- **Lines are straight in degrees** between two positions, so one along a parallel follows it, and is a curve on a map of a pole. `drawShapes` and the painters do that by themselves. For what you draw yourself, **`partsAlong`** gives the function from a line to the pixels of its parts on the map, with more positions where it bends.
 - **`northOf`** gives the function from a place to the direction in which north is there, in degrees and clockwise from up. It is 0 on maps such as web mercator.
-- **What goes over the edge of such a map** is not cut there yet.
+- **Many maps end somewhere,** such as one of the earth from space. `edge` of a projection says where, at a meridian or a circle. `drawShapes` and the painters cut lines and areas there, without an outline along it. `partsAlong` does the same: it gives no part for a line beyond the edge, and several for one that comes back. With `{ isRing: true }`, the parts are rings that are led along the edge, for filling. `pixelsAlong` cuts nothing.
+- **A place beyond a circle** has no pixel: `pixelsOf` gives `NaN` there, which a canvas ignores. So test it before you move a canvas there, or what you draw is in its upper left corner.
 
 For a plugin, `MapSystems` does all of this with the option `projections`. It is the URL of [a module of the application](https://jjwtay.github.io/map-worker/guide/projections) that also lists the systems:
 

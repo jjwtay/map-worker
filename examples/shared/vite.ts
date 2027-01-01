@@ -64,7 +64,14 @@ export function demoConfig({
     },
     plugins: [...plugins],
     server: { fs: { allow: [join(import.meta.dirname, "../..")] } },
-    optimizeDeps: { include: ["leaflet", "@mapez/leaflet-wc", ...dependencies] },
+    optimizeDeps: {
+      include: [
+        "leaflet",
+        "@mapez/leaflet-wc",
+        "@map-worker/toolkit > @mapez/geometry",
+        ...dependencies,
+      ],
+    },
     worker: { format: "es" },
     build: {
       target: "es2022",

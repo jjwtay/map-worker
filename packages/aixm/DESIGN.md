@@ -36,6 +36,7 @@ The 78 examples of NOTAMs for Donlon could all be read. All but two change a fea
 - **What a point looks like depends on the routes over it,** so it is found again when a file is added.
 - **Each type has the scale from which it is shown.** Otherwise all 5,102 features are on top of each other.
 - **Slanted lines along the edge of an area need its whole ring,** or they do not meet between two images. For the 46 areas of Donlon that took 27 ms at zoom 10 and 3,678 at zoom 17. So `edgePath` of `aixm-ts` got the box that can be seen: it leaves out what is outside, but counts from the beginning of the ring.
+- **Where a map ends, a ring becomes open parts.** `edgePath` finds the inside from the direction of a closed ring, and a part closed by a straight line can have the other one. So the direction comes from the whole ring in degrees.
 
 ## The files of the FAA
 

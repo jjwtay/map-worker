@@ -4,6 +4,7 @@ import { yieldToMessages } from "@map-worker/core/plugin";
 import type { Shape } from "../store-types.js";
 import { contextOf, pixelsOf } from "./canvas.js";
 import type { Look } from "./look.js";
+import { partsOnMap } from "./on-map.js";
 import { outlinesOf } from "./outline.js";
 import { penOf } from "./pen.js";
 import type { DrawingView } from "./view.js";
@@ -56,17 +57,20 @@ export async function drawShapes(
   const context = contextOf(width, height);
   const trace = tracer(view);
   const outlineIn = outlinesOf(view);
+  const onMap = partsOnMap(view);
   let before: Look | undefined;
   for (const [index, shape] of shapes.entries()) {
-    const { wkb, rule = 0 } = shape;
+    const { rule = 0 } = shape;
     if (index > 0 && index % CHUNK === 0) {
       await yieldToMessages();
       signal.throwIfAborted();
     }
     const look = looks[rule];
-    if (look === undefined) {
+    const part = look && onMap(shape);
+    if (look === undefined || part === undefined) {
       continue;
     }
+    const { wkb } = part;
     const { fill, stroke, strokeWidth, pointRadius } = look;
     if (look !== before) {
       context.fillStyle = fill;
@@ -81,7 +85,7 @@ export async function drawShapes(
       context.fill("evenodd");
     }
     if (stroke !== "none" && strokeWidth > 0) {
-      const outline = outlineIn(shape);
+      const outline = outlineIn(part);
       if (outline === undefined) {
         context.stroke();
       } else {
@@ -110,24 +114,27 @@ export function shapesAt(
   const context = contextOf(1, 1);
   const trace = tracer(view);
   const outlineIn = outlinesOf(view);
+  const onMap = partsOnMap(view);
   const [x, y] = [i + 0.5, j + 0.5];
   const found: string[] = [];
   for (const shape of shapes.toReversed()) {
-    const { id, wkb, rule = 0 } = shape;
+    const { id, rule = 0 } = shape;
     if (found.length >= count) {
       break;
     }
     const look = looks[rule];
-    if (look === undefined) {
+    const part = look && onMap(shape);
+    if (look === undefined || part === undefined) {
       continue;
     }
+    const { wkb } = part;
     const line = look.stroke === "none" ? 0 : look.strokeWidth;
     context.lineWidth = (line + 2 * CLICK_TOLERANCE) * pixelRatio;
     const path = new Path2D();
     trace(path, wkb, look.pointRadius * pixelRatio);
     if (
       (hasInside(wkb) && context.isPointInPath(path, x, y, "evenodd")) ||
-      context.isPointInStroke(outlineIn(shape) ?? path, x, y)
+      context.isPointInStroke(outlineIn(part) ?? path, x, y)
     ) {
       found.push(id);
     }

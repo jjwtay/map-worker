@@ -6,7 +6,7 @@ Why the toolkit is as it is, and what was measured. [The README](README.md) says
 
 Seven layer plugins were made in a short time, and their common code was in `@map-worker/features` or there several times. Copies had begun to differ, such as in what a `fetcher` gets. So what a second plugin needs is here, once, and `features` is a plugin like the others.
 
-- **It has no dependencies.** The parsers for each format stay with their plugins.
+- **It has one dependency,** `@mapez/geometry`, which cuts shapes and has no dependencies itself. MapEZ and the libraries for weather and alerts need the same code. The parsers for each format stay with their plugins.
 - **It knows no protocol,** as the plugins that use it.
 - **It is public,** so that plugins of others have the same.
 
@@ -54,6 +54,30 @@ The [measurements of GPX](../gpx/DESIGN.md#drawing) and [of shapefiles](../shape
 The 258 countries of Natural Earth at 1:10 million take 55 ms in `EPSG:3857`, 65 at the north pole, 27 to 71 on maps of Europe and Canada, and 180 in Mollweide, which shows parts of two other worlds. Following the lines takes no time that can be measured there, since the countries have many positions. Each is the best of three images of 512 by 512 pixels in Chromium.
 
 [The plan](../../PROJECTIONSPLAN.md) has what is still to be done.
+
+### The edge of a map
+
+- **The projection says where its map ends,** with `edge`: a meridian, or a circle around its middle. Finding it can take `mapi-proj4` 30 ms, so it is asked for when something is drawn, and not for each system in the list. Maps that repeat the world have none.
+- **Beyond a circle is no place.** `project` gives no finite numbers there and `unproject` nothing, so symbols, texts and clicks need no code of their own. Many projections do give a place there, such as the other side of the earth on top of this one.
+- **Each line and ring is cut by itself,** and only if its box reaches the edge. Areas are filled by counting all rings together, so a hole stays a hole, and nobody has to know which rings belong together.
+- **Along the edge is no border,** so the outline is cut as lines, and the inside as rings.
+- **Shapes are made simpler first, and cut then,** which is faster. What a store gives unchanged is cut once for each edge.
+- **A step of more than 90 degrees gets positions in between,** since `@mapez/geometry` takes the short way around the earth, and lines here go as they are written.
+- **The box of something that reaches the edge is that of the whole map.** That is right for what is outdated. It is too large for measuring, so `kml` takes the parts on the map for the size of a region.
+- **It is tested with all of the 40 definitions that have an edge:** what is filled is compared with the places that are in the shape and on the map.
+- **How small something is that cannot be seen** is measured at 16 meridians for each parallel, and places beyond the edge do not count. Before, one of them was enough to leave nothing out. With 8 meridians, half a pixel was up to 1.5 in UTM, and with 16 it is up to 0.8.
+- **One kind of map loses something:** `ob_tran` for all of the earth is torn along half a circle from pole to pole, which is neither kind of edge. It gets the largest circle without a tear, which is about half of the earth.
+
+The countries from above, in milliseconds, before and after. Each is the best of six images:
+
+| Map                        | Before | After |
+| -------------------------- | ------ | ----- |
+| `EPSG:3857`, without edge  | 57     | 57    |
+| The north pole             | 66     | 71    |
+| Canada                     | 65     | 84    |
+| UTM, far around its zone   | 117    | 93    |
+| Half of the earth          | 229    | 82    |
+| All of the earth in `laea` | 81     | 111   |
 
 ### Past 180 degrees
 

@@ -96,10 +96,29 @@ describe("what a change makes outdated", () => {
 
   it("leaves out a system that cannot show the place, so that all of it is outdated", () => {
     const areas = new OutdatedAreas();
-    areas.drawn(with4("globe", [-6e6, -6e6, 6e6, 6e6], "+proj=ortho +lat_0=0 +lon_0=0"));
+    const globe = with4("globe", [-6e6, -6e6, 6e6, 6e6], "+proj=ortho +lat_0=0 +lon_0=0");
+    const given = new Proj4Projection("+proj=ortho +lat_0=0 +lon_0=0");
+    // It does not say where its map ends.
+    const projection = projectionFrom({
+      worldWidth: undefined,
+      project: (place) => given.project(place),
+      unproject: (point) => given.unproject(point),
+    });
+    areas.drawn({ ...globe, projection });
     expect(areas.of([170, 0, 175, 5], 0)).toEqual({});
     areas.drawn(viewOf(0, 20));
     expect(degrees(areas.of([170, 0, 175, 5], 0))).toEqual([[170, 175]]);
     expect(areas.of([170, 0, 175, 5], 0).areas).toHaveLength(1);
+  });
+
+  it("has all of a map that ends before the place, and only that", () => {
+    const areas = new OutdatedAreas();
+    areas.drawn(with4("globe", [-6e6, -6e6, 6e6, 6e6], "+proj=ortho +lat_0=0 +lon_0=0"));
+    areas.drawn(viewOf(0, 20));
+    const { areas: found = [] } = areas.of([170, 0, 175, 5], 0);
+    expect(found.map(({ crs }) => crs)).toEqual(["globe", "EPSG:3857"]);
+    const [west = 0, south = 0, east = 0, north = 0] = found[0]?.bbox ?? [];
+    expect(Math.max(west, south)).toBeLessThan(-6.37e6);
+    expect(Math.min(east, north)).toBeGreaterThan(6.37e6);
   });
 });

@@ -1,4 +1,5 @@
 /** Public types of projections: between degrees, in which features are kept, and the CRSs of maps. */
+import type { MapEdge } from "@mapez/geometry";
 import type { BoundingBox } from "@map-worker/core/plugin";
 
 /** A place, with x or the longitude first. */
@@ -30,6 +31,11 @@ export interface Projection {
   readonly isRepeated: boolean;
   /** How many meters a unit has, at the equator. */
   readonly meters: number;
+  /**
+   * Where a map ends that shows each place once: at a circle, beyond which it has no places, or at a
+   * meridian. All that draws cuts shapes there.
+   */
+  readonly edge?: MapEdge | undefined;
 }
 
 /**
@@ -45,6 +51,13 @@ export interface MapProjection {
    * @defaultValue `1`, or that of a degree at the equator when the world is 360 wide
    */
   readonly metersPerUnit?: number;
+  /**
+   * Where the map ends, if shapes have to be cut there: at a meridian, or at a circle around its middle.
+   * It is only asked for once something is drawn, and not when there is a `worldWidth`.
+   *
+   * @defaultValue Nothing is cut
+   */
+  readonly edge?: MapEdge | undefined;
   /** Gives the place of a position on the map. It is not finite where the map cannot show it. */
   readonly project: (place: { readonly lat: number; readonly lng: number }) => {
     readonly x: number;

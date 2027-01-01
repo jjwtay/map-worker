@@ -3,6 +3,7 @@ import type { BoundingBox } from "@map-worker/core/plugin";
 import {
   type DrawingView,
   fromDegrees,
+  partsAlong,
   projectionOf,
   resolutionOf,
   toDegrees,
@@ -70,14 +71,41 @@ export function isIn({ area }: Region, box: BoundingBox): boolean {
   );
 }
 
-export function viewOf(image: DrawingView): View {
+/** Makes the function that gives how large a box of degrees is in an image, in square pixels of the page. */
+function areaIn(image: DrawingView): (box: BoundingBox) => number {
   const [projection, resolution] = [projectionOf(image), resolutionOf(image)];
+  if (projection.edge === undefined) {
+    return (box) => {
+      const [west, south, east, north] = fromDegrees(projection, box, 0);
+      return ((east - west) * (north - south)) / resolution ** 2;
+    };
+  }
+  // Only what is on the map counts. Otherwise, all links beyond its edge would be loaded.
+  const partsOf = partsAlong(image);
+  return ([west, south, east, north]) => {
+    const ring = [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north],
+      [west, south],
+    ];
+    return partsOf(ring, { isRing: true })
+      .map((part) => {
+        const [x, y] = [part.map(([at]) => at), part.map(([, at]) => at)];
+        return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y));
+      })
+      .reduce((sum, area) => sum + area / image.pixelRatio ** 2, 0);
+  };
+}
+
+export function viewOf(image: DrawingView): View {
+  const areaOf = areaIn(image);
   return {
-    bbox: toDegrees(projection, image.bbox, 0),
+    bbox: toDegrees(projectionOf(image), image.bbox, 0),
     fits: ({ area, least, most }) => {
-      const [west, south, east, north] = fromDegrees(projection, area, 0);
       // KML has the root of the area, so that a long one counts as a square.
-      const size = Math.sqrt((east - west) * (north - south)) / resolution;
+      const size = Math.sqrt(areaOf(area));
       return size * TOLERANCE >= least && size * TOLERANCE < most;
     },
   };

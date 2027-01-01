@@ -32,6 +32,7 @@ Each value of `ExtendedData` is a field of its own. Names and types are hard to 
 
 - **Drawing depends on the scale only,** and loading also on the area. An image that asked whether the region is in it would cut the shapes that reach out of it.
 - **What was loaded stays,** up to 1000 files, since a screen of 3840 by 2160 pixels can need about 700. The images that are there stay right without them.
+- **On a map that ends, only the part of a region that is on it has a size.** With that of the whole map, all links beyond the horizon would be loaded, down to the smallest.
 - **Only an image says what is needed.** So a link that is to be loaded again makes the images of its region outdated.
 
 It was tried with [an aerial photo of Google](http://mw1.google.com/mw-earth-vectordb/kml-samples/mv-doqq.kml) that is split into more than 900 files, in Chromium. Going from zoom 12 to 15 loads 141 files and 141 images in 8.1 seconds, and going back to a place that was loaded takes 0.2. On a map of 3840 by 2160 pixels, zoom 16 needs 594 more files, which takes 47 seconds.

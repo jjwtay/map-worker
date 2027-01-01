@@ -14,7 +14,7 @@ export type HalfPixel = (box: BoundingBox) => readonly [across: number, along: n
 /** How far from a place to look to see how large a pixel is there, in degrees. */
 const NEAR = 0.01;
 /** On how many meridians to look, where they differ. */
-const MERIDIANS = 8;
+const MERIDIANS = 16;
 
 /** For maps on which all places of a parallel are the same. */
 function straight(view: DrawingView): HalfPixel {
@@ -41,7 +41,9 @@ function bent(view: DrawingView, [west, south, east, north]: BoundingBox): HalfP
   const toPixel = pixelsOf(view);
   const distance = (from: readonly [number, number], to: readonly [number, number]): number => {
     const [[x, y], [otherX, otherY]] = [toPixel(...from), toPixel(...to)];
-    return Math.hypot(otherX - x, otherY - y) / (2 * NEAR);
+    const far = Math.hypot(otherX - x, otherY - y) / (2 * NEAR);
+    // Beyond the edge of the map, there is nothing to be seen.
+    return Number.isFinite(far) ? far : 0;
   };
   const [lowest, highest] = [Math.floor(south), Math.ceil(north)];
   const rows = new Map<number, readonly [across: number, along: number]>();

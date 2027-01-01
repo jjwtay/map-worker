@@ -40,6 +40,7 @@ export {
 export { NamedLayers } from "./internal/named-layers.js";
 export { northOf } from "./internal/north.js";
 export { OutdatedAreas } from "./internal/outdated-areas.js";
+export { partsAlong, type PartsAlongOptions } from "./internal/parts-along.js";
 export { pixelsAlong } from "./internal/pen.js";
 export {
   type PreparedShape,
