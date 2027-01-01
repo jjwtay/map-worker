@@ -1,3 +1,4 @@
+import type { PlacedLabel } from "@map-worker/core/plugin";
 import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
 import {
   Alarm,
@@ -92,6 +93,10 @@ export class AlertLayer implements LiveLayer {
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
     return drawReports({ reports: this.#reports, painter: this.#painter }, request, signal);
+  }
+
+  labels(request: DrawingView): readonly PlacedLabel[] {
+    return this.#painter.labels?.(request) ?? [];
   }
 
   /** The ids of the alerts at a pixel, the topmost first. */

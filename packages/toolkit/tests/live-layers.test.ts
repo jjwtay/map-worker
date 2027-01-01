@@ -1,5 +1,5 @@
 import { Proj4Projection } from "@mapez/mapi-proj4";
-import type { InfoRequest, MapFeature } from "@map-worker/core/plugin";
+import type { InfoRequest, MapFeature, PlacedLabel } from "@map-worker/core/plugin";
 import { MapSystems } from "@map-worker/toolkit/drawing";
 import { type LiveLayer, LiveLayers, refreshTime } from "@map-worker/toolkit/live";
 import { MemoryStore } from "@map-worker/toolkit/store";
@@ -11,6 +11,18 @@ const town = (id: string): MapFeature => ({
   geometry: { type: "Point", coordinates: [0, 0] },
   properties: {},
 });
+
+const TEXT: PlacedLabel = {
+  id: "1",
+  text: "Bern",
+  font: "11px sans-serif",
+  lineHeight: 13,
+  color: "#333333",
+  size: { width: 30, height: 16 },
+  order: 0,
+  spots: [{ at: [7.4, 46.9], x: 0, y: 0 }],
+  chosen: 0,
+};
 
 /** A layer that does nothing, and says what was asked of it. */
 function layerOf(name: string) {
@@ -25,6 +37,7 @@ function layerOf(name: string) {
     refresh: vi.fn<() => Promise<void>>(async () => {}),
     render: vi.fn<LiveLayer["render"]>(async () => image),
     idsAt: vi.fn<LiveLayer["idsAt"]>(async () => ["3", "1"]),
+    labels: vi.fn<NonNullable<LiveLayer["labels"]>>(() => [TEXT]),
   };
   return { layer, image };
 }
@@ -60,6 +73,18 @@ describe("LiveLayers", () => {
       { name: "a", title: "The a", queryable: true },
     ]);
     expect(layers.list()[0]?.crs).toContain("EPSG:3857");
+  });
+
+  it("gives the texts of a layer, each once, also when there are two worlds", async () => {
+    const { layer } = layerOf("a");
+    const { labels: _, ...without } = layerOf("b").layer;
+    const layers = new LiveLayers<LiveLayer>([layer, without]);
+    const { i: _i, j: _j, infoFormat: _format, featureCount: _count, ...request } = click("a");
+    const pacific = { ...request, crs: "EPSG:4326", bbox: [170, -10, 190, 10] } as const;
+    expect(await layers.labels(pacific)).toEqual([TEXT]);
+    expect(layer.labels.mock.calls.length).toBeGreaterThan(1);
+    expect(await layers.labels({ ...request, layer: "b" })).toEqual([]);
+    await expect(layers.labels({ ...request, layer: "c" })).rejects.toThrow('"c"');
   });
 
   it("draws and finds in the systems of the application", async () => {

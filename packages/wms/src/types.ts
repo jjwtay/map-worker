@@ -3,6 +3,7 @@ import type {
   DrawOptions,
   FeatureInfoAnswer,
   InfoOptions,
+  LayerLabel,
   LegendAnswer,
   MapWorkerError,
 } from "@map-worker/core/protocol";
@@ -43,6 +44,17 @@ export interface MapResult<Image extends ImageBitmap | Blob = ImageBitmap> {
   /** The image. Close an `ImageBitmap` when it is not needed any more. */
   readonly image: Image;
   /** Why layers are missing in the image: only when `onLayerError` is `"draw-rest"`. */
+  readonly failed: readonly MapWorkerError[];
+}
+
+/** The answer of `getLabels`. */
+export interface LabelsResult {
+  /**
+   * The texts of each layer, in the order of the layers: the last are on top. On a map that shows a
+   * place several times, each text is there once.
+   */
+  readonly labels: readonly LayerLabel[];
+  /** Why layers could not give their texts: only when `onLayerError` is `"draw-rest"`. */
   readonly failed: readonly MapWorkerError[];
 }
 

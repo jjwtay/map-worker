@@ -1,5 +1,5 @@
 /** Public types of layers with reports, for `@map-worker/toolkit/live`. */
-import type { BoundingBox, FeatureSource } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureSource, PlacedLabel } from "@map-worker/core/plugin";
 
 import type { Painter, Pixel } from "./drawing-types.js";
 import type { DrawingView } from "./internal/view.js";
@@ -34,4 +34,6 @@ export interface LiveLayer {
     pixel: Pixel,
     signal: AbortSignal,
   ) => Promise<readonly string[]>;
+  /** The texts of an image as data, as its painter gives them. Without it, there are none. */
+  readonly labels?: ((view: DrawingView) => readonly PlacedLabel[]) | undefined;
 }

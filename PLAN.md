@@ -19,8 +19,8 @@ Every projection that proj4js has should work in every layer plugin, and not onl
 
 [The plan for it](LABELSPLAN.md) has what was tried, the decisions that are open and the steps.
 
-- **For applications that place them on their own:** `labels: false` leaves them out of an image, and `getLabels` gives them with their size, their priority and the places where they can go.
-- **Then [labels in the styles](https://github.com/jjwtay/map-worker/issues/87)** of `features` and `shapefile`.
+- **What is there:** [texts as data](packages/wms/README.md#texts-of-your-own), for applications that place them on their own.
+- **Next are [labels in the styles](https://github.com/jjwtay/map-worker/issues/87)** of `features` and `shapefile`.
 
 ### 3. 3D globes
 

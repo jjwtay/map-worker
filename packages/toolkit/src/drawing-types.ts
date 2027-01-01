@@ -1,5 +1,5 @@
 /** Public types of areas with a text, for `@map-worker/toolkit/drawing`. */
-import type { BoundingBox, FeatureGeometry } from "@map-worker/core/plugin";
+import type { BoundingBox, FeatureGeometry, PlacedLabel } from "@map-worker/core/plugin";
 
 import type { DrawingView } from "./internal/view.js";
 import type { DrawnReport, Report } from "./live-types.js";
@@ -77,7 +77,7 @@ export interface Painter<R extends Report> {
   readonly show: (reports: Iterable<R>) => void;
   /** How far reports reach past their geometry, in pixels of the page. */
   readonly reach: () => number;
-  /** Draws the reports that an image can have, the first at the bottom. */
+  /** Draws the reports that an image can have, the first at the bottom. With `labels: false` in the view, without texts. */
   readonly draw: (
     reports: readonly DrawnReport<R>[],
     view: DrawingView,
@@ -89,4 +89,6 @@ export interface Painter<R extends Report> {
     view: DrawingView,
     pixel: Pixel,
   ) => readonly string[];
+  /** The texts of an image as data. Without it, there are none. */
+  readonly labels?: ((view: DrawingView) => readonly PlacedLabel[]) | undefined;
 }

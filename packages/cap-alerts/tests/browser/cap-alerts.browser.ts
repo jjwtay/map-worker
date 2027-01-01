@@ -1,4 +1,9 @@
-import { capAlerts, type CapAlertsOptions, type CapAlertsStatus } from "@map-worker/cap-alerts";
+import {
+  capAlerts,
+  type CapAlertsContract,
+  type CapAlertsOptions,
+  type CapAlertsStatus,
+} from "@map-worker/cap-alerts";
 import { type BoundingBox, MapWorker } from "@map-worker/core";
 import { wfs } from "@map-worker/wfs";
 import { wms } from "@map-worker/wms";
@@ -95,6 +100,40 @@ describe("alerts", () => {
       features: [{ properties: { event: "Storm" } }],
     });
     expect((await click(20, 20)).answers).toEqual([]);
+  });
+
+  it("can be without texts, which are there as data with the ids of clicks", async () => {
+    const { settled, maps } = await start();
+    await settled();
+    const size = { width: 400, height: 400 };
+    const view = {
+      layers: ["alerts"],
+      crs: "EPSG:4326",
+      bbox: [-20, -20, 20, 20],
+      ...size,
+    } as const;
+    /** How many pixels are nearly white: the edge around the letters. */
+    const whites = async (labels: boolean) => {
+      const context = new OffscreenCanvas(400, 400).getContext("2d");
+      context?.drawImage((await maps.getMap({ ...view, labels })).image, 0, 0);
+      const data = context?.getImageData(0, 0, 400, 400).data ?? [];
+      return Array.from({ length: 160_000 }, (_, index) => index * 4).filter((index) =>
+        [0, 1, 2, 3].every((channel) => (data[index + channel] ?? 0) > 240),
+      ).length;
+    };
+    expect(await whites(true)).toBeGreaterThan(40);
+    expect(await whites(false)).toBe(0);
+    const { labels } = await maps.getLabels(view);
+    expect(labels.map(({ layer, color }) => [layer, color]).toSorted()).toEqual([
+      ["alerts", "#1e88e5"],
+      ["alerts", "#ef6c00"],
+    ]);
+    const info = { ...view, i: 250, j: 170, infoFormat: "application/geo+json", featureCount: 9 };
+    const [click] = (await maps.getFeatureInfo(info)).answers;
+    const found = click?.content as Partial<CapAlertsContract["info"]["application/geo+json"]>;
+    expect(found.features?.map(({ id }) => id).toSorted()).toEqual(
+      labels.map(({ id }) => id).toSorted(),
+    );
   });
 
   it("are found at a pixel, the topmost first, and with WFS also without a shape", async () => {

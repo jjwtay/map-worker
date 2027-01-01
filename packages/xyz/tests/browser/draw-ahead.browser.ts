@@ -51,12 +51,14 @@ describe("drawAhead", () => {
 
   it("draws the tiles around one, with the same options, so that they are there", async () => {
     const { client, drawn } = await start({ drawAhead: true });
-    const options = { ...tile, style: "night", pixelRatio: 2 };
+    const options = { ...tile, style: "night", pixelRatio: 2, labels: false };
     await client.getTile(options);
     const all = await drawn();
     expect(all.map(({ bbox }) => bbox)).toEqual([boxOf(place), ...boxesAround(place)]);
     for (const request of all) {
-      expect(request).toMatchObject({ layer: "roads", style: "night", width: 512, pixelRatio: 2 });
+      const { layer, style, labels, ...size } = request;
+      expect({ layer, style, labels }).toEqual({ layer: "roads", style: "night", labels: false });
+      expect(size).toMatchObject({ width: 512, pixelRatio: 2 });
     }
     // Its own neighbours are new in the east only.
     await client.getTile({ ...options, x: 17 });

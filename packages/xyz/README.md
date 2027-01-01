@@ -25,7 +25,7 @@ const image = await client.getTile({
 });
 ```
 
-The image is an `ImageBitmap`, or a `Blob` when there is a `format`. With a `pixelRatio` of 2, a tile of 256 pixels is an image of 512, like `@2x` in the URLs of others. A `signal` aborts the request, such as when the map has moved on.
+The image is an `ImageBitmap`, or a `Blob` when there is a `format`. With a `pixelRatio` of 2, a tile of 256 pixels is an image of 512, like `@2x` in the URLs of others. A `signal` aborts the request, such as when the map has moved on. With `labels: false`, the image has no texts, for an application that [places them on its own](https://jjwtay.github.io/map-worker/packages/wms#texts-of-your-own).
 
 Several layers can be in one image, the first at the bottom. When one of them fails, so does the tile:
 

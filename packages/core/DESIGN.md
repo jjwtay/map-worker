@@ -83,6 +83,15 @@ What the ring of one layer takes in memory:
 | 3840 × 2160   | 256, ratio 1 | 52          | 13 MB  |
 | 1920 × 1080   | 512, ratio 2 | 18          | 72 MB  |
 
+## Texts
+
+- **An application can place texts on its own,** since only it knows all that is on its map. For that, `labels: false` leaves them out of an image, and a plugin gives them as data.
+- **This is in the core,** as no protocol reaches a plugin without it. Images with and without texts also need different keys in the cache.
+- **Places are in degrees, with an offset in pixels.** So they stay right while the map moves, and on a globe. Pixels of an image would only be right for that one.
+- **Only what is placed is a text.** Letters in a symbol stay in the image, since the symbol makes no sense without them.
+- **The data has all that is needed to draw a text as the plugin does.** Tests draw the texts on an image without them, and compare each pixel with the image that has them.
+- **Only WMS asks for them,** since they are for a view and not for a tile. An application with tiles adds the same plugins to WMS as well.
+
 ## Legends
 
 - **A plugin gives entries,** each with a symbol and its text, and not one image. So a page can write the text itself, in its own font, and a screen reader can read it. WMS makes one image of them for those who want that.

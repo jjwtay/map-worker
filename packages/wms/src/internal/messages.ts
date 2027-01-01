@@ -8,6 +8,7 @@ export interface WmsServerOptions {
 export type WmsRequest =
   | { readonly type: "getCapabilities" }
   | { readonly type: "getMap"; readonly map: DrawOptions }
+  | { readonly type: "getLabels"; readonly map: DrawOptions }
   | { readonly type: "getFeatureInfo"; readonly job: InfoJob }
   | {
       readonly type: "getLegendGraphic";

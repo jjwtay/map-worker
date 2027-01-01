@@ -43,11 +43,12 @@ describe("getTile", () => {
       pixelRatio: 1.5,
       format: "image/png",
       time: "2026",
+      labels: false,
     });
     expectTypeOf(image).toEqualTypeOf<Blob>();
     expect(image.type).toBe("image/png");
     expect(await seen(plugin)).toMatchObject([
-      { layer: "rails", width: 384, pixelRatio: 1.5, time: "2026" },
+      { layer: "rails", width: 384, pixelRatio: 1.5, time: "2026", labels: false },
       { layer: "roads", style: "night" },
     ]);
     // @ts-expect-error -- It is one or the other.

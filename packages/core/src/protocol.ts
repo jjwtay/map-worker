@@ -19,12 +19,14 @@ export type {
 } from "./feature-types.js";
 export type { ErrorData, MapWorkerErrorCode } from "./internal/error.js";
 export type { PluginHandle } from "./internal/plugin-handle.js";
+export type { LabelSpot, LayerLabel, PlacedLabel } from "./label-types.js";
 export type { LegendRequest } from "./plugin-types.js";
 export type {
   AddedLayers,
   DrawAnswer,
   InfoAnswer,
   InfoJob,
+  LabelAnswer,
   LegendAnswer,
   LegendPart,
   LinkEvents,

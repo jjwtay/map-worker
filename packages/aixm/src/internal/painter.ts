@@ -4,6 +4,8 @@ import {
   areaPainter,
   drawLabels,
   type DrawingView,
+  type LabelLayout,
+  labelsIn,
   type MapLabel,
   type Painter,
   type Pixel,
@@ -65,19 +67,14 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
   };
   const texts = new Scales((scale) => {
     const isDrawn = isDrawnAt(denominatorOf(scale.resolution * projectionOf(scale).meters));
-    const drawn = labels.filter(({ report }) => isDrawn(report));
-    return {
-      isDrawn,
-      spots: placeLabels(
-        drawn.map(({ label }) => label),
-        scale,
-      ),
-    };
+    const drawn = labels.flatMap(({ report, label }) => (isDrawn(report) ? [label] : []));
+    const layout: LabelLayout = { labels: drawn, scale, spots: placeLabels(drawn, scale) };
+    return { isDrawn, layout };
   });
 
   /** What is drawn at a scale, by how it is drawn. */
   const partsOf = (reports: readonly Drawn<AixmReport>[], view: DrawingView) => {
-    const { isDrawn, spots } = texts.of(view);
+    const { isDrawn, layout } = texts.of(view);
     const shapes: Drawn<ShapeReport>[] = [];
     const points: Drawn<PointReport>[] = [];
     for (const { wkb, report } of reports) {
@@ -87,7 +84,7 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         points.push({ wkb, report });
       }
     }
-    return { shapes, points, spots };
+    return { shapes, points, spots: layout.spots };
   };
 
   return {
@@ -148,5 +145,6 @@ export function aixmPainter(largestOf: (type: string) => number): Painter<AixmRe
         pixel.count,
       );
     },
+    labels: (view) => labelsIn(texts.of(view).layout, view),
   };
 }

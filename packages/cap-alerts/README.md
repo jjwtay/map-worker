@@ -95,7 +95,7 @@ Only alerts in force: no tests, no cancellations, and none that a later one repl
 
 An area has the color of the agency, if it gives one, or else that of the severity: red for extreme, orange for severe, yellow for moderate, blue for minor and gray for unknown. Dashes and a lighter filling are for what is only possible, such as a watch. The more severe one is on top.
 
-The event is written in the area when there is room for it and it covers no other text of the layer. Zoom in, or click, to see what the others are.
+The event is written in the area when there is room for it and it covers no other text of the layer. Zoom in, or click, to see what the others are. An application can also [place the texts on its own](https://jjwtay.github.io/map-worker/packages/wms#texts-of-your-own).
 
 ## Legend
 

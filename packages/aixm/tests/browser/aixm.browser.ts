@@ -8,7 +8,7 @@ import {
 } from "@map-worker/aixm";
 import { type BoundingBox, MapWorker } from "@map-worker/core";
 import { wfs } from "@map-worker/wfs";
-import { wms } from "@map-worker/wms";
+import { type GetMapOptions, type LayerLabel, wms } from "@map-worker/wms";
 import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -27,6 +27,7 @@ import {
   uuidOf,
   waypoint,
 } from "../aixm-xml.ts";
+import projections from "./plugins/projections.ts";
 
 /** Not written in one go, because Vite would replace a URL that it recognizes. */
 const here = import.meta.url;
@@ -107,6 +108,35 @@ const pixelsOf =
   ({ data, width }: ImageData): Pixels =>
   (x, y) =>
     Array.from(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
+
+/** Draws a text as an application does that has nothing but the data. */
+function drawAsOthers(
+  context: OffscreenCanvasRenderingContext2D,
+  { text, font, lineHeight, color, halo, spots, chosen = -1 }: LayerLabel,
+  { crs, bbox, width, height, pixelRatio = 1 }: GetMapOptions,
+): void {
+  const spot = spots[chosen];
+  if (spot === undefined) {
+    return;
+  }
+  const [lng, lat] = spot.at;
+  const { x, y } = projections(crs)?.project({ lat, lng }) ?? { x: lng, y: lat };
+  const [west, south, east, north] = bbox;
+  context.setTransform(
+    pixelRatio,
+    0,
+    0,
+    pixelRatio,
+    ((x - west) / (east - west)) * width + spot.x * pixelRatio,
+    ((north - y) / (north - south)) * height + spot.y * pixelRatio,
+  );
+  Object.assign(context, { font, textAlign: "center", textBaseline: "middle", fillStyle: color });
+  Object.assign(context, { strokeStyle: halo?.color, lineWidth: halo?.width, lineJoin: "round" });
+  const lines = text.split("\n");
+  const top = (-(lines.length - 1) / 2) * lineHeight;
+  lines.forEach((line, index) => context.strokeText(line, 0, top + index * lineHeight));
+  lines.forEach((line, index) => context.fillText(line, 0, top + index * lineHeight));
+}
 
 /** How many pixels in a part of an image are drawn. */
 function drawnIn(
@@ -238,6 +268,44 @@ describe("the AIXM plugin", () => {
     expect(drawnIn(image, [218, 190, 250, 210])).toBeGreaterThan(40);
     expect(drawnIn(image, [150, 150, 180, 250])).toBe(0);
     expect([await click(200, 200), await click(300, 300)]).toEqual([["KAV"], []]);
+  });
+
+  it.each([
+    { crs: "EPSG:4326", bbox: NEAR, width: 400, height: 400 },
+    { ...ARCTIC, width: 400, height: 400 },
+    { crs: "EPSG:4326", bbox: [-3, -4, 7, 6], width: 800, height: 800, pixelRatio: 2 },
+  ] as const)("leaves its texts to others, with all they need: %o", async (place) => {
+    const { maps, settled } = await start({
+      files: [
+        fileOf(
+          "a",
+          airspace({ id: 1, designator: "EAD4" }),
+          navaid(2, "KAV", [0, 0]),
+          waypoint(3, "ALFAA", [0.2, 0.3]),
+          waypoint(4, "BRAVO", [-0.3, 0.1]),
+          waypoint(5, "CHARL", [3, 2]),
+        ),
+      ],
+      projections: plugin("projections"),
+    });
+    await settled();
+    const view = { layers: ["all"], ...place };
+    const { width, height } = view;
+    const drawn = async (labels: boolean) => {
+      const context = new OffscreenCanvas(width, height).getContext("2d");
+      context?.drawImage((await maps.getMap({ ...view, labels })).image, 0, 0);
+      return { context, pixels: () => String(context?.getImageData(0, 0, width, height).data) };
+    };
+    const [whole, without] = [await drawn(true), await drawn(false)];
+    expect(without.pixels()).not.toBe(whole.pixels());
+    const { labels } = await maps.getLabels(view);
+    expect(labels.map(({ text }) => text)).toEqual(expect.arrayContaining(["KAV", "CHARL"]));
+    for (const label of labels) {
+      if (without.context !== null) {
+        drawAsOthers(without.context, label, view);
+      }
+    }
+    expect(without.pixels() === whole.pixels()).toBe(true);
   });
 
   it("draws a danger area with slanted lines on its inside, and its text", async () => {

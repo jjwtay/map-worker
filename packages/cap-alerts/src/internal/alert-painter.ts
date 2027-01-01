@@ -21,5 +21,6 @@ export function alertPainter(): Painter<AlertReport> {
     reach: areas.reach,
     draw: async (reports, view, signal) => areas.draw(inOrder(reports), view, signal),
     idsAt: (reports, view, pixel) => areas.idsAt(inOrder(reports), view, pixel),
+    labels: areas.labels,
   };
 }

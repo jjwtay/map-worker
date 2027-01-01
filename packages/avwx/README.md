@@ -87,7 +87,7 @@ A PIREP is the symbol of its strongest turbulence, of wind shear and of its stro
 
 A METAR is a station plot. **Not all have room:** those of stations that send TAFs go first, which are mostly the larger airports, and then all go by their names. Zoom in to see more. WFS has all of them at every scale. A file with all stations says which send TAFs. It is loaded once a day, and when that fails, all go by their names. Plots have Fahrenheit, miles and inches. `{ product: "metar", units: "aviation" }` has Celsius in place of Fahrenheit, and `metric` has Celsius, kilometers and hectopascals.
 
-**An area can be there without its text.** It is only drawn when it fits in the area and covers no other text of the layer, so zoom in, or click, to see what it says. Two layers do not know of each other, so their texts can cover each other.
+**An area can be there without its text.** It is only drawn when it fits in the area and covers no other text of the layer, so zoom in, or click, to see what it says. Two layers do not know of each other, so their texts can cover each other. An application can also [place them on its own](https://jjwtay.github.io/map-worker/packages/wms#texts-of-your-own).
 
 **A SIGMET that begins later has a dotted edge, and the time in its text,** such as `FROM 1800Z`, which is UTC. It changes by itself when it begins, and keeps its id. For WFS, `validFrom` says when that is.
 

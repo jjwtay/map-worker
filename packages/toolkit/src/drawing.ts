@@ -17,8 +17,9 @@ export { areaSymbol } from "./internal/area-symbol.js";
 export { overlaps, pixelBox, union } from "./internal/boxes.js";
 export { contextOf, pixelsOf } from "./internal/canvas.js";
 export { drawLabel, labelSize } from "./internal/label.js";
+export { labelsIn } from "./internal/label-data.js";
 export { drawLabels } from "./internal/label-drawing.js";
-export { type LabelSpots, placeLabels } from "./internal/label-layout.js";
+export { placeLabels } from "./internal/label-layout.js";
 export { labelPlace } from "./internal/label-place.js";
 export {
   checkRules,
@@ -63,8 +64,9 @@ export { symbolPainter } from "./internal/symbol-painter.js";
 export { type RuledDots, SeenArea, SeenDots, visibleShape } from "./internal/visible.js";
 export { type DrawingView, resolutionOf, type World } from "./internal/view.js";
 export { type GeometrySink, walkWkb } from "./internal/wkb.js";
-export { drawWorlds, idsInWorlds, worldsOf } from "./internal/worlds.js";
-export type { LabeledSymbol, LabelRoom, LabelSpot, MapLabel } from "./label-types.js";
+export { drawWorlds, idsInWorlds, labelsInWorlds, worldsOf } from "./internal/worlds.js";
+export type { LabeledSymbol, LabelLayout, LabelRoom, LabelSpots, MapLabel } from "./label-types.js";
+export type { LabelSpot } from "@map-worker/core/plugin";
 export type { Position, Projection } from "./projection-types.js";
 export type {
   DrawnSymbol,

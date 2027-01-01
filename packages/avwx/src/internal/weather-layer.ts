@@ -1,5 +1,5 @@
 import { getCacheUrl, type Product } from "@avwx-ts/request";
-import { type FeatureField, yieldToMessages } from "@map-worker/core/plugin";
+import { type FeatureField, type PlacedLabel, yieldToMessages } from "@map-worker/core/plugin";
 import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
 import {
   Alarm,
@@ -127,6 +127,10 @@ export class WeatherLayer<R extends Report> implements WeatherSource {
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
     return drawReports({ reports: this.#reports, painter: this.#painter }, request, signal);
+  }
+
+  labels(request: DrawingView): readonly PlacedLabel[] {
+    return this.#painter.labels?.(request) ?? [];
   }
 
   async idsAt(request: DrawingView, pixel: Pixel, signal: AbortSignal): Promise<readonly string[]> {

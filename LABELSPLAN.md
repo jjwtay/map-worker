@@ -1,6 +1,6 @@
 # Plan: labels
 
-Proposed on December 31, 2026. The [decisions](#decisions) are open, each with what is recommended. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#symbols-and-texts) what is there already.
+Proposed on December 31, 2026. Decisions 1 to 4 are made, and the first two steps of the [order](#order) are built. The others are open, each with what is recommended. [PLAN.md](PLAN.md) has what comes after this, and [the design of the toolkit](packages/toolkit/DESIGN.md#symbols-and-texts) what is there already.
 
 ## Goal
 
@@ -19,6 +19,7 @@ labels[0];
 //   id: "…",                        // as in clicks and WFS
 //   text: "SEV TURB\n250-390",
 //   font: "600 11px Helvetica, Arial, sans-serif",
+//   lineHeight: 13,
 //   color: "#b45309",
 //   halo: { color: "#ffffff", width: 3 },
 //   size: { width: 62, height: 29 },
@@ -67,7 +68,7 @@ Not measured: how long a browser takes to measure the size of many texts, and re
 
 ## Decisions
 
-Recommended are those in bold.
+Recommended are those in bold. **1 to 4 are agreed and built,** and [the design of the core](packages/core/DESIGN.md#texts) has the reasons. 5 to 11 are open.
 
 1. **Where a text can go.** `getLabels` gives **longitude and latitude, and how many pixels beside that.** So the places stay right while the map moves, and work on a globe such as Cesium. Pixels of the image would only be right for that one image.
 2. **Who has `getLabels`.** **Only the client of WMS,** since the texts are for a view and not for a tile. A map with tiles adds its layers to WMS as well, in the same worker. `labels: false` is there for XYZ and WMTS too.
@@ -83,8 +84,8 @@ Recommended are those in bold.
 
 ## Order
 
-1. **Images without texts:** `labels: false` in the core, the protocols, and the three plugins that have texts.
-2. **`getLabels`,** in the same places. Applications with their own way to place texts need nothing more, so this can be released.
+1. **Built: images without texts,** with `labels: false` in the core, the protocols, and the three plugins that have texts.
+2. **Built: `getLabels`,** in the same places. Applications with their own way to place texts need nothing more, so this can be released.
 3. **Places in large shapes,** with a simpler outline.
 4. **`label` in `features`,** with the squares and the margin of `invalidate`.
 5. **`label` in `shapefile`,** which also has to read the table for it.

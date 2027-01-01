@@ -6,7 +6,7 @@ WMS for [`@map-worker/core`](https://github.com/jjwtay/map-worker/tree/main/pack
 npm install @map-worker/core @map-worker/wms
 ```
 
-It has GetMap, GetCapabilities, GetFeatureInfo and GetLegendGraphic.
+It has GetMap, GetCapabilities, GetFeatureInfo and GetLegendGraphic, and one that WMS does not have: the [texts of a map](#texts-of-your-own) as data.
 
 ```ts
 import { MapWorker } from "@map-worker/core";
@@ -84,6 +84,48 @@ const { answers, failed } = await client.getFeatureInfo({ ...map, infoFormat: "t
 - **`featureCount`** is passed on to the plugins, and is 1 by default.
 - **`onLayerError`** applies here too, also to a layer that does not have the format: with `"draw-rest"`, it is in `failed`.
 - **`signal`** aborts it, such as for the next position of the pointer. Answers are never cached.
+
+## Texts of your own
+
+The texts of a map, such as the names of airspaces, are in its image. To place them on your own, such as together with those of other layers, ask for the image without them, and for the texts as data:
+
+```ts
+const view = { layers: ["airspaces", "sigmets"], crs, bbox, width, height };
+const [{ image }, { labels }] = await Promise.all([
+  client.getMap({ ...view, labels: false }),
+  client.getLabels(view),
+]);
+```
+
+Each text has all that is needed to draw it, and the places where it can go:
+
+```ts
+function drawLabel(context: CanvasRenderingContext2D, label: LayerLabel): void {
+  const { text, font, lineHeight, color, halo, spots, chosen } = label;
+  const spot = chosen === undefined ? undefined : spots[chosen];
+  if (spot === undefined) {
+    return; // there is no room for it
+  }
+  const [x, y] = pixelOf(spot.at); // of longitude and latitude, by your map
+  Object.assign(context, { font, fillStyle: color, textAlign: "center", textBaseline: "middle" });
+  Object.assign(context, { strokeStyle: halo?.color, lineWidth: halo?.width, lineJoin: "round" });
+  const lines = text.split("\n");
+  const top = y + spot.y - ((lines.length - 1) / 2) * lineHeight;
+  if (halo !== undefined) {
+    lines.forEach((line, index) => context.strokeText(line, x + spot.x, top + index * lineHeight));
+  }
+  lines.forEach((line, index) => context.fillText(line, x + spot.x, top + index * lineHeight));
+}
+```
+
+- **`spots`** are the places for the middle of the text, the best first: a longitude and latitude, and how many pixels beside that. So they stay right while the map moves. None of them covers a symbol of the layer, or is too small for the text. Ask again when the scale changes.
+- **`chosen`** says which of them the text has in an image. Drawn there, the map looks as the one with its texts. A text without it has no room beside the others.
+- **`order`** says which text of a layer goes first when there is no room for all: the one with the lower order.
+- **`size`** is that of the whole text with its edge. All sizes are in pixels of the page, whatever the `pixelRatio`.
+- **`id` and `layer`** say what the text belongs to. The `id` is that of the feature in a click and in WFS.
+- **What is a part of a symbol stays in the image,** such as the numbers of a weather station.
+- **A layer without texts** has none, and `onLayerError` applies as for an image.
+- **For XYZ and WMTS,** tiles have the option `labels: false` too. Add WMS to the same worker to ask for the texts of the whole view.
 
 ## Legends
 

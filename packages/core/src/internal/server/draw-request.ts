@@ -1,6 +1,6 @@
 import type { DrawOptions } from "../../types.js";
 
-type Defaults = "pixelRatio" | "transparent" | "bgcolor" | "flipY" | "cache";
+type Defaults = "pixelRatio" | "transparent" | "bgcolor" | "flipY" | "labels" | "cache";
 
 /** What to draw, with the defaults filled in, so that requests for the same image are the same. */
 export type DrawRequest = DrawOptions & Required<Pick<DrawOptions, Defaults>>;
@@ -14,6 +14,7 @@ export function drawRequest(options: DrawOptions, hasCache: boolean): DrawReques
     transparent: options.transparent ?? bgcolor === undefined,
     bgcolor: bgcolor ?? "#ffffff",
     flipY: options.flipY ?? false,
+    labels: options.labels ?? true,
     cache: options.cache ?? hasCache,
   };
 }

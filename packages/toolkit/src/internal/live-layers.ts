@@ -1,5 +1,11 @@
 /** The layers of a plugin whose data is loaded again and again. */
-import type { InfoRequest, MapLayer, RenderRequest } from "@map-worker/core/plugin";
+import type {
+  InfoRequest,
+  LabelRequest,
+  MapLayer,
+  PlacedLabel,
+  RenderRequest,
+} from "@map-worker/core/plugin";
 
 import type { FoundFeatures } from "../click-types.js";
 import type { LiveLayer } from "../live-layer-types.js";
@@ -7,7 +13,7 @@ import { foundFeatures } from "./found-features.js";
 import { mapLayer } from "./map-layer.js";
 import { MapSystems } from "./map-systems.js";
 import { NamedLayers } from "./named-layers.js";
-import { drawWorlds, idsInWorlds } from "./worlds.js";
+import { drawWorlds, idsInWorlds, labelsInWorlds } from "./worlds.js";
 
 /**
  * Does what a plugin does with layers that keep themselves up to date. What they load, and how, is up
@@ -22,6 +28,7 @@ import { drawWorlds, idsInWorlds } from "./worlds.js";
  * layers = () => this.#layers.list();
  * dispose = () => this.#layers.stop();
  * render = async (request, signal) => this.#layers.render(request, signal);
+ * labels = async (request) => this.#layers.labels(request);
  * ```
  */
 export class LiveLayers<L extends LiveLayer> {
@@ -73,6 +80,12 @@ export class LiveLayers<L extends LiveLayer> {
   async render(request: RenderRequest, signal: AbortSignal): Promise<OffscreenCanvas> {
     const layer = this.get(request.layer);
     return drawWorlds(this.#systems.viewOf(request), async (view) => layer.render(view, signal));
+  }
+
+  /** Gives the texts of the layer of a request as data. A layer that has none gives none. */
+  async labels(request: LabelRequest): Promise<readonly PlacedLabel[]> {
+    const layer = this.get(request.layer);
+    return labelsInWorlds(this.#systems.viewOf(request), (view) => layer.labels?.(view) ?? []);
   }
 
   /** Gives what is at a pixel, the topmost first, or nothing. */

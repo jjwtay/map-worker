@@ -4,10 +4,12 @@ import {
   type BoundingBox,
   type FeatureSource,
   type InfoRequest,
+  type LabelRequest,
   type LayerPlugin,
   type LegendEntry,
   type LegendRequest,
   type MapLayer,
+  type PlacedLabel,
   type PluginHost,
   type PluginImage,
   type RenderRequest,
@@ -19,6 +21,7 @@ import {
 import {
   drawWorlds,
   idsInWorlds,
+  labelsInWorlds,
   mapLayer,
   MapSystems,
   NamedLayers,
@@ -117,6 +120,12 @@ export class AixmPlugin implements LayerPlugin<AixmContract> {
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     const layer = this.#layers.get(request.layer);
     return drawWorlds(this.#systems.viewOf(request), async (view) => layer.render(view, signal));
+  }
+
+  /** Gives the texts of a layer as data. */
+  async labels(request: LabelRequest): Promise<readonly PlacedLabel[]> {
+    const layer = this.#layers.get(request.layer);
+    return labelsInWorlds(this.#systems.viewOf(request), (view) => layer.labels(view));
   }
 
   /** Says what the symbols and lines of a layer mean. */
