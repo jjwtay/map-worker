@@ -19,8 +19,10 @@ export type {
   MapFeature,
 } from "./feature-types.js";
 export type { MapWorkerErrorCode } from "./internal/error.js";
+export type { LabelSpot, PlacedLabel } from "./label-types.js";
 export type {
   InfoRequest,
+  LabelRequest,
   LayerPlugin,
   LegendEntry,
   LegendRequest,

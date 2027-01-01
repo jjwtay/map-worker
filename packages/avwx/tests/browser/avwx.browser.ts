@@ -35,8 +35,8 @@ async function start(more: Partial<AvwxOptions> = { fetcher: plugin("fetcher") }
     );
     return status;
   };
-  const picture = async (bbox: BoundingBox, size = 200, layer = "sigmet") => {
-    const map = { layers: [layer], crs: "EPSG:4326", bbox, width: size, height: size };
+  const picture = async (bbox: BoundingBox, size = 200, layer = "sigmet", labels = true) => {
+    const map = { layers: [layer], crs: "EPSG:4326", bbox, width: size, height: size, labels };
     const { image } = await maps.getMap(map);
     const context = new OffscreenCanvas(size, size).getContext("2d");
     context?.drawImage(image, 0, 0);
@@ -97,6 +97,27 @@ describe("SIGMETs", () => {
       maps.getFeatureInfo({ ...view, i, j, infoFormat: "application/geo+json" });
     expect((await click(70, 70)).answers).toHaveLength(1);
     expect((await click(10, 10)).answers).toEqual([]);
+  });
+
+  it("can be without texts, which are there as data with the ids of clicks", async () => {
+    const { maps, settled, picture } = await start();
+    await settled();
+    expect(whites(await picture([-20, -20, 20, 20], 200, "sigmet", false))).toBe(0);
+    const size = { width: 200, height: 200 };
+    const view = {
+      layers: ["sigmet"],
+      crs: "EPSG:4326",
+      bbox: [-20, -20, 20, 20],
+      ...size,
+    } as const;
+    const { labels } = await maps.getLabels(view);
+    expect(labels).toMatchObject([{ layer: "sigmet", color: "#c2410c", chosen: 0 }]);
+    const info = { ...view, i: 60, j: 60, infoFormat: "application/geo+json" };
+    const [click] = (await maps.getFeatureInfo(info)).answers;
+    expect(click?.content).toMatchObject({ features: [{ id: labels[0]?.id }] });
+    // There is no room for it.
+    const world = { ...view, bbox: [-180, -180, 180, 180] } as const;
+    expect((await maps.getLabels(world)).labels).toEqual([]);
   });
 
   it("have a dotted edge while they are still to begin", async () => {
@@ -347,6 +368,12 @@ describe("METARs", () => {
     expect(has(await picture([-1, -1, 1, 1], 200, "metar"), [220, 38, 38, 255])).toBe(true);
     // WFS has all of them, at every scale.
     expect((await features.getFeature({ typeName: "metar" })).features).toHaveLength(3);
+    // The numbers are a part of the symbol, so they stay in an image without texts.
+    const box = [-1, -1, 1, 1] as const;
+    const without = await picture(box, 200, "metar", false);
+    expect(without.data).toEqual((await picture(box, 200, "metar")).data);
+    const map = { layers: ["metar"], crs: "EPSG:4326", bbox: box, width: 200, height: 200 };
+    expect((await maps.getLabels(map)).labels).toEqual([]);
   });
 });
 

@@ -11,7 +11,7 @@ function exponentOf(size: number): number {
  */
 export function mapKey(request: DrawRequest): string {
   const { layers, styles, crs, bbox, width, height, pixelRatio } = request;
-  const { transparent, bgcolor, format, flipY, time, elevation, dimensions } = request;
+  const { transparent, bgcolor, format, flipY, labels, time, elevation, dimensions } = request;
   const [west, south, east, north] = bbox;
   const x = exponentOf((east - west) / width);
   const y = exponentOf((north - south) / height);
@@ -28,6 +28,7 @@ export function mapKey(request: DrawRequest): string {
     transparent ? null : bgcolor,
     format ?? null,
     flipY,
+    labels,
     [time ?? null, elevation ?? null, dimensions ?? null],
   ]);
 }

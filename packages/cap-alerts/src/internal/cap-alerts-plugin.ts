@@ -1,10 +1,12 @@
 import type {
   FeatureSource,
   InfoRequest,
+  LabelRequest,
   LayerPlugin,
   LegendEntry,
   LegendRequest,
   MapLayer,
+  PlacedLabel,
   PluginHost,
   PluginImage,
   RenderRequest,
@@ -74,6 +76,11 @@ export class CapAlertsPlugin implements LayerPlugin<CapAlertsContract> {
   /** Draws the alerts of a layer. */
   async render(request: RenderRequest, signal: AbortSignal): Promise<PluginImage> {
     return this.#layers.render(request, signal);
+  }
+
+  /** Gives the texts of a layer as data. */
+  async labels(request: LabelRequest): Promise<readonly PlacedLabel[]> {
+    return this.#layers.labels(request);
   }
 
   /** Says what the colors and dashes mean. It is the same whatever is loaded. */

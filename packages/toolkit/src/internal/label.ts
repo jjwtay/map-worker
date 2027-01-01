@@ -2,10 +2,12 @@
 import type { AreaStyle, Size } from "../drawing-types.js";
 import type { Context } from "./canvas.js";
 
-const FONT = "600 11px Helvetica, Arial, sans-serif";
-const LINE = 13;
+/** Of all texts. */
+export const FONT = "600 11px Helvetica, Arial, sans-serif";
+/** From one line to the next, in pixels of the page. */
+export const LINE = 13;
 /** The light edge, which sets the letters off from the map. */
-const HALO = { color: "#ffffff", width: 3 };
+export const HALO = { color: "#ffffff", width: 3 };
 
 let measuring: Context | null | undefined;
 
@@ -37,6 +39,7 @@ export function drawLabel(
   context.textBaseline = "middle";
   context.strokeStyle = HALO.color;
   context.lineWidth = HALO.width;
+  context.lineJoin = "round";
   context.fillStyle = color;
   // The edge of one line must not cover the letters of another.
   for (const draw of ["strokeText", "fillText"] as const) {

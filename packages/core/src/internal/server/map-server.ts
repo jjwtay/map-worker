@@ -7,7 +7,7 @@ import { type DrawRequest, drawRequest } from "./draw-request.js";
 import { Drawing } from "./drawing.js";
 import type { ImageStore } from "./image-store.js";
 import type { Job } from "./later.js";
-import { findLayers, type LayerPart } from "./layer-part.js";
+import { findLayers, type LayerPart, type OnlyForDrawing } from "./layer-part.js";
 import { Limit } from "./limit.js";
 import { mapKey } from "./map-key.js";
 import { isOutdated, type Shown } from "./outdated.js";
@@ -31,6 +31,9 @@ async function drawRest(drawing: Drawing, limit: Limit, request: DrawRequest): P
   return { image: await stack(images, request), failed: failed.map(toData) };
 }
 
+/** A plugin is only told of texts when there have to be none. */
+const textsOf = ({ labels }: DrawRequest): OnlyForDrawing => (labels ? {} : { labels });
+
 interface Current {
   readonly drawing: Drawing;
   readonly shown: Shown;
@@ -52,7 +55,7 @@ export class MapServer {
   /** @param offered - The plugins whose layers can be asked for. */
   async draw(options: DrawOptions, offered: Offered, context: RequestContext): Promise<DrawAnswer> {
     const request = drawRequest(options, this.#store.isWanted);
-    const parts = findLayers(this.#registry, request, offered);
+    const parts = findLayers(this.#registry, request, offered, textsOf(request));
     const key = request.cache ? mapKey(request) : undefined;
     const current = key === undefined ? undefined : this.#current.get(key);
     if (current !== undefined) {
@@ -118,7 +121,8 @@ export class MapServer {
     if (!this.#store.isOpen || this.#store.has(key)) {
       return;
     }
-    const parts = findLayers(this.#registry, request, offered, true);
+    const only = { ...textsOf(request), isAhead: true };
+    const parts = findLayers(this.#registry, request, offered, only);
     const drawing = this.#current.get(key)?.drawing ?? this.#start(key, parts, request, true);
     drawing.join();
     const limit = new Limit(signal, undefined);

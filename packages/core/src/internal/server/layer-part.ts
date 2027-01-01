@@ -2,6 +2,9 @@ import type { LayerPlugin, RenderRequest } from "../../plugin-types.js";
 import type { DrawOptions } from "../../types.js";
 import type { Offered, Registry } from "./registry.js";
 
+/** What a plugin is only told when it has to draw. */
+export type OnlyForDrawing = Pick<RenderRequest, "isAhead" | "labels">;
+
 /** One layer of a map, and who draws it. */
 export interface LayerPart {
   readonly plugin: LayerPlugin;
@@ -12,13 +15,13 @@ export interface LayerPart {
 /**
  * Finds each layer first, so that a request that is wrong does not reach a plugin.
  *
- * @param isAhead - Whether nobody has asked for the image yet.
+ * @param drawing - What only matters when the layers are drawn.
  */
 export function findLayers(
   registry: Registry,
   request: DrawOptions,
   offered: Offered,
-  isAhead = false,
+  drawing: OnlyForDrawing = {},
 ): readonly LayerPart[] {
   const { layers, styles, crs, bbox, width, height, pixelRatio = 1 } = request;
   const { time, elevation, dimensions } = request;
@@ -36,7 +39,7 @@ export function findLayers(
       ...(time !== undefined && { time }),
       ...(elevation !== undefined && { elevation }),
       ...(dimensions !== undefined && { dimensions }),
-      ...(isAhead && { isAhead }),
+      ...drawing,
     };
     return { plugin, queryable, part };
   });

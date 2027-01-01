@@ -93,18 +93,19 @@ describe("getView", () => {
     expect(images.map((image) => pixel(image, 30))).toEqual([RED, BLUE, RED]);
   });
 
-  it("passes on styles, times and the background", async () => {
+  it("passes on styles, times, the background, and that there are no texts", async () => {
     const { plugin, client } = await start();
     const image = await client.getView({
       layers: ["half"],
       styles: ["night"],
       time: "2026-12-26T00:00:00Z",
       bgcolor: "#0000ff",
+      labels: false,
       camera: cameraOf("#f00"),
     });
     expect([pixel(image), pixel(image, 30)]).toEqual([RED, BLUE]);
     expect((await seen(plugin)).requests).toMatchObject([
-      { style: "night", time: "2026-12-26T00:00:00Z" },
+      { style: "night", time: "2026-12-26T00:00:00Z", labels: false },
     ]);
   });
 

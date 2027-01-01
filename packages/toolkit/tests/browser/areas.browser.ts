@@ -3,6 +3,7 @@ import { ReportLayer } from "@map-worker/toolkit/live";
 import { describe, expect, it } from "vitest";
 
 import { areaOf, type TestArea } from "../areas.ts";
+import { drawAsOthers, pixelsOf } from "../drawn-labels.ts";
 
 const { signal } = new AbortController();
 const WORLD = [-180, -90, 180, 90] as const;
@@ -62,6 +63,26 @@ describe("areaPainter", () => {
     const empty = await start([{ text: "" }]);
     expect(whites(await empty.painter.draw(empty.drawn, VIEW, signal))).toBe(0);
   });
+
+  it.each([1, 2])(
+    "leaves the texts to others, with all they need, at %i pixels",
+    async (pixelRatio) => {
+      const { painter, drawn } = await start([
+        { id: "a" },
+        { id: "b", text: "WIND\nWARNING" },
+        { id: "c", text: "HEAT" },
+      ]);
+      const size = { width: 400 * pixelRatio, height: 400 * pixelRatio, pixelRatio };
+      const view = { ...VIEW, ...size };
+      const withTexts = await painter.draw(drawn, view, signal);
+      const without = await painter.draw(drawn, { ...view, labels: false }, signal);
+      expect(whites(without)).toBe(0);
+      const labels = painter.labels?.(view) ?? [];
+      expect(labels.filter(({ chosen }) => chosen !== undefined).length).toBeGreaterThan(1);
+      const others = drawAsOthers(without, labels, view);
+      expect(pixelsOf(others) === pixelsOf(withTexts)).toBe(true);
+    },
+  );
 
   it("finds the areas at a pixel, the topmost first", async () => {
     const { painter, drawn } = await start([{ id: "a" }, { id: "b" }]);

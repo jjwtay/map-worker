@@ -1,6 +1,6 @@
 /** One layer: some types of features, and how they look. */
 import type { ChartRole } from "@aixm-ts/symbols";
-import type { LegendEntry, LegendRequest } from "@map-worker/core/plugin";
+import type { LegendEntry, LegendRequest, PlacedLabel } from "@map-worker/core/plugin";
 import type { DrawingView, Pixel } from "@map-worker/toolkit/drawing";
 import { drawReports, ReportLayer, reportsAt, type ReportsToDraw } from "@map-worker/toolkit/live";
 import { Pace } from "@map-worker/toolkit/loading";
@@ -91,6 +91,11 @@ export class Layer {
 
   async render(request: DrawingView, signal: AbortSignal): Promise<OffscreenCanvas> {
     return drawReports(this.#drawn, request, signal);
+  }
+
+  /** The texts of an image as data. */
+  labels(request: DrawingView): readonly PlacedLabel[] {
+    return this.#painter.labels?.(request) ?? [];
   }
 
   /** The ids of the features at a pixel, the topmost first. */

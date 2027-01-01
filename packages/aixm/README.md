@@ -82,7 +82,7 @@ await data.request({ type: "date" }); // Now, and later what is now then.
 - **`maxScaleDenominators`** says from which scale a type is drawn, such as `{ VerticalStructure: 1_000_000 }`. Without it, airspaces are drawn at every scale, and what is on the ground of an airport only from close.
 - **`colors`** replaces those of the charts, such as `{ lines: "#a21caf" }`.
 - **The symbols are those of Annex 4 of ICAO,** as [`@aixm-ts/symbols`](https://jjwtay.github.io/aixm-ts/guide/symbols) draws them. Types that charts have no symbol for, such as markings on the ground, are not drawn, but WFS has them.
-- **No text covers another text or a symbol** of its layer. One without room is not drawn. So have in one layer what lies on the same lines, such as airspaces and routes.
+- **No text covers another text or a symbol** of its layer. One without room is not drawn. So have in one layer what lies on the same lines, such as airspaces and routes. An application can also [place the texts on its own](https://jjwtay.github.io/map-worker/packages/wms#texts-of-your-own).
 
 ## Legend
 

@@ -153,7 +153,7 @@ const plugin = {
 
 ### Past 180 degrees
 
-An image of web mercator from 170 to 190 degrees shows the world twice. `drawWorlds` draws each copy, and `idsInWorlds` finds what is at a click in any of them. Mostly there is only one, and then they cost nothing:
+An image of web mercator from 170 to 190 degrees shows the world twice. `drawWorlds` draws each copy, and `idsInWorlds` finds what is at a click in any of them. Mostly there is only one, and then they cost nothing. `labelsInWorlds` does the same for [texts as data](#texts-as-data):
 
 ```ts
 import { drawWorlds, idsInWorlds } from "@map-worker/toolkit/drawing";
@@ -222,6 +222,7 @@ painter.show([report]);
 
 - **`show` needs all reports of the layer,** and not only those in an image: the texts are placed once for each scale, so that images beside each other fit.
 - **`draw` and `idsAt`** take the reports that are in an image, or at a pixel. `ReportLayer` below gives them.
+- **`labels`** gives the texts of an image [as data](#texts-as-data), and `draw` leaves them out when the request has `labels: false`.
 - **`areaSymbol`** draws the symbol of a style for a legend, and **`paintArea`** any shape with a style, without its text.
 
 ### Symbols at places
@@ -263,16 +264,26 @@ painter.show([report]);
 `areaPainter` places the texts of areas on its own. For texts of symbols, or of both together, there are the same three steps: collect all texts of the layer, find their places at a scale, and draw those of an image:
 
 ```ts
-import { drawLabels, placeLabels, Scales, symbolLabel } from "@map-worker/toolkit/drawing";
+import {
+  drawLabels,
+  type LabelLayout,
+  placeLabels,
+  Scales,
+  symbolLabel,
+} from "@map-worker/toolkit/drawing";
 
 const labels = towns.map(({ id, name, at }) =>
   // The symbol is 16 by 16 pixels, with its middle at the place.
   symbolLabel({ id, text: name, color: "#1f2937", at, box: [-8, -8, 8, 8] }),
 );
-const spots = new Scales((scale) => placeLabels(labels, scale));
+const layouts = new Scales((scale): LabelLayout => ({
+  labels,
+  scale,
+  spots: placeLabels(labels, scale),
+}));
 
 // After all else, so that the texts are on top.
-drawLabels(context, labels, spots.of(request), request);
+drawLabels(context, labels, layouts.of(request).spots, request);
 ```
 
 - **No text covers another one or a symbol.** It goes to the right of its symbol, to the left, above or below, or else it is left out.
@@ -280,6 +291,17 @@ drawLabels(context, labels, spots.of(request), request);
 - **The one with the lower `order` goes first.** Without an order, the smaller area does, since it has fewer places.
 - **`spots` of a text** are the places where it can go, the best first, in degrees and pixels beside that. You can give others.
 - **Place all texts of the layer,** and not only those in an image, so that images beside each other fit. `Scales` keeps the places for each scale. Call its `clear` when the texts change.
+
+### Texts as data
+
+An application can [place the texts on its own](https://jjwtay.github.io/map-worker/packages/wms#texts-of-your-own). It then asks for images with `labels: false`, for which `drawLabels` draws nothing, and for the texts with the method `labels` of the plugin. `labelsIn` gives them, from the same places that are drawn:
+
+```ts
+import { labelsIn, labelsInWorlds } from "@map-worker/toolkit/drawing";
+
+labels: async (request) =>
+  labelsInWorlds(systems.viewOf(request), (view) => labelsIn(layouts.of(view), view)),
+```
 
 ## Loading files
 
@@ -378,6 +400,7 @@ const plugin = {
   infoFormats: ["application/geo+json"],
   layers: () => layers.list(),
   render: async (request, signal) => layers.render(request, signal),
+  labels: async (request) => layers.labels(request),
   featureInfo: async (request, signal) => layers.featureInfo(request, signal),
   features: readableFeatures((name) => layers.get(name).store),
   dispose: () => layers.stop(),
@@ -385,7 +408,7 @@ const plugin = {
 ```
 
 - **The systems** that the layers can be drawn in are the second argument, and can be left out: see [other coordinate systems](#other-coordinate-systems).
-- **What a layer needs for it** is in the type `LiveLayer`: `start`, `stop` and `refresh`, such as those of its `Feed`, and `render`, `idsAt` and its `store`.
+- **What a layer needs for it** is in the type `LiveLayer`: `start`, `stop` and `refresh`, such as those of its `Feed`, and `render`, `idsAt` and its `store`. With texts, it also has `labels`, which its painter gives.
 - **`refreshTime`** checks an option in minutes, which has to be 1 at the least.
 
 [`@map-worker/avwx`](https://github.com/jjwtay/map-worker/tree/main/packages/avwx) and [`@map-worker/cap-alerts`](https://github.com/jjwtay/map-worker/tree/main/packages/cap-alerts) work like this.

@@ -1,6 +1,8 @@
 /** Collects what the texts of a map need to find their places. */
+import type { LabelSpot } from "@map-worker/core/plugin";
+
 import type { AreaReport, Size } from "../drawing-types.js";
-import type { LabeledSymbol, LabelSpot, MapLabel } from "../label-types.js";
+import type { LabeledSymbol, MapLabel } from "../label-types.js";
 import { labelSize } from "./label.js";
 
 /** Between a symbol and its text, in pixels. */

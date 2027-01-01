@@ -1,18 +1,8 @@
 /** Public types of texts on a map, for `@map-worker/toolkit/drawing`. */
-import type { BoundingBox } from "@map-worker/core/plugin";
+import type { BoundingBox, LabelSpot } from "@map-worker/core/plugin";
 
-import type { Size } from "./drawing-types.js";
+import type { Scale, Size } from "./drawing-types.js";
 import type { Position } from "./projection-types.js";
-
-/** A place for a text: where its middle is. */
-export interface LabelSpot {
-  /** In degrees. */
-  readonly at: Position;
-  /** So many pixels of the page to the right of it. */
-  readonly x: number;
-  /** So many pixels of the page below it. */
-  readonly y: number;
-}
 
 /** A symbol on the map, for its room and that of its text. */
 export interface LabeledSymbol {
@@ -48,4 +38,17 @@ export interface MapLabel {
   readonly symbol?: LabeledSymbol;
   /** Its area or line. */
   readonly room?: LabelRoom;
+}
+
+/** Where texts go, by their ids. One without room is not there. */
+export type LabelSpots = ReadonlyMap<string, LabelSpot>;
+
+/** The texts of a layer at a scale. */
+export interface LabelLayout {
+  /** Those of **all** reports, and not only of those in an image. */
+  readonly labels: readonly MapLabel[];
+  /** The scale, just as `placeLabels` had it. */
+  readonly scale: Scale;
+  /** What `placeLabels` gave for these two. */
+  readonly spots: LabelSpots;
 }

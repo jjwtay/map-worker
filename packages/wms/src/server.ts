@@ -166,6 +166,8 @@ export default class WmsServer implements ServerPlugin<WmsRequest> {
         return capabilitiesOf(this.#title, this.#updateSequence, this.#host.layers());
       case "getMap":
         return this.#host.draw(request.map, context);
+      case "getLabels":
+        return this.#host.labels(request.map, context);
       case "getFeatureInfo":
         return this.#host.featureInfo(request.job, context);
       case "getLegendGraphic":

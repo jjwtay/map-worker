@@ -12,6 +12,7 @@ import type {
 } from "./feature-types.js";
 import type { ErrorData } from "./internal/error.js";
 import type { PluginHandle } from "./internal/plugin-handle.js";
+import type { LayerLabel } from "./label-types.js";
 import type { LegendRequest } from "./plugin-types.js";
 import type {
   DrawOptions,
@@ -69,6 +70,14 @@ export interface InfoAnswer {
   readonly failed: readonly ErrorData[];
 }
 
+/** The texts of a map. */
+export interface LabelAnswer {
+  /** Those of each layer, in the order of the layers: the last are on top. */
+  readonly labels: readonly LayerLabel[];
+  /** Why layers could not give theirs. */
+  readonly failed: readonly ErrorData[];
+}
+
 /** One symbol of a legend, and what it means. */
 export interface LegendPart {
   /** What it means, for people. */
@@ -102,6 +111,8 @@ export interface ServerHost<Details = unknown, Message = unknown> {
   readonly drawLater: (maps: readonly DrawOptions[]) => () => void;
   /** Asks the plugins of the layers what is at a pixel. */
   readonly featureInfo: (job: InfoJob, context: RequestContext) => Promise<InfoAnswer>;
+  /** Asks the plugins of the layers for the texts of a map. What only matters for its image is not used. */
+  readonly labels: (options: DrawOptions, context: RequestContext) => Promise<LabelAnswer>;
   /** Asks the plugin of a layer what its symbols mean. */
   readonly legend: (request: LegendRequest, context: RequestContext) => Promise<LegendAnswer>;
   /** Says which fields the features of a layer have, and which conditions it can look for. */

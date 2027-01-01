@@ -88,6 +88,12 @@ describe("getTile", () => {
     });
   });
 
+  it("can be without texts", async () => {
+    const { plugin, client } = await start();
+    await client.getTile({ ...tile, labels: false });
+    expect(await seen(plugin)).toMatchObject([{ labels: false }]);
+  });
+
   it("stacks several layers in one image, the first at the bottom", async () => {
     const both = { roads: ["EPSG:3857"], blue: ["EPSG:3857"] };
     const { plugin, client } = await start({}, both);

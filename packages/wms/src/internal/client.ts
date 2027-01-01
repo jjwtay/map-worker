@@ -5,6 +5,7 @@ import {
   type InfoAnswer,
   type InfoContent,
   type InfoFormat,
+  type LabelAnswer,
   MapWorkerError,
   type OutdatedArea,
   type PluginContract,
@@ -20,6 +21,7 @@ import type {
   GetFeatureInfoOptions,
   GetLegendGraphicOptions,
   GetMapOptions,
+  LabelsResult,
   LegendEntries,
   LegendImage,
   MapResult,
@@ -115,6 +117,34 @@ export class WmsClient {
     // The server always answers this request with a map.
     const { image, failed } = answer as DrawAnswer;
     return { image, failed: failed.map(errorFromData) };
+  }
+
+  /**
+   * Gives the texts of a map, such as names, with their fonts, sizes, and places in degrees. With
+   * them and an image with `labels: false`, an application can place the texts on its own.
+   *
+   * @param options - The options of the map that is shown. What only matters for the image, such as
+   * `format` and `labels`, can stay in them, and is not used.
+   * @returns The texts, also those that have no room in the image. A layer without texts has none.
+   * With `onLayerError: "draw-rest"` also the layers that could not give theirs.
+   * @throws RangeError when an option cannot be right, such as a `width` of 0.
+   * @throws {@link MapWorkerError} when a layer cannot give its texts.
+   *
+   * @example
+   * ```ts
+   * const view = { layers: ["sigmets"], crs, bbox, width, height };
+   * const { image } = await client.getMap({ ...view, labels: false });
+   * const { labels } = await client.getLabels(view);
+   * ```
+   */
+  async getLabels(options: GetMapOptions): Promise<LabelsResult> {
+    const answer = await this.#ask(
+      { type: "getLabels", map: mapRequest(options) },
+      this.#limits(options),
+    );
+    // The server always answers this request with texts.
+    const { labels, failed } = answer as LabelAnswer;
+    return { labels, failed: failed.map(errorFromData) };
   }
 
   /**

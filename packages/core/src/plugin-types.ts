@@ -1,5 +1,6 @@
 /** The types that a layer plugin is made of. */
 import type { FeatureSource } from "./feature-types.js";
+import type { PlacedLabel } from "./label-types.js";
 import type {
   AnyContract,
   DrawOptions,
@@ -30,12 +31,17 @@ export interface RenderRequest extends Pick<
    * what other images need. Somebody can still ask for the image while it is being drawn.
    */
   readonly isAhead?: boolean;
+  /**
+   * Is `false` when the image has to be without texts: those that `labels` of the plugin gives.
+   * Without it, they are drawn.
+   */
+  readonly labels?: boolean;
 }
 
 /** What a plugin is asked about a pixel of a map: one layer of it. */
 export interface InfoRequest<Format extends string = string> extends Omit<
   RenderRequest,
-  "isAhead"
+  "isAhead" | "labels"
 > {
   /** The format to answer in: one of the `infoFormats` of the plugin. */
   readonly infoFormat: Format;
@@ -46,6 +52,9 @@ export interface InfoRequest<Format extends string = string> extends Omit<
   /** How many features to give at most. */
   readonly featureCount: number;
 }
+
+/** What a plugin is asked for the texts of a map with: one layer of it. */
+export type LabelRequest = Omit<RenderRequest, "isAhead" | "labels">;
 
 /** What a plugin draws on. */
 export type PluginImage = ImageBitmap | OffscreenCanvas;
@@ -166,6 +175,17 @@ export interface LayerPlugin<C extends PluginContract = AnyContract> {
     request: LegendRequest,
     signal: AbortSignal,
   ) => readonly LegendEntry[] | Promise<readonly LegendEntry[]>;
+  /**
+   * Gives the texts that an image of this map has, as data, for an application that places them on
+   * its own. That are those that `render` leaves out when `labels` of its request is `false`, and
+   * also those that had no room in the image. Without this method, the plugin has no texts.
+   *
+   * `signal` is aborted when nobody waits for the answer any more.
+   */
+  readonly labels?: (
+    request: LabelRequest,
+    signal: AbortSignal,
+  ) => readonly PlacedLabel[] | Promise<readonly PlacedLabel[]>;
   /** The features of its layers, for protocols that ask for them and not for images. */
   readonly features?: FeatureSource;
   /**

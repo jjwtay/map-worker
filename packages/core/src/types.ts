@@ -158,6 +158,13 @@ export interface DrawOptions {
    */
   readonly flipY?: boolean;
   /**
+   * Whether the image has the texts of its layers, such as names. Without them, an application can
+   * place them on its own. What is a part of a symbol always stays, such as the letters in it.
+   *
+   * @defaultValue `true`
+   */
+  readonly labels?: boolean;
+  /**
    * Whether the image can come from the cache and be kept there, and whether the same request
    * at the same time shares one drawing. Without it, this request always draws its own.
    *

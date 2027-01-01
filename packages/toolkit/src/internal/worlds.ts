@@ -1,4 +1,6 @@
 /** The copies of the world that an image shows, on a map that repeats it to the left and right. */
+import type { PlacedLabel } from "@map-worker/core/plugin";
+
 import type { Projection } from "../projection-types.js";
 import { contextOf } from "./canvas.js";
 import { projectionOf, toDegrees, worldWidthOf } from "./projection.js";
@@ -57,7 +59,7 @@ function turnsOf(view: DrawingView, projection: Projection): readonly number[] {
  * are in that copy, and `toDegrees` asks for longitudes from -180 to 180. Mostly it is only the view
  * itself: the others are there near 180 degrees and past them.
  *
- * {@link drawWorlds} and {@link idsInWorlds} do what a plugin needs.
+ * {@link drawWorlds}, {@link idsInWorlds} and {@link labelsInWorlds} do what a plugin needs.
  */
 export function worldsOf<T extends DrawingView>(view: T): readonly T[] {
   const projection = projectionOf(view);
@@ -132,4 +134,24 @@ export async function idsInWorlds<T extends DrawingView>(
     }
   }
   return [...ids].slice(0, count);
+}
+
+/**
+ * Gives the texts of an image that can show the world more than once, as data.
+ *
+ * @param view - What the plugin is asked for.
+ * @param find - Gives the texts in one copy of the world.
+ * @returns The texts, each once: their places in degrees are the same in all copies.
+ */
+export async function labelsInWorlds<T extends DrawingView>(
+  view: T,
+  find: (view: T) => readonly PlacedLabel[] | Promise<readonly PlacedLabel[]>,
+): Promise<readonly PlacedLabel[]> {
+  const labels = new Map<string, PlacedLabel>();
+  for (const world of worldsOf(view)) {
+    for (const label of await find(world)) {
+      labels.set(label.id, label);
+    }
+  }
+  return [...labels.values()];
 }
